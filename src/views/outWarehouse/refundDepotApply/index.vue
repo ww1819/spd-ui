@@ -109,16 +109,16 @@
               @row-dblclick="handleMainRowDblclick"
               :height="mainTableHeight" border stripe>
       <el-table-column type="selection" width="55" align="center" :reserve-selection="true" class-name="apply-select-col" />
-      <el-table-column label="序号" align="center" prop="index" show-overflow-tooltip resizable />
-      <el-table-column label="退库单号" align="center" prop="billNo" width="160" show-overflow-tooltip resizable sortable>
+      <el-table-column label="序号" align="center" prop="index" width="55" show-overflow-tooltip resizable class-name="apply-index-col" />
+      <el-table-column label="退库单号" align="left" header-align="center" prop="billNo" width="160" show-overflow-tooltip resizable sortable class-name="apply-col-billno">
         <template slot-scope="scope">
           <el-button type="text" @click="handleView(scope.row)">
             <span>{{ scope.row.billNo }}</span>
           </el-button>
         </template>
       </el-table-column>
-      <el-table-column label="仓库" align="center" prop="warehouse.name" width="110" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')" />
-      <el-table-column label="科室" align="center" prop="department.name" width="110" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'department.name')" />
+      <el-table-column label="仓库" align="left" header-align="center" prop="warehouse.name" width="110" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')" />
+      <el-table-column label="科室" align="left" header-align="center" prop="department.name" width="110" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'department.name')" />
       <el-table-column label="金额" align="center" prop="totalAmount" width="110" show-overflow-tooltip resizable sortable>
         <template slot-scope="scope">
           <span v-if="scope.row.totalAmount">{{ scope.row.totalAmount | formatCurrency}}</span>
@@ -223,7 +223,7 @@
     <div
       class="apply-pagination-wrap apply-pager-bar"
       ref="paginationWrap"
-      style="padding: 6px 14px; margin: 0; box-sizing: border-box;"
+      style="padding: 8px 14px; margin: 0; box-sizing: border-box;"
     >
       <div class="pagination-summary">
         <span class="summary-label">合计：</span>总金额: {{ listTotalAmtFormatted }}，当前页金额: {{ pageTotalAmtFormatted }}
@@ -232,6 +232,7 @@
         :total="total"
         :page.sync="queryParams.pageNum"
         :limit.sync="queryParams.pageSize"
+        :pager-count="7"
         @pagination="getList"
       />
     </div>
@@ -470,9 +471,9 @@ export default {
       if (!panel || !panel.getBoundingClientRect) return;
       const panelH = panel.clientHeight || panel.getBoundingClientRect().height;
       if (!panelH) return;
-      const pagH = Math.max((pagWrap && (pagWrap.offsetHeight || pagWrap.getBoundingClientRect().height)) || 0, 48);
-      const next = Math.floor(panelH - pagH);
-      const height = Math.max(200, next);
+      // 与到货验收一致：勿再 +8，按翻页真实高度铺满，滑动条贴底栏
+      const pagH = Math.max((pagWrap && (pagWrap.offsetHeight || pagWrap.getBoundingClientRect().height)) || 0, 44);
+      const height = Math.max(200, Math.floor(panelH - pagH));
       if (Math.abs(this.mainTableHeight - height) >= 2) {
         this.mainTableHeight = height;
       }
@@ -2047,7 +2048,7 @@ html body .app-container.outWarehouse-refundDepotApply-page .apply-pagination-wr
 html body .app-container.outWarehouse-refundDepotApply-page .apply-pagination-wrap.apply-pager-bar {
   flex: 0 0 auto !important;
   margin: 0 !important;
-  padding: 6px 14px !important;
+  padding: 8px 14px !important;
   position: relative !important;
   top: auto !important;
   line-height: 1 !important;
@@ -2059,10 +2060,13 @@ html body .app-container.outWarehouse-refundDepotApply-page .apply-pagination-wr
   display: flex !important;
   justify-content: space-between !important;
   align-items: center !important;
-  flex-wrap: wrap !important;
+  flex-wrap: nowrap !important;
   gap: 0 12px !important;
   min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
   z-index: 2 !important;
+  overflow: hidden !important;
 }
 
 html body .app-container.outWarehouse-refundDepotApply-page .apply-pagination-wrap .pagination-summary {
@@ -2114,12 +2118,13 @@ html body .app-container.outWarehouse-refundDepotApply-page .apply-pagination-wr
   line-height: 28px !important;
 }
 
-.app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__header-wrapper th,
-.app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__header-wrapper th.el-table__cell,
-.app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__fixed-header-wrapper th,
-.app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__fixed-header-wrapper th.el-table__cell,
-.app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__fixed-right-header-wrapper th,
-.app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__fixed-right-header-wrapper th.el-table__cell {
+/* 主列表表头/行高：与到货验收一致 42px */
+html body .app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__header-wrapper th,
+html body .app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__header-wrapper th.el-table__cell,
+html body .app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__fixed-header-wrapper th,
+html body .app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__fixed-header-wrapper th.el-table__cell,
+html body .app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__fixed-right-header-wrapper th,
+html body .app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__fixed-right-header-wrapper th.el-table__cell {
   background-color: #f1f5f9 !important;
   color: #334155 !important;
   font-size: 13px !important;
@@ -2127,40 +2132,53 @@ html body .app-container.outWarehouse-refundDepotApply-page .apply-pagination-wr
   letter-spacing: 0.02em;
   border-right-color: #e2e8f0 !important;
   border-bottom-color: #e2e8f0 !important;
-  padding-top: 4px !important;
-  padding-bottom: 4px !important;
-  height: 34px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  vertical-align: middle !important;
   font-family: inherit !important;
+  box-sizing: border-box !important;
 }
 
-.app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__header-wrapper th .cell,
-.app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__fixed-header-wrapper th .cell,
-.app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__fixed-right-header-wrapper th .cell {
+html body .app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__header-wrapper th .cell,
+html body .app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__fixed-header-wrapper th .cell,
+html body .app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__fixed-right-header-wrapper th .cell {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   color: #334155 !important;
   font-size: 13px !important;
   font-weight: 600 !important;
   text-align: center !important;
+  height: 42px !important;
   line-height: 20px !important;
   padding-left: 6px !important;
   padding-right: 6px !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
   font-family: inherit !important;
 }
 
-/* 主列表：数据行与表头同高，收紧列间距 */
-.app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__body td.el-table__cell,
-.app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__fixed-body-wrapper td.el-table__cell,
-.app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__fixed-right .el-table__body td.el-table__cell {
-  padding-top: 4px !important;
-  padding-bottom: 4px !important;
-  height: 34px !important;
+html body .app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__body td.el-table__cell,
+html body .app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__fixed-body-wrapper td.el-table__cell,
+html body .app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__fixed-right .el-table__body td.el-table__cell {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
   box-sizing: border-box !important;
+  vertical-align: middle !important;
 }
-.app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__body td.el-table__cell > .cell,
-.app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__fixed-body-wrapper td.el-table__cell > .cell,
-.app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__fixed-right .el-table__body td.el-table__cell > .cell {
-  line-height: 20px !important;
+html body .app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__body td.el-table__cell > .cell,
+html body .app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__fixed-body-wrapper td.el-table__cell > .cell,
+html body .app-container.outWarehouse-refundDepotApply-page .apply-main-table .el-table__fixed-right .el-table__body td.el-table__cell > .cell {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 42px !important;
+  line-height: 22px !important;
   padding-left: 6px !important;
   padding-right: 6px !important;
+  box-sizing: border-box !important;
 }
 
 .app-container.outWarehouse-refundDepotApply-page .apply-main-table .sort-caret.ascending {
