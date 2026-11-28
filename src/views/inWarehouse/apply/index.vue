@@ -250,7 +250,7 @@
     <div
       class="apply-pagination-wrap apply-pager-bar"
       ref="paginationWrap"
-      style="padding: 6px 14px; margin: 0; box-sizing: border-box;"
+      style="padding: 8px 14px; margin: 0; box-sizing: border-box;"
     >
       <div class="pagination-summary">
         <span class="summary-label">合计：</span>总金额: {{ listTotalAmtFormatted }}，当前页金额: {{ pageTotalAmtFormatted }}
@@ -564,7 +564,7 @@ export default {
       if (!panel || !panel.getBoundingClientRect) return;
       const panelH = panel.clientHeight || panel.getBoundingClientRect().height;
       if (!panelH) return;
-      const pagH = Math.max((pagWrap && (pagWrap.offsetHeight || pagWrap.getBoundingClientRect().height)) || 0, 48);
+      const pagH = Math.max((pagWrap && (pagWrap.offsetHeight || pagWrap.getBoundingClientRect().height)) || 0, 44);
       const height = Math.max(200, Math.floor(panelH - pagH));
       if (Math.abs(this.mainTableHeight - height) >= 2) {
         this.mainTableHeight = height;
@@ -3982,9 +3982,9 @@ html body .app-container.inWarehouse-apply-page {
 html body .app-container.inWarehouse-apply-page .apply-pagination-wrap,
 html body .app-container.inWarehouse-apply-page .apply-pagination-wrap.apply-pager-bar {
   flex: 0 0 auto !important;
-  /* 「共 xx 条」在明细框内上下留白一致，勿用负 margin 吃掉上侧空隙 */
+  /* 翻页上下留白一致（各 8px） */
   margin: 0 !important;
-  padding: 6px 14px !important;
+  padding: 8px 14px !important;
   position: relative !important;
   top: auto !important;
   line-height: 1 !important;
@@ -3996,10 +3996,13 @@ html body .app-container.inWarehouse-apply-page .apply-pagination-wrap.apply-pag
   display: flex !important;
   justify-content: space-between !important;
   align-items: center !important;
-  flex-wrap: wrap !important;
+  flex-wrap: nowrap !important;
   gap: 0 12px !important;
   min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
   z-index: 2 !important;
+  overflow: hidden !important;
 }
 html body .app-container.inWarehouse-apply-page .apply-pagination-wrap .pagination-summary {
   margin: 0 !important;
@@ -4037,6 +4040,36 @@ html body .app-container.inWarehouse-apply-page .apply-pagination-wrap .paginati
   padding: 0 !important;
   display: inline-flex !important;
   align-items: center !important;
+  height: 28px !important;
+  line-height: 28px !important;
+  font-weight: normal !important;
+}
+html body .app-container.inWarehouse-apply-page .apply-pagination-wrap .pagination-container .el-pagination .btn-prev,
+html body .app-container.inWarehouse-apply-page .apply-pagination-wrap .pagination-container .el-pagination .btn-next,
+html body .app-container.inWarehouse-apply-page .apply-pagination-wrap .pagination-container .el-pagination .el-pager li {
+  min-width: 28px !important;
+  height: 28px !important;
+  line-height: 28px !important;
+  margin: 0 3px !important;
+  box-sizing: border-box !important;
+}
+html body .app-container.inWarehouse-apply-page .apply-pagination-wrap .pagination-container .el-pagination .el-pagination__sizes {
+  margin-right: 8px !important;
+}
+html body .app-container.inWarehouse-apply-page .apply-pagination-wrap .pagination-container .el-pagination .el-pagination__sizes .el-input__inner {
+  height: 28px !important;
+  line-height: 28px !important;
+}
+html body .app-container.inWarehouse-apply-page .apply-pagination-wrap .pagination-container .el-pagination .el-pagination__total {
+  margin-right: 8px !important;
+  line-height: 28px !important;
+}
+html body .app-container.inWarehouse-apply-page .apply-pagination-wrap .pagination-container .el-pagination .el-pagination__jump {
+  margin-left: 8px !important;
+  margin-right: 0 !important;
+  line-height: 28px !important;
+}
+html body .app-container.inWarehouse-apply-page .apply-pagination-wrap .pagination-container .el-pagination .el-pagination__editor .el-input__inner {
   height: 28px !important;
   line-height: 28px !important;
 }

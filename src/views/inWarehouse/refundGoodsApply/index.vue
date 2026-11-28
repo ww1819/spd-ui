@@ -215,7 +215,11 @@
       </el-table-column>
     </el-table>
 
-    <div class="apply-pagination-wrap apply-pager-bar" ref="paginationWrap">
+    <div
+      class="apply-pagination-wrap apply-pager-bar"
+      ref="paginationWrap"
+      style="padding: 6px 14px; margin: 0; box-sizing: border-box;"
+    >
       <div class="pagination-summary">
         <span class="summary-label">合计：</span>总金额: {{ listTotalAmtFormatted }}，当前页金额: {{ pageTotalAmtFormatted }}
       </div>
@@ -442,7 +446,7 @@ export default {
       if (!panel || !panel.getBoundingClientRect) return;
       const panelH = panel.clientHeight || panel.getBoundingClientRect().height;
       if (!panelH) return;
-      const pagH = Math.max((pagWrap && pagWrap.offsetHeight) || 0, 56) + 8;
+      const pagH = Math.max((pagWrap && (pagWrap.offsetHeight || pagWrap.getBoundingClientRect().height)) || 0, 48);
       const next = Math.floor(panelH - pagH);
       const height = Math.max(200, next);
       if (Math.abs(this.mainTableHeight - height) >= 2) {
@@ -2910,5 +2914,95 @@ html body .app-container.inWarehouse-refundGoodsApply-page .apply-inbound-nested
   text-align: center;
   border-top: 1px solid #ebeef5;
   background: #fff;
+}
+
+/* 底部明细框留白：与到货验收完全一致 */
+html body .app-container.inWarehouse-refundGoodsApply-page {
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+}
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-table-panel > .apply-main-table {
+  margin-bottom: 0 !important;
+  overflow: visible !important;
+}
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-main-table::before,
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-main-table::after {
+  display: none !important;
+  content: none !important;
+  height: 0 !important;
+  border: none !important;
+}
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-main-table .el-table__body-wrapper {
+  z-index: 5 !important;
+  overflow: auto !important;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  position: relative !important;
+}
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-main-table .el-scrollbar__bar.is-horizontal {
+  height: 12px !important;
+  z-index: 6 !important;
+  display: block !important;
+}
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-pagination-wrap,
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-pagination-wrap.apply-pager-bar {
+  flex: 0 0 auto !important;
+  margin: 0 !important;
+  padding: 6px 14px !important;
+  position: relative !important;
+  top: auto !important;
+  line-height: 1 !important;
+  box-sizing: border-box !important;
+  background: #fff !important;
+  border: none !important;
+  border-top: none !important;
+  border-radius: 0 0 10px 10px;
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 0 12px !important;
+  min-height: 0 !important;
+  z-index: 2 !important;
+}
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-pagination-wrap .pagination-summary {
+  margin: 0 !important;
+  margin-left: 0 !important;
+  padding: 0 !important;
+  line-height: 28px !important;
+  flex: 1 1 auto !important;
+}
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-pagination-wrap .pagination-container {
+  position: relative !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  margin-left: auto !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  overflow: visible !important;
+  box-sizing: border-box !important;
+  transform: none !important;
+}
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-pagination-wrap .pagination-container .el-pagination {
+  position: static !important;
+  float: none !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  height: 28px !important;
+  line-height: 28px !important;
 }
 </style>

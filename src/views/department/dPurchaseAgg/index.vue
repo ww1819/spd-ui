@@ -1364,9 +1364,9 @@ export default {
       if (!panel || !panel.getBoundingClientRect) return;
       const panelH = panel.clientHeight || panel.getBoundingClientRect().height;
       if (!panelH) return;
-      const pagH = Math.max((pagWrap && pagWrap.offsetHeight) || 0, 56) + 8;
-      const next = Math.floor(panelH - pagH);
-      const height = Math.max(200, next);
+      // 勿再 +8：多留的空隙会把滑动条抬高；按翻页真实高度铺满，条贴底栏
+      const pagH = Math.max((pagWrap && (pagWrap.offsetHeight || pagWrap.getBoundingClientRect().height)) || 0, 44);
+      const height = Math.max(200, Math.floor(panelH - pagH));
       if (Math.abs(this.mainTableHeight - height) >= 2) {
         this.mainTableHeight = height;
       }

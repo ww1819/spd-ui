@@ -82,9 +82,9 @@
   }
 }
 
-/* 分页样式 */
+/* 分页样式（列表页底栏由 apply-pagination-wrap 控制，勿再加 20px 上下垫高） */
 .el-pagination {
-  padding: 20px 0;
+  padding: 0;
   text-align: right;
   
   .el-pagination__total,

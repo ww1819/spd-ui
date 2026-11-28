@@ -194,7 +194,8 @@
 	height: auto;
 	margin-bottom: 0;
 	margin-top: 0;
-	padding: 8px 14px !important;
+	/* 默认不额外撑开；列表页由 apply-pagination-wrap 控制上下留白 */
+	padding: 0 !important;
 }
 
 /* tree border */
@@ -363,9 +364,9 @@
 	float: right;
 }
 
-/* 分页器样式优化 */
+/* 分页器样式优化（列表底栏高度由 apply-pagination-wrap 统一，勿垫高） */
 .el-pagination {
-  padding: 20px 0;
+  padding: 0;
   text-align: right;
   font-weight: normal;
   

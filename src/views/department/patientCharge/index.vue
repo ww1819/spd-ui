@@ -237,7 +237,7 @@
               <span>{{ scope.row.chargeIdTf || scope.row.hisInpatientChargeIdTf || scope.row.hisOutpatientChargeIdTf || '' }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" align="center" width="300" fixed="right" class-name="apply-action-col">
+          <el-table-column label="操作" align="center" header-align="center" width="300" class-name="apply-action-col small-padding fixed-width">
             <template slot-scope="scope">
               <el-button
                 type="text"

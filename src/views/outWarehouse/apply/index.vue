@@ -226,18 +226,22 @@
       </el-table-column>
     </el-table>
 
-    <div class="apply-pagination-wrap apply-pager-bar" ref="paginationWrap">
+    <div
+      class="apply-pagination-wrap apply-pager-bar"
+      ref="paginationWrap"
+      style="padding: 6px 14px; margin: 0; box-sizing: border-box;"
+    >
       <div class="pagination-summary">
         <span class="summary-label">合计：</span>总金额: {{ listTotalAmtFormatted }}，当前页金额: {{ pageTotalAmtFormatted }}
       </div>
-    <pagination
-      :total="total"
-      :page.sync="queryParams.pageNum"
-      :limit.sync="queryParams.pageSize"
-      @pagination="getList"
-    />
-        </div>
-        </div>
+      <pagination
+        :total="total"
+        :page.sync="queryParams.pageNum"
+        :limit.sync="queryParams.pageSize"
+        @pagination="getList"
+      />
+    </div>
+    </div>
 
     <OutWarehouseApplyEditDialog v-if="open" />
 
@@ -606,7 +610,7 @@ export default {
       if (!panel || !panel.getBoundingClientRect) return;
       const panelH = panel.clientHeight || panel.getBoundingClientRect().height;
       if (!panelH) return;
-      const pagH = Math.max((pagWrap && pagWrap.offsetHeight) || 0, 56) + 8;
+      const pagH = Math.max((pagWrap && (pagWrap.offsetHeight || pagWrap.getBoundingClientRect().height)) || 0, 48);
       const next = Math.floor(panelH - pagH);
       const height = Math.max(200, next);
       if (Math.abs(this.mainTableHeight - height) >= 2) {
@@ -3372,7 +3376,13 @@ export default {
   padding-top: 8px !important;
   padding-left: 8px !important;
   padding-right: 8px !important;
-  padding-bottom: 14px !important;
+  padding-bottom: 8px !important;
+}
+html body .app-container.outWarehouse-apply-page {
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
 }
 
 .app-container.outWarehouse-apply-page .local-modal-mask {
@@ -3407,52 +3417,76 @@ export default {
   margin-bottom: 0;
 }
 
-.app-container.outWarehouse-apply-page .apply-pagination-wrap {
-  flex: 0 0 auto;
-  border-top: 1px solid #e2e8f0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 12px;
+/* 底部分页：与到货验收完全一致 */
+html body .app-container.outWarehouse-apply-page .apply-pagination-wrap,
+html body .app-container.outWarehouse-apply-page .apply-pagination-wrap.apply-pager-bar {
+  flex: 0 0 auto !important;
+  margin: 0 !important;
+  padding: 6px 14px !important;
+  position: relative !important;
+  top: auto !important;
+  line-height: 1 !important;
+  box-sizing: border-box !important;
+  background: #fff !important;
+  border: none !important;
+  border-top: none !important;
+  border-radius: 0 0 10px 10px;
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 0 12px !important;
+  min-height: 0 !important;
+  z-index: 2 !important;
 }
 
-.app-container.outWarehouse-apply-page .apply-pagination-wrap .pagination-summary {
-  margin-left: 14px;
-  padding-left: 2px;
+html body .app-container.outWarehouse-apply-page .apply-pagination-wrap .pagination-summary {
+  margin: 0 !important;
+  margin-left: 0 !important;
+  padding: 0 !important;
   font-size: 13px;
   color: #606266;
-  line-height: 28px;
-  flex: 1 1 auto;
+  line-height: 28px !important;
+  flex: 1 1 auto !important;
   min-width: 180px;
 }
 
-.app-container.outWarehouse-apply-page .apply-pagination-wrap .pagination-summary .summary-label {
+html body .app-container.outWarehouse-apply-page .apply-pagination-wrap .pagination-summary .summary-label {
   font-weight: 600;
   color: #303133;
 }
 
-.app-container.outWarehouse-apply-page .apply-pagination-wrap .pagination-container {
+html body .app-container.outWarehouse-apply-page .apply-pagination-wrap .pagination-container {
+  position: relative !important;
   height: auto !important;
-  min-height: 52px;
-  margin-top: 0 !important;
-  margin-bottom: 0 !important;
-  margin-left: auto;
-  padding: 10px 14px 14px !important;
-  background: #fff;
-  border: none;
-  border-top: 1px solid #eef2f7;
-  border-radius: 0 0 10px 10px;
-  box-shadow: none;
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  overflow: visible;
+  min-height: 0 !important;
+  margin: 0 !important;
+  margin-left: auto !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  overflow: visible !important;
+  box-sizing: border-box !important;
+  transform: none !important;
 }
 
-.app-container.outWarehouse-apply-page .apply-pagination-wrap .pagination-container .el-pagination {
-  position: relative !important;
+html body .app-container.outWarehouse-apply-page .apply-pagination-wrap .pagination-container .el-pagination {
+  position: static !important;
+  float: none !important;
   right: auto !important;
+  top: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  height: 28px !important;
+  line-height: 28px !important;
 }
 
 .app-container.outWarehouse-apply-page .apply-main-table .el-table__header-wrapper th,
@@ -3524,11 +3558,12 @@ export default {
   white-space: nowrap !important;
 }
 
-.app-container.outWarehouse-apply-page .apply-main-table .el-table__body-wrapper {
-  z-index: 2;
+html body .app-container.outWarehouse-apply-page .apply-main-table .el-table__body-wrapper {
+  z-index: 5 !important;
   overflow: auto !important;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+  position: relative !important;
 }
 
 .app-container.outWarehouse-apply-page .apply-main-table .el-table__body-wrapper::-webkit-scrollbar,

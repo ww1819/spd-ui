@@ -42,14 +42,14 @@
 
         <el-row :gutter="16" class="query-row-second">
           <el-col :span="24" class="query-row-second-inner">
-            <el-form-item class="query-item-inline query-item-date-range">
+            <el-form-item class="query-date-range-form-item query-item-inline">
               <el-date-picker
                 v-model="queryParams.beginDate"
                 type="date"
                 value-format="yyyy-MM-dd"
                 placeholder="起始日期"
                 clearable
-                class="query-date-picker"
+                class="query-date-picker apply-query-date"
               />
               <span class="query-date-sep">至</span>
               <el-date-picker
@@ -58,14 +58,13 @@
                 value-format="yyyy-MM-dd"
                 placeholder="截止日期"
                 clearable
-                class="query-date-picker"
+                class="query-date-picker apply-query-date"
               />
             </el-form-item>
-            <el-form-item prop="purchaseBillStatus" class="query-item-inline">
+            <el-form-item prop="purchaseBillStatus" class="query-item-inline query-item-status">
               <el-select v-model="queryParams.purchaseBillStatus" placeholder="单据状态"
-                         :disabled="false"
                          clearable
-                         class="more-search-select-wrap">
+                         class="apply-query-field">
                 <el-option v-for="dict in dict.type.purchase_status"
                            :key="dict.value"
                            :label="dict.value == '1' || dict.value == 1 ? '未审核' : dict.label"
@@ -83,13 +82,16 @@
         <el-button
           type="primary"
           size="small"
+          icon="el-icon-plus"
           class="spd-btn spd-btn--primary"
           @click="handleAdd"
           v-hasPermi="['department:purchase:add']"
         >新增</el-button>
         <el-button
+          type="warning"
           size="small"
-          class="spd-btn spd-btn--secondary"
+          icon="el-icon-download"
+          class="spd-btn"
           @click="handleExport"
           v-hasPermi="['department:purchase:export']"
         >导出</el-button>
@@ -100,10 +102,20 @@
     </el-row>
 
     <div class="apply-table-panel" ref="tablePanel">
-    <el-table v-loading="loading" :data="purchaseList" class="table-compact apply-main-table" :row-class-name="rowPurchaseIndex" @selection-change="handleSelectionChange" height="64vh" border stripe>
-      <el-table-column type="selection" width="60" align="center" resizable />
-      <el-table-column label="序号" align="center" prop="index" width="80" show-overflow-tooltip resizable />
-      <el-table-column label="申购单号" align="center" prop="purchaseBillNo" width="180" show-overflow-tooltip resizable>
+    <el-table
+      ref="applyMainTable"
+      v-loading="loading"
+      :data="purchaseList"
+      class="table-compact apply-main-table"
+      :row-class-name="rowPurchaseIndex"
+      @selection-change="handleSelectionChange"
+      :height="mainTableHeight"
+      border
+      stripe
+    >
+      <el-table-column type="selection" width="55" align="center" resizable class-name="apply-select-col" />
+      <el-table-column label="序号" align="center" prop="index" width="55" show-overflow-tooltip resizable class-name="apply-index-col" />
+      <el-table-column label="申购单号" align="left" header-align="center" prop="purchaseBillNo" width="180" show-overflow-tooltip resizable class-name="apply-col-billno">
         <template slot-scope="scope">
           <el-button type="text" @click="handleView(scope.row)">
             <span>{{ scope.row.purchaseBillNo }}</span>
@@ -130,7 +142,7 @@
       <el-table-column label="申购状态" align="center" prop="purchaseBillStatus" width="100" show-overflow-tooltip resizable>
         <template slot-scope="scope">
           <dict-tag v-if="scope.row.purchaseBillStatus != '1' && scope.row.purchaseBillStatus != 1" :options="dict.type.purchase_status" :value="scope.row.purchaseBillStatus"/>
-          <el-tag v-else type="primary">未审核</el-tag>
+          <el-tag v-else type="primary" size="small">未审核</el-tag>
         </template>
       </el-table-column>
       <el-table-column label="计划引用" align="center" prop="purchasePlanRefStatus" width="96" show-overflow-tooltip resizable>
@@ -154,7 +166,7 @@
       </el-table-column>
       <el-table-column label="总金额" align="center" prop="totalAmount" width="120" show-overflow-tooltip resizable>
         <template slot-scope="scope">
-          <span v-if="scope.row.totalAmount && parseFloat(scope.row.totalAmount) > 0">¥{{ scope.row.totalAmount | formatCurrency }}</span>
+          <span v-if="scope.row.totalAmount">{{ scope.row.totalAmount | formatCurrency }}</span>
           <span v-else>--</span>
         </template>
       </el-table-column>
@@ -175,7 +187,7 @@
         </template>
       </el-table-column>
       <el-table-column label="备注" align="center" prop="remark" width="150" show-overflow-tooltip resizable />
-      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="230" fixed="right">
+      <el-table-column label="操作" align="center" header-align="center" class-name="apply-action-col small-padding fixed-width" width="180">
         <template slot-scope="scope">
           <span style="white-space: nowrap; display: inline-block;">
             <el-button
@@ -196,7 +208,7 @@
             <el-button
               size="small"
               type="text"
-              
+              icon="el-icon-edit"
               @click="handleUpdate(scope.row)"
               v-hasPermi="['department:purchase:edit']"
               v-if="scope.row.purchaseBillStatus != 2"
@@ -205,6 +217,7 @@
             <el-button
               size="small"
               type="text"
+              icon="el-icon-delete"
               @click="handleDelete(scope.row)"
               v-hasPermi="['department:purchase:remove']"
               v-if="scope.row.purchaseBillStatus != 2"
@@ -215,7 +228,11 @@
       </el-table-column>
     </el-table>
 
-    <div class="apply-pagination-wrap apply-pager-bar" ref="paginationWrap">
+    <div
+      class="apply-pagination-wrap apply-pager-bar"
+      ref="paginationWrap"
+      style="padding: 8px 14px; margin: 0; box-sizing: border-box;"
+    >
       <div class="pagination-summary">
         <span class="summary-label">合计：</span>总金额: {{ listTotalAmtFormatted }}，当前页金额: {{ pageTotalAmtFormatted }}
       </div>
@@ -223,6 +240,7 @@
         :total="total"
         :page.sync="queryParams.pageNum"
         :limit.sync="queryParams.pageSize"
+        :pager-count="7"
         @pagination="getList"
       />
     </div>
@@ -318,6 +336,8 @@ export default {
         purchaseBillStatus: null,
         urgencyLevel: null,
       },
+      // 主表高度（对齐到货验收：按明细框剩余高度计算）
+      mainTableHeight: 400,
       // 表单参数
       form: {},
       // 表单校验
@@ -380,12 +400,62 @@ export default {
       return this.form.userName || '';
     }
   },
+  watch: {
+    showSearch() {
+      this.$nextTick(() => this.updateMainTableHeight());
+    },
+    total() {
+      this.$nextTick(() => this.updateMainTableHeight());
+    }
+  },
   created() {
     this.moreSearchTypes = this.loadMoreSearchDefaults();
     this.onMoreSearchTypesChange();
     this.getList();
   },
+  mounted() {
+    window.addEventListener('resize', this.onApplyWindowResize);
+    this.scheduleApplyLayoutRefresh();
+  },
+  activated() {
+    this.scheduleApplyLayoutRefresh();
+  },
+  beforeDestroy() {
+    window.removeEventListener('resize', this.onApplyWindowResize);
+  },
   methods: {
+    onApplyWindowResize() {
+      this.updateMainTableHeight();
+    },
+    scheduleApplyLayoutRefresh() {
+      const run = () => this.updateMainTableHeight();
+      this.$nextTick(() => {
+        run();
+        requestAnimationFrame(() => {
+          run();
+          [50, 120, 300].forEach((ms) => setTimeout(run, ms));
+        });
+      });
+    },
+    /** 与到货验收一致：按明细框剩余高度算主表高度 */
+    updateMainTableHeight() {
+      const panel = this.$refs.tablePanel;
+      const pagWrap = this.$refs.paginationWrap;
+      if (!panel || !panel.getBoundingClientRect) return;
+      const panelH = panel.clientHeight || panel.getBoundingClientRect().height;
+      if (!panelH) return;
+      const pagH = Math.max((pagWrap && (pagWrap.offsetHeight || pagWrap.getBoundingClientRect().height)) || 0, 44);
+      const height = Math.max(200, Math.floor(panelH - pagH));
+      if (Math.abs(this.mainTableHeight - height) >= 2) {
+        this.mainTableHeight = height;
+      }
+      this.$nextTick(() => {
+        const table = this.$refs.applyMainTable;
+        if (table && table.doLayout) {
+          table.doLayout();
+        }
+      });
+    },
     formatIsGzLabel,
     formatCreatorName(row) {
       if (!row) return '--';
@@ -455,6 +525,7 @@ export default {
         const amt = Number(raw);
         this.totalInfo = { totalAmt: Number.isFinite(amt) ? amt : 0 };
         this.loading = false;
+        this.$nextTick(() => this.updateMainTableHeight());
         if ((!Number.isFinite(amt) || amt === 0) && this.total > 0) {
           this.fillListTotalAmtFallback(queryParams);
         }
@@ -1441,12 +1512,13 @@ export default {
 }
 
 /* 表格样式优化 */
-.el-table {
+/* 勿作用于主列表 apply-main-table（行高/滚动条由到货验收对齐样式控制） */
+.el-table:not(.apply-main-table) {
   border-radius: 4px;
   overflow: hidden;
 }
 
-.el-table th {
+.el-table:not(.apply-main-table) th {
   background-color: #F5F7FA !important;
   color: #606266 !important;
   font-weight: 600 !important;
@@ -1454,12 +1526,12 @@ export default {
   border-bottom: 1px solid #EBEEF5 !important;
 }
 
-.el-table td {
+.el-table:not(.apply-main-table) td {
   border-right: 1px solid #EBEEF5 !important;
   border-bottom: 1px solid #EBEEF5 !important;
 }
 
-.el-table .cell {
+.el-table:not(.apply-main-table) .cell {
   padding: 0 8px;
   line-height: 1.5;
 }
@@ -1474,81 +1546,29 @@ export default {
   font-weight: 500;
 }
 
-/* 搜索区域：与科室申领一致 */
-.app-container.d-purchase-page > .el-form.query-form {
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-  background: #fff;
-  padding: 16px 20px;
-  border-radius: 8px;
-  border: 1px solid #c0c4cc;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-  margin-bottom: 16px;
-}
-
-.app-container.d-purchase-page > .el-form.query-form .el-row {
-  margin-bottom: 8px;
-}
-
-.app-container.d-purchase-page > .el-form.query-form .el-row:last-child {
+.apply-table-panel > .apply-main-table {
+  border-radius: 0;
+  box-shadow: none;
   margin-bottom: 0;
 }
 
-.app-container.d-purchase-page > .el-form.query-form .el-form-item {
-  margin-bottom: 0;
-}
-
-.app-container.d-purchase-page > .el-form.query-form .query-row-left .el-col {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-}
-
-.app-container.d-purchase-page > .el-form.query-form .query-row-left .query-item-inline {
-  display: inline-block;
-  margin-right: 16px;
-  margin-bottom: 0;
-  vertical-align: top;
-}
-
-.app-container.d-purchase-page > .el-form.query-form .query-row-left .query-item-inline:last-child {
-  margin-right: 0;
-}
-
-.app-container.d-purchase-page > .el-form.query-form .query-row-left .query-item-inline .el-input {
-  width: 180px;
-}
-
-.app-container.d-purchase-page > .el-form.query-form .query-row-left .query-item-inline .query-select-wrapper {
-  width: 180px;
-  display: inline-block;
-}
-
-.app-container.d-purchase-page > .el-form.query-form .query-row-left .query-item-inline .query-select-wrapper > * {
-  width: 100%;
-}
-
-.app-container.d-purchase-page > .el-form.query-form .query-row-left .query-item-inline .el-select {
-  width: 180px;
-}
-
-.query-item-inline .el-form-item__label {
-  width: 80px !important;
-}
-
-.query-row-second {
-  position: relative;
-}
-
-.app-container.d-purchase-page > .el-form.query-form .query-row-second .el-form-item {
-  white-space: nowrap;
-}
-
-.app-container.d-purchase-page > .el-form.query-form .query-row-second .el-form-item .el-form-item__content {
+.apply-pager-bar {
   display: flex;
   align-items: center;
-  flex-wrap: nowrap;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-height: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+.apply-pager-bar .pagination-summary {
+  flex: 1 1 auto;
+  min-width: 200px;
+  margin-left: 12px;
+  padding-left: 4px;
+  font-size: 13px;
+  color: #606266;
 }
 
 .mb8 {
@@ -1556,104 +1576,17 @@ export default {
   margin-bottom: 8px !important;
 }
 
-/* 翻页：贴近表格；下方不留白（与科室申领一致）——由非 scoped 块覆盖 ruoyi 绝对定位 */
-.d-purchase-page .apply-pagination-wrap {
-  margin-top: 0 !important;
-  margin-bottom: 0;
-}
-
-/* 仅列表主表滚动条（勿作用于弹窗内表） */
-::v-deep .d-purchase-page .apply-table-panel > .el-table .el-table__body-wrapper {
-  overflow-x: auto !important;
-  overflow-y: auto !important;
-}
-
-::v-deep .d-purchase-page .apply-table-panel > .el-table .el-table__body-wrapper::-webkit-scrollbar {
-  height: 12px !important;
-}
-
-::v-deep .d-purchase-page .apply-table-panel > .el-table .el-table__body-wrapper::-webkit-scrollbar-thumb {
-  height: 12px !important;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.25) !important;
-}
-
-::v-deep .d-purchase-page .apply-table-panel > .el-table .el-table__body-wrapper::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.06) !important;
-}
-
-/* 确保操作列固定 */
-::v-deep .el-table__fixed-right {
-  right: 0 !important;
-  z-index: 12 !important;
-  position: absolute !important;
-}
-
-::v-deep .el-table__fixed-header-wrapper {
-  z-index: 11;
-}
-
-::v-deep .el-table__fixed-right-patch {
-  right: 0 !important;
-  z-index: 12 !important;
-}
-
-/* 确保固定列头部和主体都有正确的z-index */
-::v-deep .el-table__fixed-right .el-table__header-wrapper {
-  z-index: 12 !important;
-}
-
-::v-deep .el-table__fixed-right .el-table__body-wrapper {
-  z-index: 12 !important;
-}
-
-/* 确保固定列在滚动时保持固定 */
-::v-deep .el-table__fixed {
-  position: absolute !important;
-}
-
-::v-deep .d-purchase-page > .el-table {
-  overflow-x: auto;
-}
 </style>
 
 <style>
-/* 与科室申领 d-apply-page 非 scoped 块一致（勿加 overflow-x/max-width，避免搜索区与标签栏间距表现不一致） */
-.app-container.d-purchase-page {
-  position: relative;
+/* 列表壳层：与到货验收（inWarehouse-apply-page）逐条对齐 */
+html body .app-container.d-purchase-page {
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
   padding-left: 8px !important;
   padding-right: 8px !important;
-  padding-bottom: 0 !important;
-  /* 确保弹窗遮罩（absolute）能覆盖到底部，避免露出底层条 */
-  min-height: calc(100vh - 84px);
 }
 
-.app-container.d-purchase-page > .apply-table-panel > .el-table {
-  margin-bottom: 1px;
-}
-
-.app-container.d-purchase-page > .apply-table-panel > .el-table th {
-  background-color: #EBEEF5 !important;
-  color: #606266;
-  font-weight: 600 !important;
-  font-size: 15px !important;
-  font-family: 'Roboto', sans-serif !important;
-  height: 50px;
-  padding: 8px 0;
-  border-bottom: 1px solid #EBEEF5;
-}
-
-.app-container.d-purchase-page > .apply-table-panel > .el-table th .cell {
-  font-weight: 600 !important;
-  font-size: 15px !important;
-  font-family: 'Roboto', sans-serif !important;
-}
-
-.list-query-panel {
-  margin-top: -20px;
-}
-
-/* 与科室申领：抵消页面主体内边距，遮罩与白底与列表同宽 */
 .app-container.d-purchase-page .local-modal-mask {
   left: -8px;
   right: -8px;
@@ -1661,69 +1594,224 @@ export default {
   overflow: hidden;
 }
 
-/* 翻页：合计在左、分页在右；覆盖 ruoyi 绝对定位分页 */
-.app-container.d-purchase-page .apply-table-panel {
-  display: flex;
-  flex-direction: column;
-  background: #fff;
-  border: 1px solid #e8ecf1;
-  border-radius: 10px;
-  overflow: hidden;
+html body .app-container.d-purchase-page .apply-main-table .el-table__header-wrapper th,
+html body .app-container.d-purchase-page .apply-main-table .el-table__header-wrapper th.el-table__cell,
+html body .app-container.d-purchase-page .apply-main-table .el-table__fixed-header-wrapper th,
+html body .app-container.d-purchase-page .apply-main-table .el-table__fixed-header-wrapper th.el-table__cell,
+html body .app-container.d-purchase-page .apply-main-table .el-table__fixed-right-header-wrapper th,
+html body .app-container.d-purchase-page .apply-main-table .el-table__fixed-right-header-wrapper th.el-table__cell {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  vertical-align: middle !important;
+  box-sizing: border-box !important;
 }
-
-.app-container.d-purchase-page .apply-pagination-wrap {
-  flex: 0 0 auto;
-  margin-top: 0 !important;
-  margin-bottom: 0 !important;
-  padding: 8px 0 4px !important;
-  transform: none !important;
+html body .app-container.d-purchase-page .apply-main-table .el-table__header-wrapper th .cell,
+html body .app-container.d-purchase-page .apply-main-table .el-table__fixed-header-wrapper th .cell,
+html body .app-container.d-purchase-page .apply-main-table .el-table__fixed-right-header-wrapper th .cell {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 42px !important;
+  line-height: 20px !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+  box-sizing: border-box !important;
+  vertical-align: middle !important;
+  white-space: nowrap !important;
+}
+html body .app-container.d-purchase-page .apply-main-table .caret-wrapper {
+  height: 34px !important;
+  width: 24px !important;
+  flex-shrink: 0;
+  vertical-align: middle !important;
+}
+html body .app-container.d-purchase-page .apply-main-table .sort-caret {
+  left: 7px !important;
+}
+html body .app-container.d-purchase-page .apply-main-table .sort-caret.ascending {
+  top: 5px !important;
+}
+html body .app-container.d-purchase-page .apply-main-table .sort-caret.descending {
+  bottom: 7px !important;
+}
+html body .app-container.d-purchase-page .apply-main-table .el-table__body td.el-table__cell,
+html body .app-container.d-purchase-page .apply-main-table .el-table__fixed-body-wrapper td.el-table__cell,
+html body .app-container.d-purchase-page .apply-main-table .el-table__fixed-right .el-table__body td.el-table__cell {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  box-sizing: border-box !important;
+  vertical-align: middle !important;
+}
+html body .app-container.d-purchase-page .apply-main-table .el-table__body td.el-table__cell > .cell,
+html body .app-container.d-purchase-page .apply-main-table .el-table__fixed-body-wrapper td.el-table__cell > .cell,
+html body .app-container.d-purchase-page .apply-main-table .el-table__fixed-right .el-table__body td.el-table__cell > .cell {
   display: flex !important;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  border-top: 1px solid #e2e8f0;
-  background: #fff;
-  min-height: 48px;
-  box-sizing: border-box;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 42px !important;
+  line-height: 22px !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+  box-sizing: border-box !important;
+}
+html body .app-container.d-purchase-page .apply-main-table th.apply-index-col,
+html body .app-container.d-purchase-page .apply-main-table td.apply-index-col {
+  width: 55px !important;
+  min-width: 55px !important;
+  max-width: 55px !important;
+}
+html body .app-container.d-purchase-page .apply-main-table td.apply-col-billno.el-table__cell > .cell,
+html body .app-container.d-purchase-page .apply-main-table .el-table__body td.apply-col-billno > .cell,
+html body .app-container.d-purchase-page .apply-main-table .el-table__fixed-body-wrapper td.apply-col-billno > .cell {
+  justify-content: flex-start !important;
+  text-align: left !important;
+}
+html body .app-container.d-purchase-page .apply-main-table th.apply-col-billno .cell {
+  justify-content: center !important;
+  text-align: center !important;
+}
+html body .app-container.d-purchase-page .apply-main-table td.apply-col-billno .el-button--text {
+  justify-content: flex-start !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
 }
 
-.app-container.d-purchase-page .apply-pagination-wrap .pagination-summary {
-  margin-left: 14px;
-  padding-left: 2px;
-  font-size: 13px;
-  color: #606266 !important;
-  line-height: 28px;
-  flex: 1 1 auto;
-  min-width: 200px;
-  z-index: 2;
-  position: relative;
+/* 明细框底部：主表下探，滑动条下移贴紧翻页（负 margin，条在上层不被盖住） */
+html body .app-container.d-purchase-page .apply-table-panel > .apply-main-table {
+  margin-bottom: -8px !important;
+  overflow: visible !important;
+  position: relative !important;
+  z-index: 3 !important;
+}
+html body .app-container.d-purchase-page .apply-main-table::before,
+html body .app-container.d-purchase-page .apply-main-table::after {
+  display: none !important;
+  content: none !important;
+  height: 0 !important;
+  border: none !important;
+}
+html body .app-container.d-purchase-page .apply-main-table .el-table__body-wrapper {
+  z-index: 5 !important;
+  overflow: auto !important;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  position: relative !important;
+}
+html body .app-container.d-purchase-page .apply-main-table .el-table__body-wrapper::-webkit-scrollbar,
+html body .app-container.d-purchase-page .apply-main-table .el-table__fixed-body-wrapper::-webkit-scrollbar,
+html body .app-container.d-purchase-page .apply-main-table .el-table__fixed-right::-webkit-scrollbar,
+html body .app-container.d-purchase-page .apply-main-table .el-table__fixed::-webkit-scrollbar {
+  width: 8px !important;
+  height: 12px !important;
+}
+html body .app-container.d-purchase-page .apply-main-table .el-table__body-wrapper::-webkit-scrollbar:horizontal,
+html body .app-container.d-purchase-page .apply-main-table .el-table__fixed-body-wrapper::-webkit-scrollbar:horizontal,
+html body .app-container.d-purchase-page .apply-main-table .el-table__fixed-right::-webkit-scrollbar:horizontal,
+html body .app-container.d-purchase-page .apply-main-table .el-table__fixed::-webkit-scrollbar:horizontal {
+  height: 12px !important;
+}
+html body .app-container.d-purchase-page .apply-main-table .el-scrollbar__bar.is-horizontal {
+  height: 12px !important;
+  z-index: 6 !important;
+  display: block !important;
 }
 
-.app-container.d-purchase-page .apply-pagination-wrap .pagination-summary .summary-label {
-  font-weight: 600;
-  color: #303133 !important;
+html body .app-container.d-purchase-page .apply-pagination-wrap,
+html body .app-container.d-purchase-page .apply-pagination-wrap.apply-pager-bar {
+  flex: 0 0 auto !important;
+  margin: 0 !important;
+  padding: 8px 14px !important;
+  position: relative !important;
+  top: auto !important;
+  line-height: 1 !important;
+  box-sizing: border-box !important;
+  background: #fff !important;
+  border: none !important;
+  border-top: none !important;
+  border-radius: 0 0 10px 10px;
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 0 12px !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  z-index: 2 !important;
+  overflow: hidden !important;
 }
-
-.app-container.d-purchase-page .apply-pagination-wrap .pagination-container {
+html body .app-container.d-purchase-page .apply-pagination-wrap .pagination-summary {
+  margin: 0 !important;
+  margin-left: 0 !important;
+  padding: 0 !important;
+  line-height: 28px !important;
+  flex: 1 1 auto !important;
+}
+html body .app-container.d-purchase-page .apply-pagination-wrap .pagination-container {
   position: relative !important;
   height: auto !important;
-  min-height: 40px !important;
-  margin: 0 14px 0 auto !important;
-  padding: 4px 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  margin-left: auto !important;
+  padding: 0 !important;
   background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
   display: flex !important;
-  justify-content: flex-end;
-  align-items: center;
+  align-items: center !important;
+  justify-content: flex-end !important;
   overflow: visible !important;
+  box-sizing: border-box !important;
+  transform: none !important;
 }
-
-.app-container.d-purchase-page .apply-pagination-wrap .pagination-container .el-pagination {
-  position: relative !important;
+html body .app-container.d-purchase-page .apply-pagination-wrap .pagination-container .el-pagination {
+  position: static !important;
+  float: none !important;
   right: auto !important;
+  top: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  height: 28px !important;
+  line-height: 28px !important;
+  font-weight: normal !important;
+}
+html body .app-container.d-purchase-page .apply-pagination-wrap .pagination-container .el-pagination .btn-prev,
+html body .app-container.d-purchase-page .apply-pagination-wrap .pagination-container .el-pagination .btn-next,
+html body .app-container.d-purchase-page .apply-pagination-wrap .pagination-container .el-pagination .el-pager li {
+  min-width: 28px !important;
+  height: 28px !important;
+  line-height: 28px !important;
+  margin: 0 3px !important;
+  box-sizing: border-box !important;
+}
+html body .app-container.d-purchase-page .apply-pagination-wrap .pagination-container .el-pagination .el-pagination__sizes {
+  margin-right: 8px !important;
+}
+html body .app-container.d-purchase-page .apply-pagination-wrap .pagination-container .el-pagination .el-pagination__sizes .el-input__inner {
+  height: 28px !important;
+  line-height: 28px !important;
+}
+html body .app-container.d-purchase-page .apply-pagination-wrap .pagination-container .el-pagination .el-pagination__total {
+  margin-right: 8px !important;
+  line-height: 28px !important;
+}
+html body .app-container.d-purchase-page .apply-pagination-wrap .pagination-container .el-pagination .el-pagination__jump {
+  margin-left: 8px !important;
+  margin-right: 0 !important;
+  line-height: 28px !important;
+}
+html body .app-container.d-purchase-page .apply-pagination-wrap .pagination-container .el-pagination .el-pagination__editor .el-input__inner {
+  height: 28px !important;
+  line-height: 28px !important;
 }
 
-/* 弹窗打开时，隐藏底层分页/横向滚动区域，避免半透明遮罩下透出“蓝色条” */
+/* 弹窗打开时隐藏底层分页，避免遮罩下透出底栏 */
 .app-container.d-purchase-page.is-modal-open .apply-pagination-wrap {
   display: none !important;
 }

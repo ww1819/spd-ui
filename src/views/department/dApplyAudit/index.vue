@@ -94,8 +94,8 @@
               @row-dblclick="handleMainRowDblclick"
               :height="mainTableHeight" border stripe>
       <el-table-column type="selection" width="55" align="center" :reserve-selection="true" class-name="apply-select-col" :selectable="selectableAuditRow" />
-      <el-table-column label="序号" align="center" prop="index" show-overflow-tooltip resizable />
-      <el-table-column label="单号" align="center" prop="applyBillNo" width="180" show-overflow-tooltip resizable sortable>
+      <el-table-column label="序号" align="center" prop="index" width="55" show-overflow-tooltip resizable class-name="apply-index-col" />
+      <el-table-column label="单号" align="center" prop="applyBillNo" width="180" show-overflow-tooltip resizable sortable class-name="apply-col-billno">
         <template slot-scope="scope">
           <el-button type="text" @click="handleView(scope.row)">
             <span>{{ scope.row.applyBillNo }}</span>
@@ -184,7 +184,11 @@
       </el-table-column>
     </el-table>
 
-    <div class="apply-pagination-wrap apply-pager-bar" ref="paginationWrap">
+    <div
+      class="apply-pagination-wrap apply-pager-bar"
+      ref="paginationWrap"
+      style="padding: 6px 14px; margin: 0; box-sizing: border-box;"
+    >
       <div class="pagination-summary">
         <span class="summary-label">合计：</span>总金额: {{ listTotalAmtFormatted }}，当前页金额: {{ pageTotalAmtFormatted }}
       </div>
@@ -438,7 +442,7 @@ export default {
       if (!panel || !panel.getBoundingClientRect) return;
       const panelH = panel.clientHeight || panel.getBoundingClientRect().height;
       if (!panelH) return;
-      const pagH = Math.max((pagWrap && pagWrap.offsetHeight) || 0, 56) + 8;
+      const pagH = Math.max((pagWrap && (pagWrap.offsetHeight || pagWrap.getBoundingClientRect().height)) || 0, 48);
       const next = Math.floor(panelH - pagH);
       const height = Math.max(200, next);
       if (Math.abs(this.mainTableHeight - height) >= 2) {
@@ -2063,5 +2067,199 @@ export default {
   z-index: 5;
   background-color: #f1f5f9 !important;
   border-right: 1px solid #e2e8f0;
+}
+
+/* 底部明细框留白 + 行高：与到货验收完全一致 */
+html body .app-container.d-apply-audit-page {
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+}
+html body .app-container.d-apply-audit-page .apply-table-panel > .apply-main-table {
+  margin-bottom: 0 !important;
+  overflow: visible !important;
+}
+html body .app-container.d-apply-audit-page .apply-main-table::before,
+html body .app-container.d-apply-audit-page .apply-main-table::after {
+  display: none !important;
+  content: none !important;
+  height: 0 !important;
+  border: none !important;
+}
+html body .app-container.d-apply-audit-page .apply-main-table .el-table__body-wrapper {
+  z-index: 5 !important;
+  overflow: auto !important;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  position: relative !important;
+}
+html body .app-container.d-apply-audit-page .apply-main-table .el-scrollbar__bar.is-horizontal {
+  height: 12px !important;
+  z-index: 6 !important;
+  display: block !important;
+}
+html body .app-container.d-apply-audit-page .apply-pagination-wrap,
+html body .app-container.d-apply-audit-page .apply-pagination-wrap.apply-pager-bar {
+  flex: 0 0 auto !important;
+  margin: 0 !important;
+  padding: 6px 14px !important;
+  position: relative !important;
+  top: auto !important;
+  line-height: 1 !important;
+  box-sizing: border-box !important;
+  background: #fff !important;
+  border: none !important;
+  border-top: none !important;
+  border-radius: 0 0 10px 10px;
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 0 12px !important;
+  min-height: 0 !important;
+  z-index: 2 !important;
+}
+html body .app-container.d-apply-audit-page .apply-pagination-wrap .pagination-summary {
+  margin: 0 !important;
+  margin-left: 0 !important;
+  padding: 0 !important;
+  line-height: 28px !important;
+  flex: 1 1 auto !important;
+}
+html body .app-container.d-apply-audit-page .apply-pagination-wrap .pagination-container {
+  position: relative !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  margin-left: auto !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  overflow: visible !important;
+  box-sizing: border-box !important;
+  transform: none !important;
+}
+html body .app-container.d-apply-audit-page .apply-pagination-wrap .pagination-container .el-pagination {
+  position: static !important;
+  float: none !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  height: 28px !important;
+  line-height: 28px !important;
+}
+html body .app-container.d-apply-audit-page .apply-main-table .el-table__header-wrapper th,
+html body .app-container.d-apply-audit-page .apply-main-table .el-table__header-wrapper th.el-table__cell,
+html body .app-container.d-apply-audit-page .apply-main-table .el-table__fixed-header-wrapper th,
+html body .app-container.d-apply-audit-page .apply-main-table .el-table__fixed-header-wrapper th.el-table__cell,
+html body .app-container.d-apply-audit-page .apply-main-table .el-table__fixed-right-header-wrapper th,
+html body .app-container.d-apply-audit-page .apply-main-table .el-table__fixed-right-header-wrapper th.el-table__cell {
+  background-color: #f1f5f9 !important;
+  color: #334155 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.02em;
+  border-right-color: #e2e8f0 !important;
+  border-bottom-color: #e2e8f0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  vertical-align: middle !important;
+  font-family: inherit !important;
+  box-sizing: border-box !important;
+}
+html body .app-container.d-apply-audit-page .apply-main-table .el-table__header-wrapper th .cell,
+html body .app-container.d-apply-audit-page .apply-main-table .el-table__fixed-header-wrapper th .cell,
+html body .app-container.d-apply-audit-page .apply-main-table .el-table__fixed-right-header-wrapper th .cell {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: #334155 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  text-align: center !important;
+  height: 42px !important;
+  line-height: 20px !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+  box-sizing: border-box !important;
+  vertical-align: middle !important;
+  white-space: nowrap !important;
+  font-family: inherit !important;
+}
+html body .app-container.d-apply-audit-page .apply-main-table .caret-wrapper {
+  height: 34px !important;
+  width: 24px !important;
+  flex-shrink: 0;
+  vertical-align: middle !important;
+}
+html body .app-container.d-apply-audit-page .apply-main-table .sort-caret {
+  left: 7px !important;
+}
+html body .app-container.d-apply-audit-page .apply-main-table .sort-caret.ascending {
+  border-bottom-color: rgba(48, 49, 51, 0.35);
+  top: 5px !important;
+}
+html body .app-container.d-apply-audit-page .apply-main-table .sort-caret.descending {
+  border-top-color: rgba(48, 49, 51, 0.35);
+  bottom: 7px !important;
+}
+html body .app-container.d-apply-audit-page .apply-main-table .ascending .sort-caret.ascending {
+  border-bottom-color: #2563EB;
+}
+html body .app-container.d-apply-audit-page .apply-main-table .descending .sort-caret.descending {
+  border-top-color: #2563EB;
+}
+html body .app-container.d-apply-audit-page .apply-main-table .el-table__body td.el-table__cell,
+html body .app-container.d-apply-audit-page .apply-main-table .el-table__fixed-body-wrapper td.el-table__cell,
+html body .app-container.d-apply-audit-page .apply-main-table .el-table__fixed-right .el-table__body td.el-table__cell {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  box-sizing: border-box !important;
+  vertical-align: middle !important;
+}
+html body .app-container.d-apply-audit-page .apply-main-table .el-table__body td.el-table__cell > .cell,
+html body .app-container.d-apply-audit-page .apply-main-table .el-table__fixed-body-wrapper td.el-table__cell > .cell,
+html body .app-container.d-apply-audit-page .apply-main-table .el-table__fixed-right .el-table__body td.el-table__cell > .cell {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 42px !important;
+  line-height: 22px !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+  box-sizing: border-box !important;
+}
+html body .app-container.d-apply-audit-page .apply-main-table th.apply-index-col,
+html body .app-container.d-apply-audit-page .apply-main-table td.apply-index-col {
+  width: 55px !important;
+  min-width: 55px !important;
+  max-width: 55px !important;
+}
+html body .app-container.d-apply-audit-page .apply-main-table td.apply-col-billno.el-table__cell > .cell,
+html body .app-container.d-apply-audit-page .apply-main-table .el-table__body td.apply-col-billno > .cell,
+html body .app-container.d-apply-audit-page .apply-main-table .el-table__fixed-body-wrapper td.apply-col-billno > .cell {
+  justify-content: flex-start !important;
+  text-align: left !important;
+}
+html body .app-container.d-apply-audit-page .apply-main-table th.apply-col-billno .cell {
+  justify-content: center !important;
+  text-align: center !important;
+}
+html body .app-container.d-apply-audit-page .apply-main-table td.apply-col-billno .el-button--text {
+  justify-content: flex-start !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
 }
 </style>

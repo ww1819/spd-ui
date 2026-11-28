@@ -110,15 +110,36 @@
               @row-dblclick="handleMainRowDblclick"
               :height="mainTableHeight" border stripe>
       <el-table-column type="selection" width="55" align="center" :reserve-selection="true" class-name="apply-select-col" :selectable="selectableAuditRow" />
-      <el-table-column label="序号" align="center" prop="index" show-overflow-tooltip resizable />
-      <el-table-column label="入库单号" align="center" prop="billNo" width="160" show-overflow-tooltip resizable sortable>
+      <el-table-column label="序号" align="center" prop="index" width="55" show-overflow-tooltip resizable class-name="apply-index-col" />
+      <el-table-column
+        label="入库单号"
+        align="left"
+        header-align="center"
+        prop="billNo"
+        width="160"
+        show-overflow-tooltip
+        resizable
+        sortable
+        class-name="apply-col-billno"
+      >
         <template slot-scope="scope">
           <el-button type="text" @click="handleView(scope.row)">
             <span>{{ scope.row.billNo }}</span>
           </el-button>
         </template>
       </el-table-column>
-      <el-table-column label="供应商" align="center" prop="supplier.name" width="140" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'supplier.name')"/>
+      <el-table-column
+        label="供应商"
+        align="left"
+        header-align="center"
+        prop="supplier.name"
+        width="160"
+        show-overflow-tooltip
+        resizable
+        sortable
+        class-name="apply-col-supplier"
+        :sort-method="(a,b)=>sortByNested(a,b,'supplier.name')"
+      />
       <el-table-column label="仓库" align="center" prop="warehouse.name" width="120" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')"/>
       <el-table-column label="金额" align="center" prop="totalAmount" width="110" show-overflow-tooltip resizable sortable>
         <template slot-scope="scope">
@@ -217,7 +238,11 @@
       </el-table-column>
     </el-table>
 
-    <div class="apply-pagination-wrap apply-pager-bar" ref="paginationWrap">
+    <div
+      class="apply-pagination-wrap apply-pager-bar"
+      ref="paginationWrap"
+      style="padding: 6px 14px; margin: 0; box-sizing: border-box;"
+    >
       <div class="pagination-summary">
         <span class="summary-label">合计：</span>总金额: {{ listTotalAmtFormatted }}，当前页金额: {{ pageTotalAmtFormatted }}
       </div>
@@ -225,6 +250,7 @@
         :total="total"
         :page.sync="queryParams.pageNum"
         :limit.sync="queryParams.pageSize"
+        :pager-count="7"
         @pagination="getList"
       />
     </div>
@@ -543,15 +569,15 @@ export default {
         });
       });
     },
+    /** 按表格卡片剩余高度计算主表高度（对齐到货验收：预留翻页真实高度，至少 48） */
     updateMainTableHeight() {
       const panel = this.$refs.tablePanel;
       const pagWrap = this.$refs.paginationWrap;
       if (!panel || !panel.getBoundingClientRect) return;
       const panelH = panel.clientHeight || panel.getBoundingClientRect().height;
       if (!panelH) return;
-      const pagH = Math.max((pagWrap && pagWrap.offsetHeight) || 0, 56) + 8;
-      const next = Math.floor(panelH - pagH);
-      const height = Math.max(200, next);
+      const pagH = Math.max((pagWrap && (pagWrap.offsetHeight || pagWrap.getBoundingClientRect().height)) || 0, 48);
+      const height = Math.max(200, Math.floor(panelH - pagH));
       if (Math.abs(this.mainTableHeight - height) >= 2) {
         this.mainTableHeight = height;
       }
@@ -3047,7 +3073,7 @@ export default {
 
 <style>
 /* 与到货验收页面布局样式保持一致（非scoped确保生效） */
-.app-container.inWarehouse-audit-page {
+html body .app-container.inWarehouse-audit-page {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -3059,7 +3085,7 @@ export default {
   padding-top: 8px !important;
   padding-left: 8px !important;
   padding-right: 8px !important;
-  padding-bottom: 14px !important;
+  padding-bottom: 8px !important;
 }
 
 .app-container.inWarehouse-audit-page .list-query-panel,
@@ -3079,68 +3105,102 @@ export default {
   overflow: hidden;
 }
 
-.app-container.inWarehouse-audit-page .apply-table-panel > .apply-main-table {
+html body .app-container.inWarehouse-audit-page .apply-table-panel > .apply-main-table {
   margin-top: 0;
   flex: 0 0 auto;
   border-radius: 10px 10px 0 0;
   box-shadow: none;
-  margin-bottom: 0;
+  margin-bottom: 0 !important;
+  overflow: visible !important;
 }
 
-.app-container.inWarehouse-audit-page .apply-pagination-wrap {
-  flex: 0 0 auto;
-  border-top: 1px solid #e2e8f0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 12px;
+html body .app-container.inWarehouse-audit-page .apply-main-table::before,
+html body .app-container.inWarehouse-audit-page .apply-main-table::after {
+  display: none !important;
+  content: none !important;
+  height: 0 !important;
+  border: none !important;
 }
 
-.app-container.inWarehouse-audit-page .apply-pagination-wrap .pagination-summary {
-  margin-left: 14px;
-  padding-left: 2px;
+/* 底部分页：与到货验收完全一致（上下 6px，无负 margin） */
+html body .app-container.inWarehouse-audit-page .apply-pagination-wrap,
+html body .app-container.inWarehouse-audit-page .apply-pagination-wrap.apply-pager-bar {
+  flex: 0 0 auto !important;
+  margin: 0 !important;
+  padding: 6px 14px !important;
+  position: relative !important;
+  top: auto !important;
+  line-height: 1 !important;
+  box-sizing: border-box !important;
+  background: #fff !important;
+  border: none !important;
+  border-top: none !important;
+  border-radius: 0 0 10px 10px;
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 0 12px !important;
+  min-height: 0 !important;
+  z-index: 2 !important;
+}
+
+html body .app-container.inWarehouse-audit-page .apply-pagination-wrap .pagination-summary {
+  margin: 0 !important;
+  margin-left: 0 !important;
+  padding: 0 !important;
   font-size: 13px;
   color: #606266;
-  line-height: 28px;
-  flex: 1 1 auto;
+  line-height: 28px !important;
+  flex: 1 1 auto !important;
   min-width: 180px;
 }
 
-.app-container.inWarehouse-audit-page .apply-pagination-wrap .pagination-summary .summary-label {
+html body .app-container.inWarehouse-audit-page .apply-pagination-wrap .pagination-summary .summary-label {
   font-weight: 600;
   color: #303133;
 }
 
-.app-container.inWarehouse-audit-page .apply-pagination-wrap .pagination-container {
-  height: auto !important;
-  min-height: 52px;
-  margin-top: 0 !important;
-  margin-bottom: 0 !important;
-  margin-left: auto;
-  padding: 10px 14px 14px !important;
-  background: #fff;
-  border: none;
-  border-top: 1px solid #eef2f7;
-  border-radius: 0 0 10px 10px;
-  box-shadow: none;
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  overflow: visible;
-}
-
-.app-container.inWarehouse-audit-page .apply-pagination-wrap .pagination-container .el-pagination {
+html body .app-container.inWarehouse-audit-page .apply-pagination-wrap .pagination-container {
   position: relative !important;
-  right: auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  margin-left: auto !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  overflow: visible !important;
+  box-sizing: border-box !important;
+  transform: none !important;
 }
 
-.app-container.inWarehouse-audit-page .apply-main-table .el-table__header-wrapper th,
-.app-container.inWarehouse-audit-page .apply-main-table .el-table__header-wrapper th.el-table__cell,
-.app-container.inWarehouse-audit-page .apply-main-table .el-table__fixed-header-wrapper th,
-.app-container.inWarehouse-audit-page .apply-main-table .el-table__fixed-header-wrapper th.el-table__cell,
-.app-container.inWarehouse-audit-page .apply-main-table .el-table__fixed-right-header-wrapper th,
-.app-container.inWarehouse-audit-page .apply-main-table .el-table__fixed-right-header-wrapper th.el-table__cell {
+html body .app-container.inWarehouse-audit-page .apply-pagination-wrap .pagination-container .el-pagination {
+  position: static !important;
+  float: none !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  height: 28px !important;
+  line-height: 28px !important;
+}
+
+/* 主列表表头/行高对齐到货验收（42px） */
+html body .app-container.inWarehouse-audit-page .apply-main-table .el-table__header-wrapper th,
+html body .app-container.inWarehouse-audit-page .apply-main-table .el-table__header-wrapper th.el-table__cell,
+html body .app-container.inWarehouse-audit-page .apply-main-table .el-table__fixed-header-wrapper th,
+html body .app-container.inWarehouse-audit-page .apply-main-table .el-table__fixed-header-wrapper th.el-table__cell,
+html body .app-container.inWarehouse-audit-page .apply-main-table .el-table__fixed-right-header-wrapper th,
+html body .app-container.inWarehouse-audit-page .apply-main-table .el-table__fixed-right-header-wrapper th.el-table__cell {
   background-color: #f1f5f9 !important;
   color: #334155 !important;
   font-size: 13px !important;
@@ -3148,67 +3208,116 @@ export default {
   letter-spacing: 0.02em;
   border-right-color: #e2e8f0 !important;
   border-bottom-color: #e2e8f0 !important;
-  padding-top: 4px !important;
-  padding-bottom: 4px !important;
-  height: 34px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  vertical-align: middle !important;
   font-family: inherit !important;
+  box-sizing: border-box !important;
 }
 
-.app-container.inWarehouse-audit-page .apply-main-table .el-table__header-wrapper th .cell,
-.app-container.inWarehouse-audit-page .apply-main-table .el-table__fixed-header-wrapper th .cell,
-.app-container.inWarehouse-audit-page .apply-main-table .el-table__fixed-right-header-wrapper th .cell {
+html body .app-container.inWarehouse-audit-page .apply-main-table .el-table__header-wrapper th .cell,
+html body .app-container.inWarehouse-audit-page .apply-main-table .el-table__fixed-header-wrapper th .cell,
+html body .app-container.inWarehouse-audit-page .apply-main-table .el-table__fixed-right-header-wrapper th .cell {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   color: #334155 !important;
   font-size: 13px !important;
   font-weight: 600 !important;
   text-align: center !important;
+  height: 42px !important;
   line-height: 20px !important;
   padding-left: 6px !important;
   padding-right: 6px !important;
+  box-sizing: border-box !important;
+  vertical-align: middle !important;
+  white-space: nowrap !important;
   font-family: inherit !important;
 }
 
-/* 主列表数据行与表头同高 */
-.app-container.inWarehouse-audit-page .apply-main-table .el-table__body td.el-table__cell,
-.app-container.inWarehouse-audit-page .apply-main-table .el-table__fixed-body-wrapper td.el-table__cell,
-.app-container.inWarehouse-audit-page .apply-main-table .el-table__fixed-right .el-table__body td.el-table__cell {
-  padding-top: 4px !important;
-  padding-bottom: 4px !important;
+html body .app-container.inWarehouse-audit-page .apply-main-table .caret-wrapper {
   height: 34px !important;
-  box-sizing: border-box !important;
+  width: 24px !important;
+  flex-shrink: 0;
+  vertical-align: middle !important;
 }
-.app-container.inWarehouse-audit-page .apply-main-table .el-table__body td.el-table__cell > .cell,
-.app-container.inWarehouse-audit-page .apply-main-table .el-table__fixed-body-wrapper td.el-table__cell > .cell,
-.app-container.inWarehouse-audit-page .apply-main-table .el-table__fixed-right .el-table__body td.el-table__cell > .cell {
-  line-height: 20px !important;
-  padding-left: 6px !important;
-  padding-right: 6px !important;
+html body .app-container.inWarehouse-audit-page .apply-main-table .sort-caret {
+  left: 7px !important;
 }
-
-.app-container.inWarehouse-audit-page .apply-main-table .sort-caret.ascending {
+html body .app-container.inWarehouse-audit-page .apply-main-table .sort-caret.ascending {
   border-bottom-color: rgba(48, 49, 51, 0.35);
+  top: 5px !important;
 }
-
-.app-container.inWarehouse-audit-page .apply-main-table .sort-caret.descending {
+html body .app-container.inWarehouse-audit-page .apply-main-table .sort-caret.descending {
   border-top-color: rgba(48, 49, 51, 0.35);
+  bottom: 7px !important;
 }
-
-.app-container.inWarehouse-audit-page .apply-main-table .ascending .sort-caret.ascending {
+html body .app-container.inWarehouse-audit-page .apply-main-table .ascending .sort-caret.ascending {
   border-bottom-color: #2563EB;
 }
-
-.app-container.inWarehouse-audit-page .apply-main-table .descending .sort-caret.descending {
+html body .app-container.inWarehouse-audit-page .apply-main-table .descending .sort-caret.descending {
   border-top-color: #2563EB;
+}
+
+html body .app-container.inWarehouse-audit-page .apply-main-table .el-table__body td.el-table__cell,
+html body .app-container.inWarehouse-audit-page .apply-main-table .el-table__fixed-body-wrapper td.el-table__cell,
+html body .app-container.inWarehouse-audit-page .apply-main-table .el-table__fixed-right .el-table__body td.el-table__cell {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  box-sizing: border-box !important;
+  vertical-align: middle !important;
+}
+html body .app-container.inWarehouse-audit-page .apply-main-table .el-table__body td.el-table__cell > .cell,
+html body .app-container.inWarehouse-audit-page .apply-main-table .el-table__fixed-body-wrapper td.el-table__cell > .cell,
+html body .app-container.inWarehouse-audit-page .apply-main-table .el-table__fixed-right .el-table__body td.el-table__cell > .cell {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 42px !important;
+  line-height: 22px !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+  box-sizing: border-box !important;
+}
+
+html body .app-container.inWarehouse-audit-page .apply-main-table th.apply-index-col,
+html body .app-container.inWarehouse-audit-page .apply-main-table td.apply-index-col {
+  width: 55px !important;
+  min-width: 55px !important;
+  max-width: 55px !important;
+}
+html body .app-container.inWarehouse-audit-page .apply-main-table td.apply-col-billno.el-table__cell > .cell,
+html body .app-container.inWarehouse-audit-page .apply-main-table .el-table__body td.apply-col-billno > .cell,
+html body .app-container.inWarehouse-audit-page .apply-main-table .el-table__fixed-body-wrapper td.apply-col-billno > .cell,
+html body .app-container.inWarehouse-audit-page .apply-main-table td.apply-col-supplier.el-table__cell > .cell,
+html body .app-container.inWarehouse-audit-page .apply-main-table .el-table__body td.apply-col-supplier > .cell,
+html body .app-container.inWarehouse-audit-page .apply-main-table .el-table__fixed-body-wrapper td.apply-col-supplier > .cell {
+  justify-content: flex-start !important;
+  text-align: left !important;
+}
+html body .app-container.inWarehouse-audit-page .apply-main-table th.apply-col-billno .cell,
+html body .app-container.inWarehouse-audit-page .apply-main-table th.apply-col-supplier .cell {
+  justify-content: center !important;
+  text-align: center !important;
+}
+html body .app-container.inWarehouse-audit-page .apply-main-table td.apply-col-billno .el-button--text {
+  justify-content: flex-start !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
 }
 
 .app-container.inWarehouse-audit-page .apply-main-table thead th:nth-child(9) .cell {
   white-space: nowrap !important;
 }
 
-.app-container.inWarehouse-audit-page .apply-main-table .el-table__body-wrapper {
-  z-index: 2;
+html body .app-container.inWarehouse-audit-page .apply-main-table .el-table__body-wrapper {
+  z-index: 5 !important;
   overflow: auto !important;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+  position: relative !important;
 }
 
 .app-container.inWarehouse-audit-page .apply-main-table .el-table__body-wrapper::-webkit-scrollbar,
