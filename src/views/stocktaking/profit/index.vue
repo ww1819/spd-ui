@@ -204,11 +204,16 @@
       </el-table-column>
     </el-table>
 
-    <div class="apply-pagination-wrap" ref="paginationWrap">
+    <div
+      class="apply-pagination-wrap apply-pager-bar"
+      ref="paginationWrap"
+      style="padding: 8px 14px; margin: 0; box-sizing: border-box;"
+    >
     <pagination
       :total="total"
       :page.sync="queryParams.pageNum"
       :limit.sync="queryParams.pageSize"
+      :pager-count="7"
       @pagination="getList"
     />
     </div>
@@ -440,9 +445,9 @@ export default {
       if (!panel || !panel.getBoundingClientRect) return;
       const panelH = panel.clientHeight || panel.getBoundingClientRect().height;
       if (!panelH) return;
-      const pagH = Math.max((pagWrap && pagWrap.offsetHeight) || 0, 56) + 8;
-      const next = Math.floor(panelH - pagH);
-      const height = Math.max(200, next);
+      // 与到货验收一致：勿再 +8，按翻页真实高度铺满，滑动条贴底栏
+      const pagH = Math.max((pagWrap && (pagWrap.offsetHeight || pagWrap.getBoundingClientRect().height)) || 0, 44);
+      const height = Math.max(200, Math.floor(panelH - pagH));
       if (Math.abs(this.mainTableHeight - height) >= 2) {
         this.mainTableHeight = height;
       }
@@ -2394,7 +2399,7 @@ export default {
   padding-top: 8px !important;
   padding-left: 8px !important;
   padding-right: 8px !important;
-  padding-bottom: 14px !important;
+  padding-bottom: 8px !important;
 }
 
 .app-container.stocktaking-profit-page .local-modal-mask {
@@ -2443,39 +2448,83 @@ export default {
   margin-bottom: 0;
 }
 
-.app-container.stocktaking-profit-page .apply-pagination-wrap {
-  flex: 0 0 auto;
-  border-top: 1px solid #e2e8f0;
-}
-
-.app-container.stocktaking-profit-page .apply-pagination-wrap .pagination-container {
-  height: auto !important;
-  min-height: 52px;
-  margin-top: 0 !important;
-  margin-bottom: 0 !important;
-  padding: 10px 14px 14px !important;
-  background: #fff;
-  border: none;
-  border-top: 1px solid #eef2f7;
-  border-radius: 0 0 10px 10px;
-  box-shadow: none;
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  overflow: visible;
-}
-
-.app-container.stocktaking-profit-page .apply-pagination-wrap .pagination-container .el-pagination {
+html body .app-container.stocktaking-profit-page .apply-pagination-wrap,
+html body .app-container.stocktaking-profit-page .apply-pagination-wrap.apply-pager-bar {
+  flex: 0 0 auto !important;
+  margin: 0 !important;
+  padding: 8px 14px !important;
   position: relative !important;
-  right: auto !important;
+  top: auto !important;
+  line-height: 1 !important;
+  box-sizing: border-box !important;
+  background: #fff !important;
+  border: none !important;
+  border-top: none !important;
+  border-radius: 0 0 10px 10px;
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 0 12px !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  z-index: 2 !important;
+  overflow: hidden !important;
 }
 
-.app-container.stocktaking-profit-page .apply-main-table .el-table__header-wrapper th,
-.app-container.stocktaking-profit-page .apply-main-table .el-table__header-wrapper th.el-table__cell,
-.app-container.stocktaking-profit-page .apply-main-table .el-table__fixed-header-wrapper th,
-.app-container.stocktaking-profit-page .apply-main-table .el-table__fixed-header-wrapper th.el-table__cell,
-.app-container.stocktaking-profit-page .apply-main-table .el-table__fixed-right-header-wrapper th,
-.app-container.stocktaking-profit-page .apply-main-table .el-table__fixed-right-header-wrapper th.el-table__cell {
+html body .app-container.stocktaking-profit-page .apply-pagination-wrap .pagination-container {
+  position: relative !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  margin-left: auto !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  overflow: visible !important;
+  box-sizing: border-box !important;
+  transform: none !important;
+}
+
+html body .app-container.stocktaking-profit-page .apply-pagination-wrap .pagination-container .el-pagination {
+  position: static !important;
+  float: none !important;
+  right: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  height: 28px !important;
+  line-height: 28px !important;
+  font-weight: normal !important;
+}
+html body .app-container.stocktaking-profit-page .apply-pagination-wrap .pagination-container .el-pagination .btn-prev,
+html body .app-container.stocktaking-profit-page .apply-pagination-wrap .pagination-container .el-pagination .btn-next,
+html body .app-container.stocktaking-profit-page .apply-pagination-wrap .pagination-container .el-pagination .el-pager li {
+  min-width: 28px !important;
+  height: 28px !important;
+  line-height: 28px !important;
+  margin: 0 3px !important;
+  box-sizing: border-box !important;
+}
+html body .app-container.stocktaking-profit-page .apply-pagination-wrap .pagination-container .el-pagination .el-pagination__sizes .el-input__inner,
+html body .app-container.stocktaking-profit-page .apply-pagination-wrap .pagination-container .el-pagination .el-pagination__editor .el-input__inner {
+  height: 28px !important;
+  line-height: 28px !important;
+}
+
+/* 主列表表头/行高：与到货验收一致 42px */
+html body .app-container.stocktaking-profit-page .apply-main-table .el-table__header-wrapper th,
+html body .app-container.stocktaking-profit-page .apply-main-table .el-table__header-wrapper th.el-table__cell,
+html body .app-container.stocktaking-profit-page .apply-main-table .el-table__fixed-header-wrapper th,
+html body .app-container.stocktaking-profit-page .apply-main-table .el-table__fixed-header-wrapper th.el-table__cell,
+html body .app-container.stocktaking-profit-page .apply-main-table .el-table__fixed-right-header-wrapper th,
+html body .app-container.stocktaking-profit-page .apply-main-table .el-table__fixed-right-header-wrapper th.el-table__cell {
   background-color: #f1f5f9 !important;
   color: #334155 !important;
   font-size: 13px !important;
@@ -2483,21 +2532,66 @@ export default {
   letter-spacing: 0.02em;
   border-right-color: #e2e8f0 !important;
   border-bottom-color: #e2e8f0 !important;
-  padding-top: 4px !important;
-  padding-bottom: 4px !important;
-  height: 34px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  vertical-align: middle !important;
   font-family: inherit !important;
+  box-sizing: border-box !important;
 }
 
-.app-container.stocktaking-profit-page .apply-main-table .el-table__header-wrapper th .cell,
-.app-container.stocktaking-profit-page .apply-main-table .el-table__fixed-header-wrapper th .cell,
-.app-container.stocktaking-profit-page .apply-main-table .el-table__fixed-right-header-wrapper th .cell {
+html body .app-container.stocktaking-profit-page .apply-main-table .el-table__header-wrapper th .cell,
+html body .app-container.stocktaking-profit-page .apply-main-table .el-table__fixed-header-wrapper th .cell,
+html body .app-container.stocktaking-profit-page .apply-main-table .el-table__fixed-right-header-wrapper th .cell {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   color: #334155 !important;
   font-size: 13px !important;
   font-weight: 600 !important;
   text-align: center !important;
+  height: 42px !important;
   line-height: 20px !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
   font-family: inherit !important;
+}
+
+html body .app-container.stocktaking-profit-page .apply-main-table .el-table__body td.el-table__cell,
+html body .app-container.stocktaking-profit-page .apply-main-table .el-table__fixed-body-wrapper td.el-table__cell,
+html body .app-container.stocktaking-profit-page .apply-main-table .el-table__fixed-right .el-table__body td.el-table__cell {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  box-sizing: border-box !important;
+  vertical-align: middle !important;
+}
+
+html body .app-container.stocktaking-profit-page .apply-main-table .el-table__body td.el-table__cell > .cell,
+html body .app-container.stocktaking-profit-page .apply-main-table .el-table__fixed-body-wrapper td.el-table__cell > .cell,
+html body .app-container.stocktaking-profit-page .apply-main-table .el-table__fixed-right .el-table__body td.el-table__cell > .cell {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 42px !important;
+  line-height: 22px !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+  box-sizing: border-box !important;
+}
+
+html body .app-container.stocktaking-profit-page .apply-table-panel > .apply-main-table {
+  margin-bottom: 0 !important;
+  overflow: visible !important;
+}
+html body .app-container.stocktaking-profit-page .apply-main-table .el-table__body-wrapper {
+  z-index: 5 !important;
+  overflow: auto !important;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  position: relative !important;
 }
 
 .app-container.stocktaking-profit-page .apply-main-table .sort-caret.ascending {

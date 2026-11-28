@@ -93,7 +93,7 @@
               @row-dblclick="handleMainRowDblclick"
               :height="mainTableHeight" border stripe>
       <el-table-column type="selection" width="55" align="center" :reserve-selection="true" class-name="apply-select-col" :selectable="selectableAuditRow" />
-      <el-table-column label="序号" align="center" prop="index" show-overflow-tooltip resizable />
+      <el-table-column label="序号" align="center" prop="index" width="55" show-overflow-tooltip resizable class-name="apply-index-col" />
       <el-table-column label="盘点单号" align="center" prop="stockNo" width="150" show-overflow-tooltip resizable sortable>
         <template slot-scope="scope">
           <el-button type="text" class="stock-no-link" @click="handleView(scope.row)">
@@ -152,7 +152,7 @@
           <span>{{ formatStocktakingListProfitAmount(scope.row.profitAmount) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="备注" align="center" prop="remark" show-overflow-tooltip resizable sortable />
+      <el-table-column label="备注" align="center" prop="remark" width="150" min-width="150" show-overflow-tooltip resizable sortable />
       <el-table-column label="操作" align="center" header-align="center" class-name="apply-action-col small-padding fixed-width" width="300">
         <template slot-scope="scope">
           <span style="white-space: nowrap; display: inline-block;">
@@ -1993,12 +1993,15 @@ html body .app-container.stocktaking-audit-page .apply-inbound-nested-modal .app
   position: relative;
 }
 
-/* 主表滚动条：与耗材产品维护 material-main-table 一致 */
-.app-container.stocktaking-audit-page .apply-main-table .el-table__body-wrapper {
-  z-index: 2;
+/* 主表滚动条：与到货验收/科室申购一致，横向条贴明细框底 */
+.app-container.stocktaking-audit-page .apply-table-panel > .apply-main-table > .el-table__body-wrapper {
+  z-index: 5 !important;
   overflow: auto !important;
+  overflow-x: auto !important;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+  position: relative !important;
+  scrollbar-width: auto;
 }
 
 .app-container.stocktaking-audit-page .apply-main-table .el-table__body-wrapper::-webkit-scrollbar,

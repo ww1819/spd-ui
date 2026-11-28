@@ -205,12 +205,17 @@
         </el-table-column>
       </el-table>
 
-      <div class="apply-pagination-wrap apply-pager-bar" ref="paginationWrap">
+      <div
+        class="apply-pagination-wrap apply-pager-bar"
+        ref="paginationWrap"
+        style="padding: 8px 14px; margin: 0; box-sizing: border-box;"
+      >
         <div class="pagination-summary" />
         <pagination
           :total="total"
           :page.sync="queryParams.pageNum"
           :limit.sync="queryParams.pageSize"
+          :pager-count="7"
           @pagination="getList"
         />
       </div>
@@ -686,7 +691,8 @@ export default {
       if (!panel || !panel.getBoundingClientRect) return;
       const panelH = panel.clientHeight || panel.getBoundingClientRect().height;
       if (!panelH) return;
-      const pagH = Math.max((pagWrap && pagWrap.offsetHeight) || 0, 56) + 8;
+      // 与到货验收一致：勿再 +8，按翻页真实高度铺满，滑动条贴底栏
+      const pagH = Math.max((pagWrap && (pagWrap.offsetHeight || pagWrap.getBoundingClientRect().height)) || 0, 44);
       const height = Math.max(200, Math.floor(panelH - pagH));
       if (Math.abs(this.mainTableHeight - height) >= 2) {
         this.mainTableHeight = height;
@@ -1034,19 +1040,9 @@ export default {
 </script>
 
 <style scoped>
-.apply-pager-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  min-height: 40px;
-  padding: 4px 0;
-  box-sizing: border-box;
-}
+/* 底栏尺寸由非 scoped 的到货验收对齐样式接管 */
 .apply-pager-bar .pagination-summary {
   flex: 1 1 auto;
-  min-width: 120px;
 }
 .apply-pager-bar .pagination-container {
   margin-top: 0 !important;
@@ -1478,5 +1474,135 @@ export default {
   border-radius: 10px 10px 0 0;
   box-shadow: none;
   margin-bottom: 0;
+}
+
+/* 主列表底栏/行高：与到货验收完完全全一致 */
+html body .app-container.scrap-apply-page .apply-pagination-wrap,
+html body .app-container.scrap-apply-page .apply-pagination-wrap.apply-pager-bar {
+  flex: 0 0 auto !important;
+  margin: 0 !important;
+  padding: 8px 14px !important;
+  position: relative !important;
+  top: auto !important;
+  line-height: 1 !important;
+  box-sizing: border-box !important;
+  background: #fff !important;
+  border: none !important;
+  border-top: none !important;
+  border-radius: 0 0 10px 10px;
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 0 12px !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  z-index: 2 !important;
+  overflow: hidden !important;
+}
+html body .app-container.scrap-apply-page .apply-pagination-wrap .pagination-summary {
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: 28px !important;
+  flex: 1 1 auto !important;
+}
+html body .app-container.scrap-apply-page .apply-pagination-wrap .pagination-container {
+  position: relative !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  margin-left: auto !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  overflow: visible !important;
+  box-sizing: border-box !important;
+  transform: none !important;
+}
+html body .app-container.scrap-apply-page .apply-pagination-wrap .pagination-container .el-pagination {
+  position: static !important;
+  float: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  height: 28px !important;
+  line-height: 28px !important;
+  font-weight: normal !important;
+}
+html body .app-container.scrap-apply-page .apply-pagination-wrap .pagination-container .el-pagination .btn-prev,
+html body .app-container.scrap-apply-page .apply-pagination-wrap .pagination-container .el-pagination .btn-next,
+html body .app-container.scrap-apply-page .apply-pagination-wrap .pagination-container .el-pagination .el-pager li {
+  min-width: 28px !important;
+  height: 28px !important;
+  line-height: 28px !important;
+  margin: 0 3px !important;
+  box-sizing: border-box !important;
+}
+html body .app-container.scrap-apply-page .apply-pagination-wrap .pagination-container .el-pagination .el-pagination__sizes .el-input__inner,
+html body .app-container.scrap-apply-page .apply-pagination-wrap .pagination-container .el-pagination .el-pagination__editor .el-input__inner {
+  height: 28px !important;
+  line-height: 28px !important;
+}
+html body .app-container.scrap-apply-page .apply-main-table .el-table__header-wrapper th,
+html body .app-container.scrap-apply-page .apply-main-table .el-table__header-wrapper th.el-table__cell,
+html body .app-container.scrap-apply-page .apply-main-table .el-table__fixed-header-wrapper th,
+html body .app-container.scrap-apply-page .apply-main-table .el-table__fixed-header-wrapper th.el-table__cell,
+html body .app-container.scrap-apply-page .apply-main-table .el-table__fixed-right-header-wrapper th,
+html body .app-container.scrap-apply-page .apply-main-table .el-table__fixed-right-header-wrapper th.el-table__cell {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  vertical-align: middle !important;
+  box-sizing: border-box !important;
+}
+html body .app-container.scrap-apply-page .apply-main-table .el-table__header-wrapper th .cell,
+html body .app-container.scrap-apply-page .apply-main-table .el-table__fixed-header-wrapper th .cell,
+html body .app-container.scrap-apply-page .apply-main-table .el-table__fixed-right-header-wrapper th .cell {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 42px !important;
+  line-height: 20px !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+  box-sizing: border-box !important;
+}
+html body .app-container.scrap-apply-page .apply-main-table .el-table__body td.el-table__cell,
+html body .app-container.scrap-apply-page .apply-main-table .el-table__fixed-body-wrapper td.el-table__cell,
+html body .app-container.scrap-apply-page .apply-main-table .el-table__fixed-right .el-table__body td.el-table__cell {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  box-sizing: border-box !important;
+  vertical-align: middle !important;
+}
+html body .app-container.scrap-apply-page .apply-main-table .el-table__body td.el-table__cell > .cell,
+html body .app-container.scrap-apply-page .apply-main-table .el-table__fixed-body-wrapper td.el-table__cell > .cell,
+html body .app-container.scrap-apply-page .apply-main-table .el-table__fixed-right .el-table__body td.el-table__cell > .cell {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 42px !important;
+  line-height: 22px !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+  box-sizing: border-box !important;
+}
+html body .app-container.scrap-apply-page .apply-table-panel > .apply-main-table {
+  margin-bottom: 0 !important;
+  overflow: visible !important;
+}
+html body .app-container.scrap-apply-page .apply-main-table .el-table__body-wrapper {
+  z-index: 5 !important;
+  overflow: auto !important;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  position: relative !important;
 }
 </style>
