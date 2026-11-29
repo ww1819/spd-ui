@@ -103,15 +103,15 @@
               :height="mainTableHeight" border stripe>
       <el-table-column type="selection" width="55" align="center" :reserve-selection="true" class-name="apply-select-col" :selectable="selectableAuditRow" />
       <el-table-column label="序号" align="center" prop="index" width="55" show-overflow-tooltip resizable class-name="apply-index-col" />
-      <el-table-column label="退货单号" align="left" header-align="center" prop="billNo" width="160" show-overflow-tooltip resizable sortable class-name="apply-col-billno">
+      <el-table-column label="退货单号" align="left" header-align="center" prop="billNo" width="160" show-overflow-tooltip resizable sortable class-name="apply-col-billno" label-class-name="apply-col-billno">
         <template slot-scope="scope">
           <el-button type="text" @click="handleView(scope.row)">
             <span>{{ scope.row.billNo }}</span>
           </el-button>
         </template>
       </el-table-column>
-      <el-table-column label="供应商" align="left" header-align="center" prop="supplier.name" width="140" show-overflow-tooltip resizable sortable class-name="apply-col-supplier" :sort-method="(a,b)=>sortByNested(a,b,'supplier.name')"/>
-      <el-table-column label="仓库" align="left" header-align="center" prop="warehouse.name" width="120" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')"/>
+      <el-table-column label="供应商" align="left" header-align="center" prop="supplier.name" width="200" show-overflow-tooltip resizable sortable class-name="apply-col-supplier" label-class-name="apply-col-supplier" :sort-method="(a,b)=>sortByNested(a,b,'supplier.name')"/>
+      <el-table-column label="仓库" align="left" header-align="center" prop="warehouse.name" width="120" show-overflow-tooltip resizable sortable class-name="apply-col-warehouse" label-class-name="apply-col-warehouse" :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')"/>
       <el-table-column label="金额" align="center" prop="totalAmount" width="110" show-overflow-tooltip resizable sortable>
         <template slot-scope="scope">
           <span v-if="scope.row.totalAmount">{{ scope.row.totalAmount | formatCurrency}}</span>
@@ -3123,5 +3123,36 @@ html body .app-container.inWarehouse-refundGoodsAudit-page .apply-main-table .el
   padding-left: 6px !important;
   padding-right: 6px !important;
   box-sizing: border-box !important;
+}
+/* 退货单号 / 供应商 / 仓库：表头居中，明细左对齐（覆盖 body .cell 的 justify-content:center） */
+html body .app-container.inWarehouse-refundGoodsAudit-page .apply-main-table td.apply-col-billno.el-table__cell > .cell,
+html body .app-container.inWarehouse-refundGoodsAudit-page .apply-main-table .el-table__body td.apply-col-billno > .cell,
+html body .app-container.inWarehouse-refundGoodsAudit-page .apply-main-table .el-table__fixed-body-wrapper td.apply-col-billno > .cell,
+html body .app-container.inWarehouse-refundGoodsAudit-page .apply-main-table td.apply-col-supplier.el-table__cell > .cell,
+html body .app-container.inWarehouse-refundGoodsAudit-page .apply-main-table .el-table__body td.apply-col-supplier > .cell,
+html body .app-container.inWarehouse-refundGoodsAudit-page .apply-main-table .el-table__fixed-body-wrapper td.apply-col-supplier > .cell,
+html body .app-container.inWarehouse-refundGoodsAudit-page .apply-main-table td.apply-col-warehouse.el-table__cell > .cell,
+html body .app-container.inWarehouse-refundGoodsAudit-page .apply-main-table .el-table__body td.apply-col-warehouse > .cell,
+html body .app-container.inWarehouse-refundGoodsAudit-page .apply-main-table .el-table__fixed-body-wrapper td.apply-col-warehouse > .cell {
+  justify-content: flex-start !important;
+  text-align: left !important;
+}
+html body .app-container.inWarehouse-refundGoodsAudit-page .apply-main-table th.apply-col-billno,
+html body .app-container.inWarehouse-refundGoodsAudit-page .apply-main-table th.apply-col-supplier,
+html body .app-container.inWarehouse-refundGoodsAudit-page .apply-main-table th.apply-col-warehouse {
+  text-align: center !important;
+}
+html body .app-container.inWarehouse-refundGoodsAudit-page .apply-main-table th.apply-col-billno .cell,
+html body .app-container.inWarehouse-refundGoodsAudit-page .apply-main-table th.apply-col-supplier .cell,
+html body .app-container.inWarehouse-refundGoodsAudit-page .apply-main-table th.apply-col-warehouse .cell {
+  display: flex !important;
+  width: 100% !important;
+  justify-content: center !important;
+  text-align: center !important;
+}
+html body .app-container.inWarehouse-refundGoodsAudit-page .apply-main-table td.apply-col-billno .el-button--text {
+  justify-content: flex-start !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
 }
 </style>

@@ -13,76 +13,64 @@
       <h1 class="brand-title">SPD 医疗耗材管理系统</h1>
       <p class="brand-subtitle">智慧供应链 · 精益化管理 · 全周期追溯</p>
     </div>
-    <el-form ref="loginForm" :model="loginForm" :rules="loginRules" class="login-form">
-      <h3 class="title"></h3><!-- SPD后台管理系统 -->
-      <el-form-item v-if="showOrgSelector" prop="customerId" label="组织机构">
-        <el-select
-          v-model="loginForm.customerId"
-          placeholder="请选择组织机构"
-          clearable
-          filterable
-          style="width: 100%"
-        >
-          <el-option
-            v-for="item in customerOptions"
-            :key="item.customerId"
-            :label="item.customerName"
-            :value="item.customerId"
-          />
-        </el-select>
-      </el-form-item>
-      <el-form-item prop="username">
-        <el-input
-          v-model="loginForm.username"
-          type="text"
-          auto-complete="off"
-          placeholder="账号"
-        >
-          <svg-icon slot="prefix" icon-class="user" class="el-input__icon input-icon" />
-        </el-input>
-      </el-form-item>
-      <el-form-item prop="password">
-        <el-input
-          v-model="loginForm.password"
-          type="password"
-          auto-complete="off"
-          placeholder="密码"
-          @keyup.enter.native="handleLogin"
-        >
-          <svg-icon slot="prefix" icon-class="password" class="el-input__icon input-icon" />
-        </el-input>
-      </el-form-item>
-<!--      <el-form-item prop="code" v-if="captchaEnabled">-->
-<!--        <el-input-->
-<!--          v-model="loginForm.code"-->
-<!--          auto-complete="off"-->
-<!--          placeholder="验证码"-->
-<!--          style="width: 63%"-->
-<!--          @keyup.enter.native="handleLogin"-->
-<!--        >-->
-<!--          <svg-icon slot="prefix" icon-class="validCode" class="el-input__icon input-icon" />-->
-<!--        </el-input>-->
-<!--        <div class="login-code">-->
-<!--          <img :src="codeUrl" @click="getCode" class="login-code-img"/>-->
-<!--        </div>-->
-<!--      </el-form-item>-->
-      <el-checkbox v-model="loginForm.rememberMe" style="margin:0px 0px 25px 0px;">记住密码</el-checkbox>
-      <el-form-item style="width:100%;">
-        <el-button
-          :loading="loading"
-          size="medium"
-          type="primary"
-          style="width:100%;"
-          @click.native.prevent="handleLogin"
-        >
-          <span v-if="!loading">登 录</span>
-          <span v-else>登 录 中...</span>
-        </el-button>
-        <div style="float: right;" v-if="register">
-          <router-link class="link-type" :to="'/register'">立即注册</router-link>
-        </div>
-      </el-form-item>
-    </el-form>
+    <div class="login-card">
+      <div class="login-card-header" aria-hidden="true"></div>
+      <el-form ref="loginForm" :model="loginForm" :rules="loginRules" class="login-form">
+        <el-form-item v-if="showOrgSelector" prop="customerId" label="组织机构">
+          <el-select
+            v-model="loginForm.customerId"
+            placeholder="请选择组织机构"
+            clearable
+            filterable
+            style="width: 100%"
+          >
+            <el-option
+              v-for="item in customerOptions"
+              :key="item.customerId"
+              :label="item.customerName"
+              :value="item.customerId"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item prop="username">
+          <el-input
+            v-model="loginForm.username"
+            type="text"
+            auto-complete="off"
+            placeholder="账号"
+          >
+            <svg-icon slot="prefix" icon-class="user" class="el-input__icon input-icon" />
+          </el-input>
+        </el-form-item>
+        <el-form-item prop="password">
+          <el-input
+            v-model="loginForm.password"
+            type="password"
+            auto-complete="off"
+            placeholder="密码"
+            @keyup.enter.native="handleLogin"
+          >
+            <svg-icon slot="prefix" icon-class="password" class="el-input__icon input-icon" />
+          </el-input>
+        </el-form-item>
+        <el-checkbox v-model="loginForm.rememberMe" style="margin:0px 0px 25px 0px;">记住密码</el-checkbox>
+        <el-form-item style="width:100%;">
+          <el-button
+            :loading="loading"
+            size="medium"
+            type="primary"
+            style="width:100%;"
+            @click.native.prevent="handleLogin"
+          >
+            <span v-if="!loading">登 录</span>
+            <span v-else>登 录 中...</span>
+          </el-button>
+          <div style="float: right;" v-if="register">
+            <router-link class="link-type" :to="'/register'">立即注册</router-link>
+          </div>
+        </el-form-item>
+      </el-form>
+    </div>
     <!--  底部  -->
     <div class="el-login-footer">
       <p class="login-version-line" @click="onLicenseSecretClick">前端 v{{ frontendVersion }} · 后端 v{{ backendVersionTip }}</p>
@@ -518,9 +506,9 @@ export default {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  align-items: stretch;
+  align-items: center;
   height: 100vh;
-  padding: 0 6vw 0 8vw;
+  padding: 0;
   background-color: #f0f4f8;
   overflow: hidden;
   position: relative;
@@ -699,31 +687,41 @@ export default {
   }
 }
 
-.title {
-  display: none;
+.login-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  right: auto;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  width: 380px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 28px 70px rgba(30, 111, 219, 0.12), 0 10px 30px rgba(0, 0, 0, 0.06);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  animation: cardEnter 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.15s forwards;
+  opacity: 0;
+}
+
+.login-card-header {
+  height: 48px;
+  background: #3b93f7;
 }
 
 .login-form {
-  position: absolute;
-  top: 50%;
-  right: 6vw;
-  transform: translateY(-50%);
-  z-index: 2;
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.65);
-  box-shadow: 0 28px 70px rgba(30, 111, 219, 0.1), 0 10px 30px rgba(0, 0, 0, 0.05);
-  backdrop-filter: blur(24px) saturate(150%);
-  -webkit-backdrop-filter: blur(24px) saturate(150%);
-  width: 380px;
-  padding: 32px 34px 16px 34px;
-  animation: cardEnter 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.15s forwards;
-  opacity: 0;
+  width: 100%;
+  padding: 28px 34px 16px 34px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
   .el-input {
     height: 44px;
     input {
       height: 44px;
-      background: rgba(255, 255, 255, 0.9);
+      background: rgba(255, 255, 255, 0.95);
       border-color: rgba(30, 111, 219, 0.16);
       border-radius: 10px;
       transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
@@ -758,11 +756,11 @@ export default {
 @keyframes cardEnter {
   from {
     opacity: 0;
-    transform: translateY(24px);
+    transform: translate(-50%, calc(-50% + 24px));
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate(-50%, -50%);
   }
 }
 
@@ -780,26 +778,27 @@ export default {
     text-align: center;
     margin-top: 4vh;
   }
-  .brand-logo {
-    margin: 0 auto 20px;
-    width: 48px;
-    height: 48px;
-  }
   .brand-title {
     font-size: 28px;
   }
   .brand-subtitle {
     font-size: 14px;
   }
-  .login-form {
+  .login-card {
     position: relative;
     top: auto;
+    left: auto;
     right: auto;
     transform: none;
     align-self: center;
     width: 100%;
     max-width: 380px;
-    padding: 28px 24px 12px;
+  }
+  .login-card-header {
+    height: 40px;
+  }
+  .login-form {
+    padding: 24px 24px 12px;
   }
 }
 .login-tip {
@@ -864,10 +863,12 @@ export default {
     padding-right: 0;
     padding: 24px;
   }
-  .login-form {
+  .login-card {
     width: 100%;
     max-width: 400px;
-    padding: 28px 24px 8px;
+  }
+  .login-form {
+    padding: 24px 24px 8px;
   }
 }
 </style>

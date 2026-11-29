@@ -108,15 +108,15 @@
               :height="mainTableHeight" border stripe>
       <el-table-column type="selection" width="55" align="center" :reserve-selection="true" class-name="apply-select-col" :selectable="selectableAuditRow" />
       <el-table-column label="序号" align="center" prop="index" width="55" show-overflow-tooltip resizable class-name="apply-index-col" />
-      <el-table-column label="退库单号" align="left" header-align="center" prop="billNo" width="160" show-overflow-tooltip resizable sortable class-name="apply-col-billno">
+      <el-table-column label="退库单号" align="left" header-align="center" prop="billNo" width="160" show-overflow-tooltip resizable sortable class-name="apply-col-billno" label-class-name="apply-col-billno">
         <template slot-scope="scope">
           <el-button type="text" @click="handleView(scope.row)">
             <span>{{ scope.row.billNo }}</span>
           </el-button>
         </template>
       </el-table-column>
-      <el-table-column label="仓库" align="left" header-align="center" prop="warehouse.name" width="110" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')" />
-      <el-table-column label="科室" align="left" header-align="center" prop="department.name" width="110" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'department.name')" />
+      <el-table-column label="仓库" align="left" header-align="center" prop="warehouse.name" width="110" show-overflow-tooltip resizable sortable class-name="apply-col-warehouse" label-class-name="apply-col-warehouse" :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')" />
+      <el-table-column label="科室" align="left" header-align="center" prop="department.name" width="160" show-overflow-tooltip resizable sortable class-name="apply-col-dept" label-class-name="apply-col-dept" :sort-method="(a,b)=>sortByNested(a,b,'department.name')" />
       <el-table-column label="制单人" align="center" prop="creater.nickName" width="90" show-overflow-tooltip resizable />
       <el-table-column label="制单日期" align="center" prop="billDate" width="160" show-overflow-tooltip resizable sortable>
         <template slot-scope="scope">
@@ -2667,5 +2667,36 @@ html body .app-container.outWarehouse-refundDepotAudit-page .apply-main-table .e
   padding-left: 6px !important;
   padding-right: 6px !important;
   box-sizing: border-box !important;
+}
+/* 退库单号 / 仓库 / 科室：表头居中，明细左对齐（覆盖 body .cell 的 justify-content:center） */
+html body .app-container.outWarehouse-refundDepotAudit-page .apply-main-table td.apply-col-billno.el-table__cell > .cell,
+html body .app-container.outWarehouse-refundDepotAudit-page .apply-main-table .el-table__body td.apply-col-billno > .cell,
+html body .app-container.outWarehouse-refundDepotAudit-page .apply-main-table .el-table__fixed-body-wrapper td.apply-col-billno > .cell,
+html body .app-container.outWarehouse-refundDepotAudit-page .apply-main-table td.apply-col-warehouse.el-table__cell > .cell,
+html body .app-container.outWarehouse-refundDepotAudit-page .apply-main-table .el-table__body td.apply-col-warehouse > .cell,
+html body .app-container.outWarehouse-refundDepotAudit-page .apply-main-table .el-table__fixed-body-wrapper td.apply-col-warehouse > .cell,
+html body .app-container.outWarehouse-refundDepotAudit-page .apply-main-table td.apply-col-dept.el-table__cell > .cell,
+html body .app-container.outWarehouse-refundDepotAudit-page .apply-main-table .el-table__body td.apply-col-dept > .cell,
+html body .app-container.outWarehouse-refundDepotAudit-page .apply-main-table .el-table__fixed-body-wrapper td.apply-col-dept > .cell {
+  justify-content: flex-start !important;
+  text-align: left !important;
+}
+html body .app-container.outWarehouse-refundDepotAudit-page .apply-main-table th.apply-col-billno,
+html body .app-container.outWarehouse-refundDepotAudit-page .apply-main-table th.apply-col-warehouse,
+html body .app-container.outWarehouse-refundDepotAudit-page .apply-main-table th.apply-col-dept {
+  text-align: center !important;
+}
+html body .app-container.outWarehouse-refundDepotAudit-page .apply-main-table th.apply-col-billno .cell,
+html body .app-container.outWarehouse-refundDepotAudit-page .apply-main-table th.apply-col-warehouse .cell,
+html body .app-container.outWarehouse-refundDepotAudit-page .apply-main-table th.apply-col-dept .cell {
+  display: flex !important;
+  width: 100% !important;
+  justify-content: center !important;
+  text-align: center !important;
+}
+html body .app-container.outWarehouse-refundDepotAudit-page .apply-main-table td.apply-col-billno .el-button--text {
+  justify-content: flex-start !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
 }
 </style>
