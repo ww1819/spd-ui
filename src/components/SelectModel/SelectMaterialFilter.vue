@@ -34,7 +34,7 @@
               <el-form-item label="库房分类" prop="storeroomId">
                 <SelectWarehouseCategory
                   v-model="queryParams.storeroomId"
-                  :placeholder="nested ? '全部' : ''"
+                  placeholder="库房分类"
                 />
               </el-form-item>
             </el-col>
@@ -42,7 +42,7 @@
               <el-form-item label="规格" prop="specKeyword">
                 <el-input
                   v-model="queryParams.specKeyword"
-                  placeholder="规格或首字母"
+                  placeholder="规格"
                   clearable
                   size="small"
                   @keyup.enter.native="handleQuery"
@@ -51,21 +51,21 @@
             </el-col>
             <el-col class="apply-modal-field apply-modal-field--standard">
               <el-form-item label="生产厂家" prop="factoryId">
-                <SelectFactory v-model="queryParams.factoryId"/>
+                <SelectFactory v-model="queryParams.factoryId" placeholder="生产厂家"/>
               </el-form-item>
             </el-col>
           </el-row>
           <el-row :gutter="0" class="apply-modal-form-row apply-modal-row-second" type="flex">
             <el-col class="apply-modal-field apply-modal-field--standard">
               <el-form-item label="财务分类" prop="financeCategoryId">
-                <SelectFinanceCategoryLow v-model="queryParams.financeCategoryId" placeholder="全部" />
+                <SelectFinanceCategoryLow v-model="queryParams.financeCategoryId" placeholder="财务分类" />
               </el-form-item>
             </el-col>
             <el-col class="apply-modal-field apply-modal-field--standard">
-              <el-form-item :label="nested ? '产品名称' : '耗材'" prop="materialKeyword">
+              <el-form-item label="产品名称" prop="materialKeyword">
                 <el-input
                   v-model="queryParams.materialKeyword"
-                  placeholder="产品编码/名称/简码"
+                  placeholder="产品名称"
                   clearable
                   size="small"
                   @keyup.enter.native="handleQuery"
@@ -137,7 +137,7 @@
           <el-table-column align="center" prop="material.code" width="130" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.code')">
             <template slot="header"><span>产品编码</span></template>
           </el-table-column>
-          <el-table-column align="left" header-align="center" prop="material.name" width="150" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.name')" class-name="detail-col-text-wrap">
+          <el-table-column align="left" header-align="center" prop="material.name" width="150" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.name')" class-name="detail-col-left" header-cell-class-name="detail-col-left">
             <template slot="header"><span>产品名称</span></template>
           </el-table-column>
           <el-table-column label="规格" align="center" prop="material.speci" width="100" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.speci')">
@@ -219,7 +219,7 @@
               <span>{{ (scope.row.material && scope.row.material.fdFinanceCategory && scope.row.material.fdFinanceCategory.financeCategoryName) || '--' }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="生产厂家" align="center" width="150" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.fdFactory.factoryName')">
+          <el-table-column label="生产厂家" align="left" header-align="center" width="150" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.fdFactory.factoryName')" class-name="detail-col-left" header-cell-class-name="detail-col-left">
             <template slot-scope="scope">
               <span>{{ (scope.row.material && scope.row.material.fdFactory && scope.row.material.fdFactory.factoryName) || '--' }}</span>
             </template>
@@ -302,7 +302,7 @@
           <el-table-column align="center" prop="material.code" width="130" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.code')">
             <template slot="header"><span>产品编码</span></template>
           </el-table-column>
-          <el-table-column align="left" header-align="center" prop="material.name" width="150" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.name')" class-name="detail-col-text-wrap">
+          <el-table-column align="left" header-align="center" prop="material.name" width="150" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.name')" class-name="detail-col-left" header-cell-class-name="detail-col-left">
             <template slot="header"><span>产品名称</span></template>
           </el-table-column>
           <el-table-column label="规格" align="center" prop="material.speci" width="100" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.speci')">
@@ -379,7 +379,7 @@
               <span>{{ (scope.row.material && scope.row.material.fdFinanceCategory && scope.row.material.fdFinanceCategory.financeCategoryName) || '--' }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="生产厂家" align="center" width="150" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.fdFactory.factoryName')">
+          <el-table-column label="生产厂家" align="left" header-align="center" width="150" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.fdFactory.factoryName')" class-name="detail-col-left" header-cell-class-name="detail-col-left">
             <template slot-scope="scope">
               <span>{{ (scope.row.material && scope.row.material.fdFactory && scope.row.material.fdFactory.factoryName) || '--' }}</span>
             </template>
@@ -606,8 +606,8 @@ export default {
     // 如果有供应商ID，设置查询参数（用于过滤）
     if (this.supplierValue) {
       this.queryParams.supplierId = this.supplierValue;
-    }
-    if (this.hideSupplierFilter) {
+      this.queryParams.filterBySupplier = true;
+    } else if (this.hideSupplierFilter) {
       this.queryParams.filterBySupplier = false;
     }
     this.getList();
@@ -637,8 +637,8 @@ export default {
         // 如果有供应商ID，设置查询参数（用于过滤，但不显示在搜索框中）
         if (this.supplierValue) {
           this.queryParams.supplierId = this.supplierValue;
-        }
-        if (this.hideSupplierFilter) {
+          this.queryParams.filterBySupplier = true;
+        } else if (this.hideSupplierFilter) {
           this.queryParams.filterBySupplier = false;
         }
         this.getList();
@@ -1094,7 +1094,10 @@ export default {
       this.queryParams.storeroomId = null;
       this.queryParams.financeCategoryId = null;
       this.queryParams.factoryId = null;
-      this.queryParams.filterBySupplier = this.hideSupplierFilter ? false : true;
+      this.queryParams.filterBySupplier = !!(this.supplierValue) || !this.hideSupplierFilter;
+      if (this.supplierValue) {
+        this.queryParams.supplierId = this.supplierValue;
+      }
       // 保留仓库ID或科室ID，不重置
       this.handleQuery();
     },
@@ -1940,11 +1943,21 @@ html body .material-filter-mask .local-modal-content .apply-modal-table-panel .m
   box-sizing: border-box !important;
 }
 
-/* 产品名称：表头居中、明细左对齐 */
-.material-filter-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table td.detail-col-text-wrap .cell,
-.material-filter-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table td.detail-col-text-wrap {
+/* 产品名称、生产厂家：表头居中、明细左对齐 */
+html body .material-filter-mask .material-filter-detail-table.el-table tbody td.detail-col-left.el-table__cell > .cell,
+html body .material-filter-mask .material-filter-detail-table.el-table tbody td.detail-col-left.el-table__cell,
+html body .material-filter-mask .apply-main-table.el-table tbody td.detail-col-left.el-table__cell > .cell,
+html body .material-filter-mask .apply-main-table.el-table tbody td.detail-col-left.el-table__cell {
   text-align: left !important;
   justify-content: flex-start !important;
+}
+
+html body .material-filter-mask .material-filter-detail-table.el-table thead th.detail-col-left.el-table__cell > .cell,
+html body .material-filter-mask .material-filter-detail-table.el-table thead th.detail-col-left .cell,
+html body .material-filter-mask .apply-main-table.el-table thead th.detail-col-left.el-table__cell > .cell,
+html body .material-filter-mask .apply-main-table.el-table thead th.detail-col-left .cell {
+  text-align: center !important;
+  justify-content: center !important;
 }
 
 /* 序号列宽与勾选列一致：60px */
