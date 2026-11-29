@@ -287,7 +287,7 @@ import {
 } from '@/utils/billEntryValidate';
 import { buildInboundPrintRowFromDetail } from '@/views/inWarehouse/audit/inboundPrintRow'
 import {STOCK_IN_TEMPLATE} from '@/utils/printData'
-import { normalizeCompactDateInput, readDatePickerInputValue, isValidYmd } from '@/utils/compactDateInput'
+import { normalizeCompactDateInput, readDatePickerInputValue } from '@/utils/compactDateInput'
 import { sanitizeDecimalInput, finalizeDecimalInput } from '@/utils/format-quantity'
 
 export default {
@@ -309,7 +309,10 @@ export default {
           const rowAttr = el.getAttribute('data-detail-row');
           const colKey = el.getAttribute('data-detail-col');
           if (rowAttr == null || !colKey) return;
-          const vm = vnode.context;
+          let vm = vnode.context;
+          while (vm && typeof vm.onDetailCellKeydown !== 'function') {
+            vm = vm.$parent;
+          }
           if (vm && typeof vm.onDetailCellKeydown === 'function') {
             vm.onDetailCellKeydown(event, Number(rowAttr), colKey);
           }
@@ -688,14 +691,14 @@ export default {
         return;
       }
       if (key === 'ArrowRight') {
-        if (!isDateCol && isTextInput && input.selectionStart < String(input.value || '').length) {
+        if (isTextInput && input.selectionStart < String(input.value || '').length) {
           return;
         }
         navigate(0, 1);
         return;
       }
       if (key === 'ArrowLeft') {
-        if (!isDateCol && isTextInput && input.selectionStart > 0) {
+        if (isTextInput && input.selectionStart > 0) {
           return;
         }
         navigate(0, -1);
@@ -751,18 +754,42 @@ export default {
         }
       }
     },
+    /** 弹窗明细表 ref 在子组件；父页重渲后 $refs 可能丢失，需回退查找 */
+    resolveDetailTable() {
+      let table = this.$refs.stkIoBillEntry;
+      if (table && table.$el) return table;
+      const kids = this.$children || [];
+      for (let i = 0; i < kids.length; i++) {
+        const ref = kids[i] && kids[i].$refs && kids[i].$refs.stkIoBillEntry;
+        if (ref && ref.$el) return ref;
+      }
+      return null;
+    },
+    findDetailCellWrap(rowIndex, colKey) {
+      const selector = `[data-detail-row="${rowIndex}"][data-detail-col="${colKey}"]`;
+      const table = this.resolveDetailTable();
+      if (table && table.$el) {
+        const wrap = table.$el.querySelector(selector);
+        if (wrap) return wrap;
+      }
+      const root = this.$el;
+      if (!root || typeof root.querySelector !== 'function') return null;
+      return root.querySelector(`.local-modal-content ${selector}`) || root.querySelector(selector);
+    },
     focusDetailCell(rowIndex, colKey) {
       this.$nextTick(() => {
-        const table = this.$refs.stkIoBillEntry;
-        if (!table || !table.$el) return;
-        const wrap = table.$el.querySelector(
-          `[data-detail-row="${rowIndex}"][data-detail-col="${colKey}"]`
-        );
+        const wrap = this.findDetailCellWrap(rowIndex, colKey);
         if (!wrap) return;
-        const input = wrap.querySelector('input:not([type="checkbox"])');
+        const input = wrap.querySelector('input.el-input__inner, input:not([type="checkbox"])');
         if (!input || input.disabled) return;
+        const isDateCol = colKey === 'beginTime' || colKey === 'endTime';
+        // 日期列 Element 可能带 readonly，仍允许键盘跳转聚焦
+        if (input.readOnly && !isDateCol) return;
+        if (typeof wrap.scrollIntoView === 'function') {
+          wrap.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
         input.focus();
-        if (colKey === 'beginTime' || colKey === 'endTime') {
+        if (isDateCol) {
           this.$nextTick(() => this.closeDetailDatePicker(input, true));
         } else if (input.type === 'text' && typeof input.select === 'function') {
           input.select();
@@ -774,78 +801,35 @@ export default {
       const et = row.endTime != null ? String(row.endTime).trim() : '';
       this.$set(row, '_longTerm', et.startsWith('2099-01-01'));
     },
+    /** 明细日期：紧凑/中文/斜杠等输入规范为 yyyy-MM-dd，识别不出则清空 */
     applyDetailDateField(row, field, rawValue) {
       if (!row || !field) return row ? row[field] : '';
       const s = String(rawValue == null ? '' : rawValue).trim();
       if (!s) {
         this.$set(row, field, '');
+        this.$set(row, field === 'beginTime' ? '_inboundDateInvalidBegin' : '_inboundDateInvalidEnd', false);
         return '';
       }
-      const normalized = normalizeCompactDateInput(s);
-      if (normalized && isValidYmd(normalized)) {
-        if (normalized !== row[field]) {
-          this.$set(row, field, normalized);
-        }
-        return normalized;
-      }
-      const digitsOnly = s.replace(/\D/g, '');
-      if (/^\d{8}$/.test(digitsOnly)) {
-        this.$set(row, field, '');
-        return '';
-      }
-      if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(s) || /^\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}$/.test(s)) {
-        this.$set(row, field, '');
-        return '';
-      }
-      return row[field];
+      const normalized = normalizeCompactDateInput(s, true);
+      this.$set(row, field, normalized);
+      this.$set(row, field === 'beginTime' ? '_inboundDateInvalidBegin' : '_inboundDateInvalidEnd', false);
+      return normalized;
     },
     onDetailDateBlur(row, field, e) {
-      if (!row || (row._longTerm && field === 'endTime')) return;
+      if (!this.action || !row || (row._longTerm && field === 'endTime')) return;
       const raw = readDatePickerInputValue(e, row[field]);
-      const trimmed = String(raw == null ? '' : raw).trim();
-      if (!trimmed) {
-        const current = normalizeCompactDateInput(row[field]);
-        if (current && isValidYmd(current)) {
-          return;
-        }
-        this.$set(row, field, '');
-        if (field === 'endTime') {
-          this.onEndTimeManualChange(row);
-        }
-        return;
-      }
-      this.applyDetailDateField(row, field, trimmed);
+      this.applyDetailDateField(row, field, raw);
       if (field === 'endTime') {
         this.onEndTimeManualChange(row);
       }
     },
     onDetailEndTimeChange(row, value) {
-      if (!row || row._longTerm) return;
-      if (value == null || value === '') {
-        this.$set(row, 'endTime', '');
-        this.onEndTimeManualChange(row);
-        return;
-      }
-      const normalized = normalizeCompactDateInput(value);
-      if (normalized && isValidYmd(normalized)) {
-        this.$set(row, 'endTime', normalized);
-        this.onEndTimeManualChange(row);
-        return;
-      }
+      if (!this.action || !row || row._longTerm) return;
       this.applyDetailDateField(row, 'endTime', value);
       this.onEndTimeManualChange(row);
     },
     onDetailBeginTimeChange(row, value) {
-      if (!row) return;
-      if (value == null || value === '') {
-        this.$set(row, 'beginTime', '');
-        return;
-      }
-      const normalized = normalizeCompactDateInput(value);
-      if (normalized && isValidYmd(normalized)) {
-        this.$set(row, 'beginTime', normalized);
-        return;
-      }
+      if (!this.action || !row) return;
       this.applyDetailDateField(row, 'beginTime', value);
     },
     onLongTermChange(row) {
@@ -1471,6 +1455,9 @@ export default {
           ? getWarehouse(whId).then(wRes => resolveInboundRequireOptsFromWarehouse(wRes && wRes.data)).catch(() => resolveInboundRequireOptsFromWarehouse(null))
           : Promise.resolve(resolveInboundRequireOptsFromWarehouse(null));
         loadOpts.then((requireOpts) => {
+          if (!assertInboundBillEntryDatesValid(this.stkIoBillEntryList, this)) {
+            return;
+          }
           if (!assertInboundBillEntriesHaveBatchAndExpiry(this.stkIoBillEntryList, this, '保存', requireOpts)) {
             return;
           }
@@ -3683,6 +3670,22 @@ html body .app-container.inWarehouse-audit-page .apply-main-table .el-table__bod
   text-overflow: clip;
   padding-right: 6px !important;
   text-align: left !important;
+}
+
+/* 生产日期/有效期校验失败：字体红色 + 边框红光 */
+.app-container.inWarehouse-audit-page .local-modal-content .modal-detail-section .el-table .detail-date-invalid .el-input__inner,
+.app-container.inWarehouse-audit-page .local-modal-content .modal-detail-section .el-table .detail-date-invalid.el-input .el-input__inner,
+.app-container.inWarehouse-audit-page .local-modal-content .modal-detail-section .el-table .detail-date-text-input.detail-date-invalid .el-input__inner {
+  color: #F53F3F !important;
+  -webkit-text-fill-color: #F53F3F !important;
+  caret-color: #F53F3F !important;
+  border-color: #F53F3F !important;
+  box-shadow: 0 0 0 2px rgba(245, 63, 63, 0.28) !important;
+}
+.app-container.inWarehouse-audit-page .local-modal-content .modal-detail-section .el-table .detail-date-text-input.detail-date-invalid .el-input__inner:focus,
+.app-container.inWarehouse-audit-page .local-modal-content .modal-detail-section .el-table .detail-date-invalid .el-input__inner:focus {
+  border-color: #F53F3F !important;
+  box-shadow: 0 0 0 3px rgba(245, 63, 63, 0.35) !important;
 }
 
 /* 明细表合计行：与表头同高、同色 */

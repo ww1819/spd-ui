@@ -310,15 +310,16 @@
           <el-table-column label="生产日期" align="left" header-align="center" prop="beginTime" width="118" :show-overflow-tooltip="false" resizable sortable class-name="detail-col-begin-date" label-class-name="detail-th-accent">
             <template slot-scope="scope">
               <div class="detail-cell-edit-wrap detail-begin-date-wrap detail-cell-focus-wrap" :data-detail-row="scope.$index" data-detail-col="beginTime" v-detail-cell-nav>
-                <el-date-picker
-                  clearable
+                <el-input
                   v-model="scope.row.beginTime"
-                  type="date"
-                  value-format="yyyy-MM-dd"
-                  :picker-options="pickerBeginTimeOptions"
+                  clearable
                   :placeholder="detailDatePlaceholder(scope.row.beginTime, '生产日期')"
                   size="small"
-                  :class="['detail-date-begin', { 'detail-date-has-value': hasDetailDateValue(scope.row.beginTime) }]"
+                  class="detail-date-begin detail-date-text-input"
+                  :class="{
+                    'detail-date-has-value': hasDetailDateValue(scope.row.beginTime),
+                    'detail-date-invalid': !!scope.row._inboundDateInvalidBegin
+                  }"
                   @blur="onDetailDateBlur(scope.row, 'beginTime', $event)"
                   @change="onDetailBeginTimeChange(scope.row, $event)"
                 />
@@ -340,16 +341,17 @@
             <template slot-scope="scope">
               <div class="detail-cell-edit-wrap detail-expiry-wrap">
                 <div class="detail-cell-focus-wrap detail-expiry-date-wrap" :data-detail-row="scope.$index" data-detail-col="endTime" v-detail-cell-nav>
-                  <el-date-picker
-                    clearable
+                  <el-input
                     v-model="scope.row.endTime"
-                    type="date"
-                    value-format="yyyy-MM-dd"
-                    :picker-options="pickerEndTimeOptions"
+                    clearable
+                    :disabled="!!scope.row._longTerm"
                     :placeholder="detailDatePlaceholder(scope.row.endTime, '有效期')"
                     size="small"
-                    :disabled="!!scope.row._longTerm"
-                    :class="['detail-date-expiry', { 'detail-date-has-value': hasDetailDateValue(scope.row.endTime) }]"
+                    class="detail-date-expiry detail-date-text-input"
+                    :class="{
+                      'detail-date-has-value': hasDetailDateValue(scope.row.endTime),
+                      'detail-date-invalid': !!scope.row._inboundDateInvalidEnd
+                    }"
                     style="width: 100%"
                     @blur="onDetailDateBlur(scope.row, 'endTime', $event)"
                     @change="onDetailEndTimeChange(scope.row, $event)"
@@ -521,7 +523,10 @@ export default {
           const rowAttr = el.getAttribute('data-detail-row');
           const colKey = el.getAttribute('data-detail-col');
           if (rowAttr == null || !colKey) return;
-          const vm = vnode.context;
+          let vm = vnode.context;
+          while (vm && typeof vm.onDetailCellKeydown !== 'function') {
+            vm = vm.$parent;
+          }
           if (vm && typeof vm.onDetailCellKeydown === 'function') {
             vm.onDetailCellKeydown(event, Number(rowAttr), colKey);
           }

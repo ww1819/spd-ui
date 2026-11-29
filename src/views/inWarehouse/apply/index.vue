@@ -265,7 +265,7 @@
     </div>
     </div>
 
-    <InWarehouseApplyEditDialog v-if="open" />
+    <InWarehouseApplyEditDialog v-if="open" :key="editDialogKey" :title="title" :action="action" />
     <InWarehouseApplyPrintDialog v-if="modalObj.show" />
     <InWarehouseApplyChangeLogDialog v-if="entryChangeLogDialog.visible" />
     <InWarehouseApplyJsonDialog v-if="jsonViewer.visible" />
@@ -291,7 +291,7 @@ import {
   resolveInboundRequireOptsFromWarehouse
 } from '@/utils/billEntryValidate'
 import { ZQ_TCM_TENANT } from '@/utils/msunHis'
-import { normalizeCompactDateInput, readDatePickerInputValue, isValidYmd } from '@/utils/compactDateInput'
+import { normalizeCompactDateInput, readDatePickerInputValue } from '@/utils/compactDateInput'
 import { assertWarehouseInboundEnabled } from '@/utils/warehouseInboundGuard'
 
 export default {
@@ -313,7 +313,10 @@ export default {
           const rowAttr = el.getAttribute('data-detail-row');
           const colKey = el.getAttribute('data-detail-col');
           if (rowAttr == null || !colKey) return;
-          const vm = vnode.context;
+          let vm = vnode.context;
+          while (vm && typeof vm.onDetailCellKeydown !== 'function') {
+            vm = vm.$parent;
+          }
           if (vm && typeof vm.onDetailCellKeydown === 'function') {
             vm.onDetailCellKeydown(event, Number(rowAttr), colKey);
           }
@@ -412,6 +415,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 弹窗实例 key：新增单据时原地重挂，避免 open=false 后关死
+      editDialogKey: 0,
       //是否显示
       action: true,
       entryChangeLogDialog: {
@@ -673,14 +678,14 @@ export default {
         return;
       }
       if (key === 'ArrowRight') {
-        if (!isDateCol && isTextInput && input.selectionStart < String(input.value || '').length) {
+        if (isTextInput && input.selectionStart < String(input.value || '').length) {
           return;
         }
         navigate(0, 1);
         return;
       }
       if (key === 'ArrowLeft') {
-        if (!isDateCol && isTextInput && input.selectionStart > 0) {
+        if (isTextInput && input.selectionStart > 0) {
           return;
         }
         navigate(0, -1);
@@ -736,18 +741,42 @@ export default {
         }
       }
     },
+    /** 弹窗明细表 ref 在子组件；父页重渲后 $refs 可能丢失，需回退查找 */
+    resolveDetailTable() {
+      let table = this.$refs.stkIoBillEntry;
+      if (table && table.$el) return table;
+      const kids = this.$children || [];
+      for (let i = 0; i < kids.length; i++) {
+        const ref = kids[i] && kids[i].$refs && kids[i].$refs.stkIoBillEntry;
+        if (ref && ref.$el) return ref;
+      }
+      return null;
+    },
+    findDetailCellWrap(rowIndex, colKey) {
+      const selector = `[data-detail-row="${rowIndex}"][data-detail-col="${colKey}"]`;
+      const table = this.resolveDetailTable();
+      if (table && table.$el) {
+        const wrap = table.$el.querySelector(selector);
+        if (wrap) return wrap;
+      }
+      const root = this.$el;
+      if (!root || typeof root.querySelector !== 'function') return null;
+      return root.querySelector(`.local-modal-content ${selector}`) || root.querySelector(selector);
+    },
     focusDetailCell(rowIndex, colKey) {
       this.$nextTick(() => {
-        const table = this.$refs.stkIoBillEntry;
-        if (!table || !table.$el) return;
-        const wrap = table.$el.querySelector(
-          `[data-detail-row="${rowIndex}"][data-detail-col="${colKey}"]`
-        );
+        const wrap = this.findDetailCellWrap(rowIndex, colKey);
         if (!wrap) return;
-        const input = wrap.querySelector('input:not([type="checkbox"])');
-        if (!input || input.disabled || input.readOnly) return;
+        const input = wrap.querySelector('input.el-input__inner, input:not([type="checkbox"])');
+        if (!input || input.disabled) return;
+        const isDateCol = colKey === 'beginTime' || colKey === 'endTime';
+        // 日期列 Element 可能带 readonly，仍允许键盘跳转聚焦
+        if (input.readOnly && !isDateCol) return;
+        if (typeof wrap.scrollIntoView === 'function') {
+          wrap.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
         input.focus();
-        if (colKey === 'beginTime' || colKey === 'endTime') {
+        if (isDateCol) {
           this.$nextTick(() => this.closeDetailDatePicker(input, true));
         } else if (input.type === 'text' && typeof input.select === 'function') {
           input.select();
@@ -1084,80 +1113,35 @@ export default {
       const et = row.endTime != null ? String(row.endTime).trim() : "";
       this.$set(row, "_longTerm", et.startsWith("2099-01-01"));
     },
-    /** 明细日期：支持 20260216 等紧凑输入自动识别为 yyyy-MM-dd */
+    /** 明细日期：紧凑/中文/斜杠等输入规范为 yyyy-MM-dd，识别不出则清空 */
     applyDetailDateField(row, field, rawValue) {
       if (!row || !field) return row ? row[field] : '';
       const s = String(rawValue == null ? '' : rawValue).trim();
       if (!s) {
         this.$set(row, field, '');
+        this.$set(row, field === 'beginTime' ? '_inboundDateInvalidBegin' : '_inboundDateInvalidEnd', false);
         return '';
       }
-      const normalized = normalizeCompactDateInput(s);
-      if (normalized && isValidYmd(normalized)) {
-        if (normalized !== row[field]) {
-          this.$set(row, field, normalized);
-        }
-        return normalized;
-      }
-      const digitsOnly = s.replace(/\D/g, '');
-      if (/^\d{8}$/.test(digitsOnly)) {
-        this.$set(row, field, '');
-        return '';
-      }
-      if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(s) || /^\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}$/.test(s)) {
-        this.$set(row, field, '');
-        return '';
-      }
-      return row[field];
+      const normalized = normalizeCompactDateInput(s, true);
+      this.$set(row, field, normalized);
+      this.$set(row, field === 'beginTime' ? '_inboundDateInvalidBegin' : '_inboundDateInvalidEnd', false);
+      return normalized;
     },
     onDetailDateBlur(row, field, e) {
       if (!this.action || !row || (row._longTerm && field === 'endTime')) return;
       const raw = readDatePickerInputValue(e, row[field]);
-      const trimmed = String(raw == null ? '' : raw).trim();
-      // 日历点选后 blur 时 DOM 可能尚未写入，勿用空值覆盖 v-model 已选日期
-      if (!trimmed) {
-        const current = normalizeCompactDateInput(row[field]);
-        if (current && isValidYmd(current)) {
-          return;
-        }
-        this.$set(row, field, '');
-        if (field === 'endTime') {
-          this.onEndTimeManualChange(row);
-        }
-        return;
-      }
-      this.applyDetailDateField(row, field, trimmed);
+      this.applyDetailDateField(row, field, raw);
       if (field === 'endTime') {
         this.onEndTimeManualChange(row);
       }
     },
     onDetailEndTimeChange(row, value) {
       if (!this.action || !row || row._longTerm) return;
-      if (value == null || value === '') {
-        this.$set(row, 'endTime', '');
-        this.onEndTimeManualChange(row);
-        return;
-      }
-      const normalized = normalizeCompactDateInput(value);
-      if (normalized && isValidYmd(normalized)) {
-        this.$set(row, 'endTime', normalized);
-        this.onEndTimeManualChange(row);
-        return;
-      }
       this.applyDetailDateField(row, 'endTime', value);
       this.onEndTimeManualChange(row);
     },
     onDetailBeginTimeChange(row, value) {
       if (!this.action || !row) return;
-      if (value == null || value === '') {
-        this.$set(row, 'beginTime', '');
-        return;
-      }
-      const normalized = normalizeCompactDateInput(value);
-      if (normalized && isValidYmd(normalized)) {
-        this.$set(row, 'beginTime', normalized);
-        return;
-      }
       this.applyDetailDateField(row, 'beginTime', value);
     },
     /** 切换「长期」勾选：勾选→写入 2099-01-01；取消且当前是 2099-01-01→清空 */
@@ -1594,6 +1578,11 @@ export default {
             return;
           }
 
+          // 日期非法优先标红并提示（勿放在数量校验之后，否则红字打不上）
+          if (!assertInboundBillEntryDatesValid(this.stkIoBillEntryList, this)) {
+            return;
+          }
+
           // 新增数量非空校验
           const hasEmptyQty = this.stkIoBillEntryList.some(item =>
             !item.qty || String(item.qty).trim() === ''
@@ -1620,6 +1609,15 @@ export default {
             }
           });
           this.form.totalAmount = this.toMoneyStorage(totalAmt);
+          // 连续制单（弹窗内新增单据）后 form 可能丢 billStatus/billType，保存前补齐
+          if (this.form.id == null) {
+            if (this.form.billStatus == null || this.form.billStatus === '') {
+              this.$set(this.form, 'billStatus', '1');
+            }
+            if (this.form.billType == null || this.form.billType === '') {
+              this.$set(this.form, 'billType', '101');
+            }
+          }
           this.submitLoading = true;
           if (this.form.id != null) {
             updateWarehouse(this.form).then(() => {
@@ -1788,6 +1786,41 @@ export default {
         return;
       }
       this.handlePrint(this.form, true);
+    },
+    /** 弹窗内新增单据：不关弹窗；走列表「新增」同款初始化，并用 props+key 强制切到添加入库 */
+    handleModalNewBill() {
+      if (this.submitLoading || this.auditSubmitting) {
+        return;
+      }
+      const hasContent = !!(this.form && this.form.id)
+        || (Array.isArray(this.stkIoBillEntryList) && this.stkIoBillEntryList.length > 0);
+      const startNew = () => {
+        this.checkedStkIoBillEntry = [];
+        // 先切可编辑态与标题，再清空并重挂，避免仍停在「查看入库」
+        this.action = true;
+        this.title = '添加入库';
+        this.handleAdd();
+        // 防止 resetFields 把上一张已审单字段残留；连续制单保存依赖 billStatus
+        this.form.id = null;
+        this.form.billNo = null;
+        this.$set(this.form, 'billStatus', '1');
+        this.$set(this.form, 'billType', '101');
+        this.editDialogKey += 1;
+        this.$nextTick(() => {
+          this.action = true;
+          this.title = '添加入库';
+          this.$set(this.form, 'billStatus', '1');
+          this.$set(this.form, 'billType', '101');
+          this.refreshDetailSummary();
+        });
+      };
+      if (!hasContent) {
+        startNew();
+        return;
+      }
+      this.$modal.confirm('将清空当前单据并开始新增，是否继续？').then(() => {
+        setTimeout(() => startNew(), 100);
+      }).catch(() => {});
     },
     /** 删除按钮操作 */
     handleDelete(row) {
@@ -3432,6 +3465,22 @@ export default {
   padding-left: 6px !important;
   padding-right: 6px !important;
   text-align: left !important;
+}
+
+/* 生产日期/有效期校验失败：字体红色 + 边框红光 */
+.app-container.inWarehouse-apply-page .local-modal-content .modal-detail-section .el-table .detail-date-invalid .el-input__inner,
+.app-container.inWarehouse-apply-page .local-modal-content .modal-detail-section .el-table .detail-date-invalid.el-input .el-input__inner,
+.app-container.inWarehouse-apply-page .local-modal-content .modal-detail-section .el-table .detail-date-text-input.detail-date-invalid .el-input__inner {
+  color: #F53F3F !important;
+  -webkit-text-fill-color: #F53F3F !important;
+  caret-color: #F53F3F !important;
+  border-color: #F53F3F !important;
+  box-shadow: 0 0 0 2px rgba(245, 63, 63, 0.28) !important;
+}
+.app-container.inWarehouse-apply-page .local-modal-content .modal-detail-section .el-table .detail-date-text-input.detail-date-invalid .el-input__inner:focus,
+.app-container.inWarehouse-apply-page .local-modal-content .modal-detail-section .el-table .detail-date-invalid .el-input__inner:focus {
+  border-color: #F53F3F !important;
+  box-shadow: 0 0 0 3px rgba(245, 63, 63, 0.35) !important;
 }
 
 /* 明细表合计行：与表头同高、同色 */

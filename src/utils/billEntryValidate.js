@@ -416,12 +416,35 @@ export function assertInboundBillEntriesUniqueBatchExpiry(entryList, vm) {
   return true;
 }
 
+function setInboundDateInvalidFlag(vm, row, field, invalid) {
+  if (!row) return;
+  const key = field === 'beginTime' ? '_inboundDateInvalidBegin' : '_inboundDateInvalidEnd';
+  if (vm && typeof vm.$set === 'function') {
+    vm.$set(row, key, !!invalid);
+  } else {
+    row[key] = !!invalid;
+  }
+}
+
+/** 清除入库明细生产日期/有效期标红状态 */
+export function clearInboundBillEntryDateInvalidFlags(entryList, vm) {
+  (entryList || []).forEach((e) => {
+    if (!e) return;
+    setInboundDateInvalidFlag(vm, e, 'beginTime', false);
+    setInboundDateInvalidFlag(vm, e, 'endTime', false);
+  });
+}
+
 /**
- * 低值入库明细：有效期不能小于当前日期；生产日期不能大于当前日期
+ * 低值入库明细：有效期不能小于当前日期；生产日期不能大于当前日期。
+ * 校验失败时给对应字段打标（_inboundDateInvalidBegin / _inboundDateInvalidEnd）供界面标红。
  */
 export function assertInboundBillEntryDatesValid(entryList, vm) {
   const list = entryList || [];
   const today = todayLocalDateOnly();
+  clearInboundBillEntryDateInvalidFlags(list, vm);
+
+  let firstMsg = '';
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
     if (!e || !isEntryNotDeleted(e)) {
@@ -432,18 +455,25 @@ export function assertInboundBillEntryDatesValid(entryList, vm) {
     }
     const endDate = parseYmdDateOnly(e.endTime);
     if (endDate && endDate.getTime() < today.getTime()) {
-      if (vm && vm.$modal) {
-        vm.$modal.msgError('有效期不能小于当前日期');
+      setInboundDateInvalidFlag(vm, e, 'endTime', true);
+      if (!firstMsg) {
+        firstMsg = '有效期不能小于当前日期';
       }
-      return false;
     }
     const beginDate = parseYmdDateOnly(e.beginTime);
     if (beginDate && beginDate.getTime() > today.getTime()) {
-      if (vm && vm.$modal) {
-        vm.$modal.msgError('生产日期不能大于当前日期！');
+      setInboundDateInvalidFlag(vm, e, 'beginTime', true);
+      if (!firstMsg) {
+        firstMsg = '生产日期不能大于当前日期！';
       }
-      return false;
     }
+  }
+
+  if (firstMsg) {
+    if (vm && vm.$modal) {
+      vm.$modal.msgError(firstMsg);
+    }
+    return false;
   }
   return true;
 }

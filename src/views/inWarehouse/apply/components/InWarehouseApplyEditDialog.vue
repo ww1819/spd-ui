@@ -188,6 +188,15 @@
               :disabled="!form.id || String(form.billStatus) !== '2' || submitLoading || auditSubmitting"
               @click="handleModalPrint"
             >打印</el-button>
+            <el-button
+              type="primary"
+              size="small"
+              class="spd-btn spd-btn--primary"
+              icon="el-icon-plus"
+              :disabled="submitLoading || auditSubmitting"
+              @click="handleModalNewBill"
+              v-hasPermi="['inWarehouse:apply:add']"
+            >新增单据</el-button>
           </div>
         </el-row>
 
@@ -358,17 +367,17 @@
                 data-detail-col="beginTime"
                 v-detail-cell-nav
               >
-                <el-date-picker
+                <el-input
+                  v-model="scope.row.beginTime"
                   :clearable="!!action"
                   :readonly="!action"
-                  :editable="!!action"
-                  v-model="scope.row.beginTime"
-                  type="date"
-                  value-format="yyyy-MM-dd"
-                  :picker-options="pickerBeginTimeOptions"
                   :placeholder="detailDatePlaceholder(scope.row.beginTime, '生产日期')"
                   size="small"
-                  :class="['detail-date-begin', { 'detail-date-has-value': hasDetailDateValue(scope.row.beginTime) }]"
+                  class="detail-date-begin detail-date-text-input"
+                  :class="{
+                    'detail-date-has-value': hasDetailDateValue(scope.row.beginTime),
+                    'detail-date-invalid': !!scope.row._inboundDateInvalidBegin
+                  }"
                   @blur="onDetailDateBlur(scope.row, 'beginTime', $event)"
                   @change="onDetailBeginTimeChange(scope.row, $event)"
                 />
@@ -390,18 +399,18 @@
             <template slot-scope="scope">
               <div class="detail-cell-edit-wrap detail-expiry-wrap" :class="{ 'detail-cell-locked': !action }">
                 <div class="detail-cell-focus-wrap detail-expiry-date-wrap" :data-detail-row="scope.$index" data-detail-col="endTime" v-detail-cell-nav>
-                  <el-date-picker
+                  <el-input
+                    v-model="scope.row.endTime"
                     :clearable="!!action"
                     :readonly="!action"
-                    :editable="!!action"
-                    v-model="scope.row.endTime"
-                    type="date"
-                    value-format="yyyy-MM-dd"
-                    :picker-options="pickerEndTimeOptions"
+                    :disabled="!!scope.row._longTerm"
                     :placeholder="detailDatePlaceholder(scope.row.endTime, '有效期')"
                     size="small"
-                    :disabled="!!scope.row._longTerm"
-                    :class="['detail-date-expiry', { 'detail-date-has-value': hasDetailDateValue(scope.row.endTime) }]"
+                    class="detail-date-expiry detail-date-text-input"
+                    :class="{
+                      'detail-date-has-value': hasDetailDateValue(scope.row.endTime),
+                      'detail-date-invalid': !!scope.row._inboundDateInvalidEnd
+                    }"
                     style="width: 100%"
                     @blur="onDetailDateBlur(scope.row, 'endTime', $event)"
                     @change="onDetailEndTimeChange(scope.row, $event)"
@@ -585,9 +594,25 @@ import SelectUser from '@/components/SelectModel/SelectUser'
 import SelectMaterialFilter from '@/components/SelectModel/SelectMaterialFilter'
 import SelectDingdan from '@/components/SelectModel/SelectDingdan'
 
+function resolveApplyHost(vm) {
+  let p = vm && vm.$parent
+  while (p) {
+    if (p.$options && p.$options.name === 'Apply' && p.deliveryMatchDialog !== undefined) {
+      return p
+    }
+    p = p.$parent
+  }
+  return null
+}
+
 export default {
   name: 'InWarehouseApplyEditDialog',
   dicts: ['way_status'],
+  // title/action 由父页 props 传入，避免 hostProxy 跨实例时「查看入库」态不刷新
+  props: {
+    title: { type: String, default: '' },
+    action: { type: Boolean, default: true }
+  },
   mixins: [createHostProxyMixin(vm => vm.$options && vm.$options.name === 'Apply' && vm.deliveryMatchDialog !== undefined)],
   components: { SelectSupplier, SelectMaterial, SelectWarehouse, SelectDepartment, SelectUser, SelectMaterialFilter, SelectDingdan },
   directives: {
@@ -597,7 +622,10 @@ export default {
           const rowAttr = el.getAttribute('data-detail-row');
           const colKey = el.getAttribute('data-detail-col');
           if (rowAttr == null || !colKey) return;
-          const vm = vnode.context;
+          let vm = vnode.context;
+          while (vm && typeof vm.onDetailCellKeydown !== 'function') {
+            vm = vm.$parent;
+          }
           if (vm && typeof vm.onDetailCellKeydown === 'function') {
             vm.onDetailCellKeydown(event, Number(rowAttr), colKey);
           }
@@ -613,6 +641,15 @@ export default {
       }
     }
   },
-  inheritAttrs: false
+  inheritAttrs: false,
+  methods: {
+    /** 显式转发，避免 hostProxy 未挂上新增方法时点击无效或只清数据不切态 */
+    handleModalNewBill() {
+      const host = resolveApplyHost(this)
+      if (host && typeof host.handleModalNewBill === 'function') {
+        return host.handleModalNewBill()
+      }
+    }
+  }
 }
 </script>
