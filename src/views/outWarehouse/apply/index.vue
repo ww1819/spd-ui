@@ -294,7 +294,7 @@ import {
 } from "@/api/warehouse/outWarehouse";
 import { fetchStockQtyMapBatched } from '@/views/caigou/jihua/utils/planEntryUtils';
 import { getInWarehouse } from "@/api/warehouse/warehouse";
-import { listInventoryMaterialAll } from "@/api/warehouse/inventory";
+import { listInventoryPick, listInventoryMaterialAll } from "@/api/warehouse/inventory";
 import SelectWarehouse from '@/components/SelectModel/SelectWarehouse';
 import SelectDepartment from '@/components/SelectModel/SelectDepartment';
 import SelectInventory from '@/components/SelectModel/SelectInventory';
@@ -344,6 +344,7 @@ export default {
       /** 明细「选批次」：非 null 时确定表示合并到该行而非追加 */
       inventoryPickRowIndex: null,
       inventoryLockedMaterialId: null,
+      fifoAllocating: false,
       isShow: true,
       modalObj: {
         show: false,
@@ -1127,7 +1128,6 @@ export default {
       return false;
     },
     selectData(val) {
-      // 监听“弹窗组件”返回的数据，按批次号去重，避免重复选中
       const rows = Array.isArray(val) ? val : (val ? [val] : []);
       if (!rows.length) return;
       const pickIdx = this.inventoryPickRowIndex
@@ -1156,86 +1156,347 @@ export default {
         if (!this.assertInventoryNotExpired(item)) {
           return
         }
-        target.materialId = item.materialId
-        target.unitPrice = (item.material && item.material.price != null && item.material.price !== '')
-          ? item.material.price
-          : item.unitPrice
-        if (target.qty == null || String(target.qty).trim() === '') {
-          target.qty = item.qty
-        }
-        target.batchNo = item.batchNo
-        target.batchNumber = item.batchNumber || item.materialNo || ''
-        target.beginTime = item.beginTime
-        target.endTime = item.endTime
-        target.supplierId = item.supplierId
-        target.supplerId = item.supplerId != null ? item.supplerId : item.supplierId
-        if (item.remark != null && item.remark !== '') {
-          target.remark = item.remark
-        }
-        target.material = item.material
-        if (item.id != null) {
-          target.stkInventoryId = item.id
-          target.kcNo = String(item.id)
-        } else {
-          target.stkInventoryId = null
-          target.kcNo = null
-        }
-        if (item.warehouseId != null) {
-          target.warehouseId = item.warehouseId
-        }
+        this.applyInventoryBatchToEntry(target, item, target.qty)
+        this.$set(target, '_manualBatch', true)
         this.qtyChange(target)
         this.inventoryPickRowIndex = null
         this.inventoryLockedMaterialId = null
         this.refreshEntryStockQty([target.materialId])
         return
       }
-      const existedBatchNos = new Set(
-        this.stkIoBillEntryList
-          .map(e => e && e.batchNo)
-          .filter(b => b != null && String(b).trim() !== '')
-      );
-
+      const existedMaterial = new Set(
+        (this.stkIoBillEntryList || [])
+          .map(e => (e && e.materialId != null ? String(e.materialId) : ''))
+          .filter(Boolean)
+      )
+      const seen = new Set()
       rows.forEach((item) => {
-        if (!item) return;
-        if (!this.assertInventoryNotExpired(item)) {
-          return;
+        if (!item || item.materialId == null) return
+        const mid = String(item.materialId)
+        if (seen.has(mid)) return
+        seen.add(mid)
+        if (existedMaterial.has(mid)) {
+          this.$modal.msgError('该产品已在出库明细中，请直接填写数量或点击「选批次」')
+          return
         }
-        if (item.batchNo && existedBatchNos.has(item.batchNo)) {
-          return;
-        }
-        let obj = {};
-        obj.materialId = item.materialId;
-        obj.unitPrice = (item.material && item.material.price != null && item.material.price !== '')
-          ? item.material.price
-          : item.unitPrice;
-        obj.qty = item.qty;
-        obj.amt = item.amt;
-        obj.batchNo = item.batchNo;
-        obj.batchNumber = item.batchNumber || item.materialNo || "";
-        obj.beginTime = item.beginTime;
-        obj.endTime = item.endTime;
-        obj.supplierId = item.supplierId;
-        obj.supplerId = item.supplerId != null ? item.supplerId : item.supplierId;
-        obj.remark = item.remark;
-
-        obj.material = item.material;
-        if (item.id != null) {
-          obj.stkInventoryId = item.id;
-          obj.kcNo = String(item.id);
-        }
-        if (item.warehouseId != null) {
-          obj.warehouseId = item.warehouseId;
-        }
-
-        this.stkIoBillEntryList.push(obj);
+        const obj = this.buildEmptyOutboundEntry(item)
+        this.stkIoBillEntryList.push(obj)
         if (Array.isArray(this.form.docRefList)) {
-          this.form.docRefList.push({ refType: null });
+          this.form.docRefList.push({ refType: null })
         }
-        if (item.batchNo) {
-          existedBatchNos.add(item.batchNo);
+        existedMaterial.add(mid)
+      })
+      this.refreshEntryStockQty()
+      this.refreshDetailSummary()
+    },
+    newFifoGroupId() {
+      return `fifo_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+    },
+    buildEmptyOutboundEntry(item) {
+      const price = (item.material && item.material.price != null && item.material.price !== '')
+        ? item.material.price
+        : item.unitPrice
+      return {
+        materialId: item.materialId,
+        unitPrice: price,
+        qty: '',
+        amt: '',
+        batchNo: '',
+        batchNumber: '',
+        beginTime: '',
+        endTime: '',
+        supplierId: item.supplierId,
+        supplerId: item.supplerId != null ? item.supplerId : item.supplierId,
+        remark: '',
+        material: item.material,
+        warehouseId: item.warehouseId != null ? item.warehouseId : this.form.warehouseId,
+        stkInventoryId: null,
+        kcNo: null,
+        _manualBatch: false,
+        _fifoGroupId: this.newFifoGroupId()
+      }
+    },
+    applyInventoryBatchToEntry(entry, inv, qty) {
+      if (!entry || !inv) return
+      entry.materialId = inv.materialId != null ? inv.materialId : entry.materialId
+      if (inv.material) {
+        entry.material = inv.material
+      }
+      const price = (inv.material && inv.material.price != null && inv.material.price !== '')
+        ? inv.material.price
+        : (entry.unitPrice != null && entry.unitPrice !== '' ? entry.unitPrice : inv.unitPrice)
+      entry.unitPrice = price
+      if (qty !== undefined && qty !== null) {
+        this.$set(entry, 'qty', qty)
+      }
+      entry.batchNo = inv.batchNo || ''
+      entry.batchNumber = inv.batchNumber || inv.materialNo || ''
+      entry.beginTime = inv.beginTime || ''
+      entry.endTime = inv.endTime || ''
+      entry.supplierId = inv.supplierId
+      entry.supplerId = inv.supplerId != null ? inv.supplerId : inv.supplierId
+      if (inv.id != null) {
+        entry.stkInventoryId = inv.id
+        entry.kcNo = String(inv.id)
+      } else {
+        entry.stkInventoryId = null
+        entry.kcNo = null
+      }
+      if (inv.warehouseId != null) {
+        entry.warehouseId = inv.warehouseId
+      }
+      this.qtyChange(entry)
+    },
+    clearEntryBatchFields(entry) {
+      if (!entry) return
+      entry.batchNo = ''
+      entry.batchNumber = ''
+      entry.beginTime = ''
+      entry.endTime = ''
+      entry.stkInventoryId = null
+      entry.kcNo = null
+      this.qtyChange(entry)
+    },
+    fifoInventoryTime(row) {
+      if (!row) return 0
+      const raw = row.warehouseDate || row.beginTime || row.createTime || ''
+      const t = new Date(raw).getTime()
+      return Number.isNaN(t) ? 0 : t
+    },
+    sortInventoryFifo(a, b) {
+      const ta = this.fifoInventoryTime(a)
+      const tb = this.fifoInventoryTime(b)
+      if (ta !== tb) return ta - tb
+      const ia = a && a.id != null ? Number(a.id) : 0
+      const ib = b && b.id != null ? Number(b.id) : 0
+      return ia - ib
+    },
+    inventoryRowKey(inv) {
+      if (!inv) return ''
+      if (inv.id != null) return `id_${inv.id}`
+      if (inv.batchNo) return `bn_${inv.batchNo}`
+      return ''
+    },
+    occupiedQtyMapExceptGroup(groupId, materialId) {
+      const map = {}
+      ;(this.stkIoBillEntryList || []).forEach((e) => {
+        if (!e) return
+        if (groupId && e._fifoGroupId === groupId) return
+        if (materialId != null && String(e.materialId) !== String(materialId)) return
+        const key = e.kcNo != null && String(e.kcNo).trim() !== ''
+          ? `id_${e.kcNo}`
+          : (e.batchNo ? `bn_${e.batchNo}` : '')
+        if (!key) return
+        const q = Number(e.qty) || 0
+        map[key] = (map[key] || 0) + q
+      })
+      return map
+    },
+    cloneOutboundEntryShell(src) {
+      return {
+        materialId: src.materialId,
+        unitPrice: src.unitPrice,
+        qty: '',
+        amt: '',
+        batchNo: '',
+        batchNumber: '',
+        beginTime: '',
+        endTime: '',
+        supplierId: src.supplierId,
+        supplerId: src.supplerId,
+        remark: src.remark || '',
+        material: src.material,
+        warehouseId: src.warehouseId,
+        stkInventoryId: null,
+        kcNo: null,
+        stockQty: src.stockQty,
+        _manualBatch: false,
+        _fifoGroupId: src._fifoGroupId
+      }
+    },
+    async onEntryQtyCommit(row, rowIndex) {
+      this.qtyChange(row)
+      if (!row || row._manualBatch) {
+        return
+      }
+      if (this.fifoAllocating) {
+        return
+      }
+      const qty = Number(row.qty)
+      if (!row.qty || String(row.qty).trim() === '' || !Number.isFinite(qty) || qty <= 0) {
+        this.collapseFifoGroupToEmpty(row, rowIndex)
+        return
+      }
+      await this.allocateFifoByQty(row, rowIndex, qty)
+    },
+    collapseFifoGroupToEmpty(row, rowIndex) {
+      const groupId = row && row._fifoGroupId
+      if (!groupId) {
+        this.clearEntryBatchFields(row)
+        row.qty = ''
+        this.qtyChange(row)
+        return
+      }
+      const list = this.stkIoBillEntryList
+      const keepIdx = list.findIndex((e) => e && e._fifoGroupId === groupId)
+      if (keepIdx < 0) return
+      const keep = list[keepIdx]
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (i !== keepIdx && list[i] && list[i]._fifoGroupId === groupId) {
+          list.splice(i, 1)
+          if (Array.isArray(this.form.docRefList) && i < this.form.docRefList.length) {
+            this.form.docRefList.splice(i, 1)
+          }
         }
-      });
-      this.refreshEntryStockQty();
+      }
+      keep.qty = ''
+      this.clearEntryBatchFields(keep)
+      this.refreshDetailSummary()
+    },
+    async fetchMaterialInventoryRows(warehouseId, materialId) {
+      const res = await listInventoryPick({
+        warehouseId,
+        materialId,
+        pageNum: 1,
+        pageSize: 5000,
+        excludeZeroQty: true
+      })
+      let invRows = (res && res.rows) || []
+      invRows = invRows.filter((it) => it && String(it.materialId) === String(materialId) && Number(it.qty) > 0)
+      invRows = invRows.filter((it) => !this.isInventoryExpired(it))
+      invRows.sort(this.sortInventoryFifo)
+      return invRows
+    },
+    async allocateFifoByQty(row, rowIndex, requestQty) {
+      const warehouseId = this.form.warehouseId
+      const materialId = row.materialId
+      if (!warehouseId || materialId == null) {
+        this.$message.warning('请先选择仓库和耗材')
+        return false
+      }
+      if (this.fifoAllocating) {
+        return false
+      }
+      this.fifoAllocating = true
+      try {
+        if (typeof document !== 'undefined' && document.activeElement && document.activeElement.blur) {
+          document.activeElement.blur()
+        }
+        const invRows = await this.fetchMaterialInventoryRows(warehouseId, materialId)
+        if (!invRows.length) {
+          this.$modal.msgError('该产品没有可出库库存')
+          this.collapseFifoGroupToEmpty(row, rowIndex)
+          return false
+        }
+        let groupId = row._fifoGroupId
+        if (!groupId) {
+          groupId = this.newFifoGroupId()
+          this.$set(row, '_fifoGroupId', groupId)
+        }
+        const occupied = this.occupiedQtyMapExceptGroup(groupId, materialId)
+        const allocations = []
+        let remain = Number(requestQty) || 0
+        for (let i = 0; i < invRows.length && remain > 0; i++) {
+          const inv = invRows[i]
+          const key = this.inventoryRowKey(inv)
+          const avail = Math.max(0, (Number(inv.qty) || 0) - (occupied[key] || 0))
+          if (avail <= 0) continue
+          const take = Math.min(remain, avail)
+          if (take <= 0) continue
+          allocations.push({ inv, take })
+          remain -= take
+        }
+        if (!allocations.length) {
+          this.$modal.msgError('该产品可出库库存已被其它明细占用')
+          return false
+        }
+        if (remain > 0) {
+          this.$modal.msgError(`库存不足，最多可出库 ${this.roundFifoQty(requestQty - remain)}`)
+        }
+        const list = this.stkIoBillEntryList || []
+        const keptBefore = []
+        const keptAfter = []
+        let seenGroup = false
+        list.forEach((e) => {
+          if (e && e._fifoGroupId === groupId) {
+            seenGroup = true
+            return
+          }
+          if (!seenGroup) keptBefore.push(e)
+          else keptAfter.push(e)
+        })
+        const shell = this.cloneOutboundEntryShell(row)
+        shell._fifoGroupId = groupId
+        const newRows = allocations.map(({ inv, take }) => {
+          const entry = this.cloneOutboundEntryShell(shell)
+          this.applyInventoryBatchToEntry(entry, inv, take)
+          this.$set(entry, 'qty', take)
+          this.$set(entry, '_manualBatch', false)
+          this.$set(entry, '_fifoGroupId', groupId)
+          this.$set(entry, '_fifoRequestQty', requestQty)
+          this.qtyChange(entry)
+          return entry
+        })
+        this.stkIoBillEntryList = keptBefore.concat(newRows, keptAfter)
+        if (Array.isArray(this.form.docRefList)) {
+          const refsBefore = []
+          const refsAfter = []
+          let seenRef = false
+          const oldList = list
+          this.form.docRefList.forEach((ref, i) => {
+            const e = oldList[i]
+            if (e && e._fifoGroupId === groupId) {
+              seenRef = true
+              return
+            }
+            if (!seenRef) refsBefore.push(ref)
+            else refsAfter.push(ref)
+          })
+          const refs = newRows.map(() => ({ refType: null }))
+          this.$set(this.form, 'docRefList', refsBefore.concat(refs, refsAfter))
+        }
+        this.refreshEntryStockQty([materialId])
+        this.refreshDetailSummary()
+        return remain <= 0
+      } catch (e) {
+        this.$message.error('按先入先出取库存失败')
+        return false
+      } finally {
+        this.fifoAllocating = false
+      }
+    },
+    roundFifoQty(n) {
+      const x = Number(n)
+      if (!Number.isFinite(x)) return 0
+      return Math.round(x * 1000) / 1000
+    },
+    async ensureAllFifoAllocated() {
+      const processed = new Set()
+      for (let guard = 0; guard < 50; guard++) {
+        const list = this.stkIoBillEntryList || []
+        let target = null
+        let requestQty = 0
+        for (let i = 0; i < list.length; i++) {
+          const e = list[i]
+          if (!e || e._manualBatch) continue
+          const gid = e._fifoGroupId || `row_${i}`
+          if (processed.has(gid)) continue
+          const members = e._fifoGroupId
+            ? list.filter((x) => x && x._fifoGroupId === e._fifoGroupId)
+            : [e]
+          requestQty = members.reduce((s, m) => s + (Number(m.qty) || 0), 0)
+          if (requestQty <= 0) {
+            processed.add(gid)
+            continue
+          }
+          target = members[0]
+          processed.add(gid)
+          break
+        }
+        if (!target) break
+        await this.allocateFifoByQty(target, this.stkIoBillEntryList.indexOf(target), requestQty)
+      }
+      return true
     },
 
     /** 仓库申请单（科室申领按仓拆分）：带出 wh_warehouse_apply_id、明细 wh_apply_entry_id，保存后写入 wh_wh_apply_ck_entry_ref */
@@ -1560,6 +1821,7 @@ export default {
           if (!assertBillMaterialLinesQtyNotZero(this.stkIoBillEntryList, this)) {
             return;
           }
+          await this.ensureAllFifoAllocated();
           for (const [index, entry] of this.stkIoBillEntryList.entries()) {
             const bn = entry && entry.batchNo != null ? String(entry.batchNo).trim() : ''
             if (!bn) {

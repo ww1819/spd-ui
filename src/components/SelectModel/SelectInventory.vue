@@ -399,6 +399,10 @@ export default {
       const lock = this.lockedMaterialId
       return lock != null && String(lock).trim() !== ''
     },
+    /** 添加明细按产品汇总；「选批次」锁定耗材时仍按批次列出 */
+    shouldAggregate() {
+      return !!(this.aggregateByMaterial && !this.isMaterialLocked)
+    },
     selectedDetailsForOccupiedFilter() {
       const list = this.selectedDetails
       if (!Array.isArray(list) || !list.length) {
@@ -585,7 +589,7 @@ export default {
     handlePagination({ page, limit }) {
       if (page != null) this.queryParams.pageNum = page
       if (limit != null) this.queryParams.pageSize = limit
-      if (this.aggregateByMaterial && this.groupedAllList && this.groupedAllList.length) {
+      if (this.shouldAggregate && this.groupedAllList && this.groupedAllList.length) {
         this.applyGroupPage()
         this.$nextTick(() => {
           this.markSelectedItems()
@@ -607,7 +611,7 @@ export default {
       if (this.excludeZeroQty) {
         query.excludeZeroQty = true
       }
-      if (this.aggregateByMaterial) {
+      if (this.shouldAggregate) {
         query.pageNum = 1
         query.pageSize = 5000
       }
@@ -653,7 +657,7 @@ export default {
           if (this.stocktakingPickSortByMaterial && list && list.length) {
             list = sortInventoryRowsByNameSpecCodeMaterialId(list)
           }
-          if (this.aggregateByMaterial) {
+          if (this.shouldAggregate) {
             this.groupedAllList = this.groupInventoryByMaterial(list)
             this.total = this.groupedAllList.length
             this.applyGroupPage()
@@ -763,8 +767,7 @@ export default {
         this.$message({ message: '请先选择数据', type: 'warning' })
         return
       }
-      const emitRows = this.aggregateByMaterial ? this.expandSelectedRows(this.selectRow) : this.selectRow
-      this.$emit('selectData', emitRows)
+      this.$emit('selectData', this.selectRow)
       this.handleClose()
     },
     inventoryIndex({ row, rowIndex }) {

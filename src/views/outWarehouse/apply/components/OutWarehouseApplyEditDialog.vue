@@ -221,8 +221,9 @@
                   style="width: 100%"
                   onkeyup="value=(String(value).match(/^-?\d*\.?\d{0,3}/)||[''])[0]"
                   onafterpaste="value=(String(value).match(/^-?\d*\.?\d{0,3}/)||[''])[0]"
-                  @blur="form.result=$event.target.value"
+                  @blur="onEntryQtyCommit(scope.row, scope.$index)"
                   @input="qtyChange(scope.row)"
+                  @change="onEntryQtyCommit(scope.row, scope.$index)"
                 />
               </div>
             </template>
@@ -244,17 +245,17 @@
           </el-table-column>
           <el-table-column label="批号" prop="batchNumber" width="110" min-width="90" align="center" show-overflow-tooltip resizable sortable class-name="detail-col-batch detail-col-plain-text">
             <template slot-scope="scope">
-              <span class="detail-plain-text" :title="scope.row.batchNumber || ''">{{ scope.row.batchNumber || '--' }}</span>
+              <span class="detail-plain-text" :title="scope.row.batchNumber || ''">{{ scope.row.batchNumber || '' }}</span>
             </template>
           </el-table-column>
           <el-table-column label="生产日期" prop="beginTime" width="108" align="center" show-overflow-tooltip resizable sortable class-name="detail-col-begin-date detail-col-plain-text">
             <template slot-scope="scope">
-              <span class="detail-plain-text" :title="scope.row.beginTime || ''">{{ scope.row.beginTime || '--' }}</span>
+              <span class="detail-plain-text" :title="scope.row.beginTime || ''">{{ scope.row.beginTime || '' }}</span>
             </template>
           </el-table-column>
           <el-table-column label="有效期" prop="endTime" width="108" align="center" show-overflow-tooltip resizable sortable class-name="detail-col-date detail-col-plain-text">
             <template slot-scope="scope">
-              <span class="detail-plain-text" :title="scope.row.endTime || ''">{{ scope.row.endTime || '--' }}</span>
+              <span class="detail-plain-text" :title="scope.row.endTime || ''">{{ scope.row.endTime || '' }}</span>
             </template>
           </el-table-column>
           <el-table-column label="包装规格" align="center" prop="material.packageSpeci" width="120" show-overflow-tooltip resizable>
@@ -274,7 +275,7 @@
           </el-table-column>
           <el-table-column label="批次号" prop="batchNo" width="160" min-width="140" show-overflow-tooltip resizable sortable>
             <template slot-scope="scope">
-              <span class="batch-no-text" :title="scope.row.batchNo || ''">{{ scope.row.batchNo || '--' }}</span>
+              <span class="batch-no-text" :title="scope.row.batchNo || ''">{{ scope.row.batchNo || '' }}</span>
             </template>
           </el-table-column>
           <el-table-column label="已引用" prop="srcRefedQty" width="72" align="center" show-overflow-tooltip resizable>
@@ -400,6 +401,15 @@ export default {
     this.loadRecipientUsers()
   },
   methods: {
+    onEntryQtyCommit(row, index) {
+      let p = this.$parent
+      while (p && !(p.$options && p.$options.name === 'Apply')) {
+        p = p.$parent
+      }
+      if (p && typeof p.onEntryQtyCommit === 'function') {
+        return p.onEntryQtyCommit(row, index)
+      }
+    },
     loadRecipientUsers() {
       listUserAll().then(response => {
         this.allRecipientUsers = Array.isArray(response) ? response : []
