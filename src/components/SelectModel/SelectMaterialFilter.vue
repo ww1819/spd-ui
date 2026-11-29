@@ -140,7 +140,7 @@
           <el-table-column align="left" header-align="center" prop="material.name" width="150" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.name')" class-name="detail-col-left" header-cell-class-name="detail-col-left">
             <template slot="header"><span>产品名称</span></template>
           </el-table-column>
-          <el-table-column label="规格" align="center" prop="material.speci" width="100" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.speci')">
+          <el-table-column label="规格" align="left" header-align="center" prop="material.speci" width="100" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.speci')" class-name="detail-col-left" header-cell-class-name="detail-col-left">
             <template slot-scope="scope">
               <span>{{ (scope.row.material && scope.row.material.speci) || '--' }}</span>
             </template>
@@ -305,7 +305,7 @@
           <el-table-column align="left" header-align="center" prop="material.name" width="150" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.name')" class-name="detail-col-left" header-cell-class-name="detail-col-left">
             <template slot="header"><span>产品名称</span></template>
           </el-table-column>
-          <el-table-column label="规格" align="center" prop="material.speci" width="100" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.speci')">
+          <el-table-column label="规格" align="left" header-align="center" prop="material.speci" width="100" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.speci')" class-name="detail-col-left" header-cell-class-name="detail-col-left">
             <template slot-scope="scope">
               <span>{{ (scope.row.material && scope.row.material.speci) || '--' }}</span>
             </template>
@@ -1943,19 +1943,19 @@ html body .material-filter-mask .local-modal-content .apply-modal-table-panel .m
   box-sizing: border-box !important;
 }
 
-/* 产品名称、生产厂家：表头居中、明细左对齐 */
-html body .material-filter-mask .material-filter-detail-table.el-table tbody td.detail-col-left.el-table__cell > .cell,
-html body .material-filter-mask .material-filter-detail-table.el-table tbody td.detail-col-left.el-table__cell,
-html body .material-filter-mask .apply-main-table.el-table tbody td.detail-col-left.el-table__cell > .cell,
-html body .material-filter-mask .apply-main-table.el-table tbody td.detail-col-left.el-table__cell {
+/* 产品名称、规格、生产厂家：表头居中、明细左对齐（选择器需压过通用居中） */
+html body .material-filter-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table tbody td.detail-col-left.el-table__cell > .cell,
+html body .material-filter-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table tbody td.detail-col-left.el-table__cell > .cell > span,
+html body .material-filter-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table .el-table__body td.detail-col-left > .cell,
+html body .app-container .material-filter-mask .apply-main-table.el-table .el-table__body tbody td.detail-col-left.el-table__cell > .cell,
+html body .app-container .material-filter-mask .apply-main-table.el-table .el-table__body tbody td.detail-col-left.el-table__cell > .cell > span {
   text-align: left !important;
   justify-content: flex-start !important;
 }
 
-html body .material-filter-mask .material-filter-detail-table.el-table thead th.detail-col-left.el-table__cell > .cell,
-html body .material-filter-mask .material-filter-detail-table.el-table thead th.detail-col-left .cell,
-html body .material-filter-mask .apply-main-table.el-table thead th.detail-col-left.el-table__cell > .cell,
-html body .material-filter-mask .apply-main-table.el-table thead th.detail-col-left .cell {
+html body .material-filter-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table thead th.detail-col-left.el-table__cell > .cell,
+html body .material-filter-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table thead th.detail-col-left .cell,
+html body .app-container .material-filter-mask .apply-main-table.el-table thead th.detail-col-left .cell {
   text-align: center !important;
   justify-content: center !important;
 }
