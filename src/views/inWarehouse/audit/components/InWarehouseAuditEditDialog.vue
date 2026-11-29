@@ -1,9 +1,9 @@
 <template>
     <!-- 添加或修改入库对话框 -->
     <transition name="modal-fade">
-      <div v-if="open" class="local-modal-mask">
+      <div v-if="open" class="local-modal-mask" :class="{ 'is-nested-material-open': DialogDingdanComponentShow }">
         <transition name="modal-zoom">
-          <div v-if="open" class="local-modal-content apply-modal-root-content">
+          <div v-if="open" class="local-modal-content apply-modal-root-content" :class="{ 'is-nested-open': DialogDingdanComponentShow }">
         <div class="modal-header">
           <div class="modal-title">{{ title }}</div>
           <el-button size="small" @click="cancel" class="close-btn">关闭</el-button>
@@ -470,20 +470,6 @@
         </div>
         </div>
         </el-form>
-        <SelectMaterialFilter
-          :nested="true"
-          v-show="DialogComponentShow"
-          :DialogComponentShow="DialogComponentShow"
-          :supplierValue="supplierValue"
-          :warehouseValue="form.warehouseId"
-          :useStkInventory="true"
-          :useFixedNumberMaterialArchive="true"
-          :excludeMaterialIds="inWarehouseExcludeMaterialIds"
-          :hideStockDetailColumns="true"
-          modal-title="RK-添加明细"
-          @closeDialog="closeDialog"
-          @selectData="selectData"
-        />
         <SelectDingdan
           :nested="true"
           v-show="DialogDingdanComponentShow"
@@ -508,14 +494,13 @@ import SelectSupplier from '@/components/SelectModel/SelectSupplier'
 import SelectWarehouse from '@/components/SelectModel/SelectWarehouse'
 import SelectDepartment from '@/components/SelectModel/SelectDepartment'
 import SelectUser from '@/components/SelectModel/SelectUser'
-import SelectMaterialFilter from '@/components/SelectModel/SelectMaterialFilter'
 import SelectDingdan from '@/components/SelectModel/SelectDingdan'
 
 export default {
   name: 'InWarehouseAuditEditDialog',
   dicts: ['way_status'],
   mixins: [createHostProxyMixin(vm => vm.$options && vm.$options.name === 'Audit' && vm.deliveryMatchDialog !== undefined)],
-  components: { SelectSupplier, SelectWarehouse, SelectDepartment, SelectUser, SelectMaterialFilter, SelectDingdan },
+  components: { SelectSupplier, SelectWarehouse, SelectDepartment, SelectUser, SelectDingdan },
   directives: {
     detailCellNav: {
       bind(el, binding, vnode) {

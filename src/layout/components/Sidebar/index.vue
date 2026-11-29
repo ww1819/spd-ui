@@ -206,13 +206,15 @@ export default {
 
 .is-dark .hover-nav-item:hover,
 .is-dark .hover-nav-item.is-open {
-  background: #262f3d;
-  color: #fff;
+  background: #fff;
+  color: var(--current-color, #2563eb);
 }
 
 .is-dark .hover-nav-item:hover .hover-nav-icon,
-.is-dark .hover-nav-item.is-open .hover-nav-icon {
-  color: #fff;
+.is-dark .hover-nav-item:hover .hover-nav-arrow,
+.is-dark .hover-nav-item.is-open .hover-nav-icon,
+.is-dark .hover-nav-item.is-open .hover-nav-arrow {
+  color: var(--current-color, #2563eb);
 }
 
 .is-dark .hover-nav-item.is-active {
@@ -221,6 +223,19 @@ export default {
 }
 
 .is-dark .hover-nav-item.is-active .hover-nav-icon {
+  color: var(--current-color, #2563eb);
+}
+
+.is-dark .hover-nav-item.is-active.is-open,
+.is-dark .hover-nav-item.is-active:hover {
+  background: #fff;
+  color: var(--current-color, #2563eb);
+}
+
+.is-dark .hover-nav-item.is-active.is-open .hover-nav-icon,
+.is-dark .hover-nav-item.is-active.is-open .hover-nav-arrow,
+.is-dark .hover-nav-item.is-active:hover .hover-nav-icon,
+.is-dark .hover-nav-item.is-active:hover .hover-nav-arrow {
   color: var(--current-color, #2563eb);
 }
 
@@ -264,13 +279,15 @@ export default {
 
 .is-medical .hover-nav-item:hover,
 .is-medical .hover-nav-item.is-open {
-  background: #075985;
-  color: #fff;
+  background: #fff;
+  color: var(--current-color, #2563eb);
 }
 
 .is-medical .hover-nav-item:hover .hover-nav-icon,
-.is-medical .hover-nav-item.is-open .hover-nav-icon {
-  color: #fff;
+.is-medical .hover-nav-item:hover .hover-nav-arrow,
+.is-medical .hover-nav-item.is-open .hover-nav-icon,
+.is-medical .hover-nav-item.is-open .hover-nav-arrow {
+  color: var(--current-color, #2563eb);
 }
 
 .is-medical .hover-nav-item.is-active {
@@ -280,6 +297,19 @@ export default {
 
 .is-medical .hover-nav-item.is-active .hover-nav-icon {
   color: #7dd3fc;
+}
+
+.is-medical .hover-nav-item.is-active.is-open,
+.is-medical .hover-nav-item.is-active:hover {
+  background: #fff;
+  color: var(--current-color, #2563eb);
+}
+
+.is-medical .hover-nav-item.is-active.is-open .hover-nav-icon,
+.is-medical .hover-nav-item.is-active.is-open .hover-nav-arrow,
+.is-medical .hover-nav-item.is-active:hover .hover-nav-icon,
+.is-medical .hover-nav-item.is-active:hover .hover-nav-arrow {
+  color: var(--current-color, #2563eb);
 }
 
 .is-teal .hover-nav-item {
@@ -293,13 +323,15 @@ export default {
 
 .is-teal .hover-nav-item:hover,
 .is-teal .hover-nav-item.is-open {
-  background: #0d9488;
-  color: #fff;
+  background: #fff;
+  color: var(--current-color, #2563eb);
 }
 
 .is-teal .hover-nav-item:hover .hover-nav-icon,
-.is-teal .hover-nav-item.is-open .hover-nav-icon {
-  color: #fff;
+.is-teal .hover-nav-item:hover .hover-nav-arrow,
+.is-teal .hover-nav-item.is-open .hover-nav-icon,
+.is-teal .hover-nav-item.is-open .hover-nav-arrow {
+  color: var(--current-color, #2563eb);
 }
 
 .is-teal .hover-nav-item.is-active {
@@ -311,7 +343,20 @@ export default {
   color: #5eead4;
 }
 
-/* 深蓝 / 品牌蓝：默认即字体高亮（白字），无需悬停；悬停不再额外铺底，仅选中/展开保留底色 */
+.is-teal .hover-nav-item.is-active.is-open,
+.is-teal .hover-nav-item.is-active:hover {
+  background: #fff;
+  color: var(--current-color, #2563eb);
+}
+
+.is-teal .hover-nav-item.is-active.is-open .hover-nav-icon,
+.is-teal .hover-nav-item.is-active.is-open .hover-nav-arrow,
+.is-teal .hover-nav-item.is-active:hover .hover-nav-icon,
+.is-teal .hover-nav-item.is-active:hover .hover-nav-arrow {
+  color: var(--current-color, #2563eb);
+}
+
+/* 深蓝 / 品牌蓝：默认白字；悬停/展开白底 + 主题色字，与右侧二级菜单纸面白底衔接 */
 .is-navy .hover-nav-item,
 .is-brand .hover-nav-item {
   color: #ffffff;
@@ -325,29 +370,22 @@ export default {
 }
 
 .is-navy .hover-nav-item:hover,
-.is-brand .hover-nav-item:hover {
-  background: transparent;
-  color: #fff;
+.is-navy .hover-nav-item.is-open,
+.is-brand .hover-nav-item:hover,
+.is-brand .hover-nav-item.is-open {
+  background: #fff;
+  color: var(--current-color, #2C569A);
 }
 
 .is-navy .hover-nav-item:hover .hover-nav-icon,
 .is-navy .hover-nav-item:hover .hover-nav-arrow,
-.is-brand .hover-nav-item:hover .hover-nav-icon,
-.is-brand .hover-nav-item:hover .hover-nav-arrow {
-  color: #fff;
-}
-
-.is-navy .hover-nav-item.is-open,
-.is-brand .hover-nav-item.is-open {
-  background: rgba(30, 63, 114, 0.55);
-  color: #fff;
-}
-
 .is-navy .hover-nav-item.is-open .hover-nav-icon,
 .is-navy .hover-nav-item.is-open .hover-nav-arrow,
+.is-brand .hover-nav-item:hover .hover-nav-icon,
+.is-brand .hover-nav-item:hover .hover-nav-arrow,
 .is-brand .hover-nav-item.is-open .hover-nav-icon,
 .is-brand .hover-nav-item.is-open .hover-nav-arrow {
-  color: #fff;
+  color: var(--current-color, #2C569A);
 }
 
 .is-navy .hover-nav-item.is-active,
@@ -359,6 +397,26 @@ export default {
 .is-navy .hover-nav-item.is-active .hover-nav-icon,
 .is-brand .hover-nav-item.is-active .hover-nav-icon {
   color: #fff;
+}
+
+/* 展开二级时优先生效白底主题色（覆盖 is-active 深蓝底） */
+.is-navy .hover-nav-item.is-active.is-open,
+.is-navy .hover-nav-item.is-active:hover,
+.is-brand .hover-nav-item.is-active.is-open,
+.is-brand .hover-nav-item.is-active:hover {
+  background: #fff;
+  color: var(--current-color, #2C569A);
+}
+
+.is-navy .hover-nav-item.is-active.is-open .hover-nav-icon,
+.is-navy .hover-nav-item.is-active.is-open .hover-nav-arrow,
+.is-navy .hover-nav-item.is-active:hover .hover-nav-icon,
+.is-navy .hover-nav-item.is-active:hover .hover-nav-arrow,
+.is-brand .hover-nav-item.is-active.is-open .hover-nav-icon,
+.is-brand .hover-nav-item.is-active.is-open .hover-nav-arrow,
+.is-brand .hover-nav-item.is-active:hover .hover-nav-icon,
+.is-brand .hover-nav-item.is-active:hover .hover-nav-arrow {
+  color: var(--current-color, #2C569A);
 }
 
 .is-sky .hover-nav-item {

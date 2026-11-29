@@ -1,9 +1,9 @@
 <template>
     <!-- 添加或修改入库对话框 -->
     <transition name="modal-fade">
-      <div v-if="open" class="local-modal-mask">
+      <div v-if="open" class="local-modal-mask" :class="{ 'is-nested-material-open': DialogDingdanComponentShow }">
         <transition name="modal-zoom">
-          <div v-if="open" class="local-modal-content apply-modal-root-content">
+          <div v-if="open" class="local-modal-content apply-modal-root-content" :class="{ 'is-nested-open': DialogDingdanComponentShow }">
         <div class="modal-header">
           <div class="modal-title">{{ title }}</div>
           <el-button size="small" @click="cancel" class="close-btn">关闭</el-button>
@@ -181,9 +181,9 @@
             </template>
             <!-- 审核完成后可打印（审核后 action=false，故放在 action 模板外） -->
             <el-button
-              type="primary"
+              type="default"
               size="small"
-              class="spd-btn spd-btn--secondary"
+              class="spd-btn apply-modal-print-btn"
               icon="el-icon-printer"
               :disabled="!form.id || String(form.billStatus) !== '2' || submitLoading || auditSubmitting"
               @click="handleModalPrint"
@@ -553,19 +553,6 @@
         </div>
         </div>
         </el-form>
-        <SelectMaterialFilter
-          :nested="true"
-          v-show="DialogComponentShow"
-          :DialogComponentShow="DialogComponentShow"
-          :supplierValue="supplierValue"
-          :warehouseValue="form.warehouseId"
-          :useStkInventory="true"
-          :useFixedNumberMaterialArchive="true"
-          :hideStockDetailColumns="true"
-          modal-title="RK-添加明细"
-          @closeDialog="closeDialog"
-          @selectData="selectData"
-        />
         <SelectDingdan
           :nested="true"
           v-show="DialogDingdanComponentShow"
@@ -591,7 +578,6 @@ import SelectMaterial from '@/components/SelectModel/SelectMaterial'
 import SelectWarehouse from '@/components/SelectModel/SelectWarehouse'
 import SelectDepartment from '@/components/SelectModel/SelectDepartment'
 import SelectUser from '@/components/SelectModel/SelectUser'
-import SelectMaterialFilter from '@/components/SelectModel/SelectMaterialFilter'
 import SelectDingdan from '@/components/SelectModel/SelectDingdan'
 
 function resolveApplyHost(vm) {
@@ -614,7 +600,7 @@ export default {
     action: { type: Boolean, default: true }
   },
   mixins: [createHostProxyMixin(vm => vm.$options && vm.$options.name === 'Apply' && vm.deliveryMatchDialog !== undefined)],
-  components: { SelectSupplier, SelectMaterial, SelectWarehouse, SelectDepartment, SelectUser, SelectMaterialFilter, SelectDingdan },
+  components: { SelectSupplier, SelectMaterial, SelectWarehouse, SelectDepartment, SelectUser, SelectDingdan },
   directives: {
     detailCellNav: {
       bind(el, binding, vnode) {

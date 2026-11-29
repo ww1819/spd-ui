@@ -257,6 +257,23 @@
     </div>
 
     <InWarehouseAuditEditDialog v-if="open" />
+
+    <!-- 与出库申请 CK-添加明细 一致：页面级弹窗，标题贴顶 -->
+    <SelectMaterialFilter
+      v-if="DialogComponentShow"
+      :DialogComponentShow="DialogComponentShow"
+      :supplierValue="supplierValue"
+      :warehouseValue="form.warehouseId"
+      :useStkInventory="true"
+      :useFixedNumberMaterialArchive="true"
+      :excludeMaterialIds="inWarehouseExcludeMaterialIds"
+      :hideStockDetailColumns="true"
+      :hideSupplierFilter="true"
+      modal-title="RK-添加明细"
+      @closeDialog="closeDialog"
+      @selectData="selectData"
+    />
+
     <InWarehouseAuditPrintDialog v-if="modalObj.show" />
     <InWarehouseAuditChangeLogDialog v-if="entryChangeLogDialog.visible" />
     <InWarehouseAuditDeliveryDialog v-if="deliveryMatchDialog.visible" />
@@ -272,6 +289,7 @@ import { DOC_REF_STATUS_OPTIONS } from '@/utils/docRefStatus'
 
 import SelectSupplier from '@/components/SelectModel/SelectSupplier';
 import SelectWarehouse from '@/components/SelectModel/SelectWarehouse';
+import SelectMaterialFilter from '@/components/SelectModel/SelectMaterialFilter';
 import { getWarehouse } from '@/api/foundation/warehouse';
 import { assertBillEditableBeforeEdit } from '@/utils/billEditGuard';
 import { mapSerial } from '@/utils/serialTasks';
@@ -296,6 +314,7 @@ export default {
   components: {
     SelectSupplier,
     SelectWarehouse,
+    SelectMaterialFilter,
     InWarehouseAuditEditDialog: () => import('./components/InWarehouseAuditEditDialog'),
     InWarehouseAuditPrintDialog: () => import('./components/InWarehouseAuditPrintDialog'),
     InWarehouseAuditChangeLogDialog: () => import('./components/InWarehouseAuditChangeLogDialog'),
@@ -3821,6 +3840,10 @@ html body .app-container.inWarehouse-audit-page .apply-main-table .el-table__bod
   overflow: hidden;
 }
 
+.app-container.inWarehouse-audit-page .local-modal-mask.is-nested-material-open:not(.material-filter-mask--nested) {
+  padding: 0 !important;
+}
+
 .app-container.inWarehouse-audit-page .local-modal-mask > .local-modal-content,
 .app-container.inWarehouse-audit-page .local-modal-mask .local-modal-content.apply-modal-root-content {
   width: 100% !important;
@@ -3834,7 +3857,12 @@ html body .app-container.inWarehouse-audit-page .apply-main-table .el-table__bod
   box-sizing: border-box;
 }
 
-/* RK-添加明细：与「查看入库」白底同尺寸 */
+.app-container.inWarehouse-audit-page .local-modal-mask.is-nested-material-open .local-modal-content.apply-modal-root-content {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+/* RK-添加明细：铺满父遮罩，标题贴顶 */
 .app-container.inWarehouse-audit-page .apply-modal-root-content > .material-filter-mask.material-filter-mask--nested {
   position: absolute !important;
   left: 0 !important;
@@ -3850,7 +3878,7 @@ html body .app-container.inWarehouse-audit-page .apply-main-table .el-table__bod
   box-sizing: border-box;
   z-index: 3100;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: 0;
   display: flex;
   align-items: stretch;
   justify-content: stretch;

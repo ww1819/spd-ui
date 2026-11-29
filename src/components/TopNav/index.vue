@@ -111,13 +111,17 @@ export default {
 }
 
 .hover-top-item:hover,
-.hover-top-item.is-open {
-  color: #1c2430;
-  background: transparent;
+.hover-top-item.is-open,
+.hover-top-item.is-active:hover,
+.hover-top-item.is-active.is-open {
+  color: var(--current-color, #2563eb);
+  background: #fff;
 }
 
 .hover-top-item:hover .hover-top-icon,
-.hover-top-item.is-open .hover-top-icon {
+.hover-top-item.is-open .hover-top-icon,
+.hover-top-item.is-active:hover .hover-top-icon,
+.hover-top-item.is-active.is-open .hover-top-icon {
   color: var(--current-color, #2563eb);
 }
 

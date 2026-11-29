@@ -53,7 +53,7 @@ $apply-list-pages: config-page, receipt-confirm-page, d-purchase-agg-page, d-pur
     box-sizing: border-box !important;
   }
 
-  /* 与到货验收一致：四周灰边 8px；嵌套明细层单独铺满父白底 */
+  /* 与到货验收一致：四周灰边 8px；嵌套明细打开时去内边距，标题贴顶 */
   .app-container.#{$page} .local-modal-mask:not(.material-filter-mask--nested) {
     left: -8px;
     right: -8px;
@@ -66,6 +66,15 @@ $apply-list-pages: config-page, receipt-confirm-page, d-purchase-agg-page, d-pur
     justify-content: stretch;
     padding: 8px;
     box-sizing: border-box;
+  }
+
+  .app-container.#{$page} .local-modal-mask.is-nested-material-open:not(.material-filter-mask--nested) {
+    padding: 0 !important;
+  }
+
+  .app-container.#{$page} .local-modal-mask.is-nested-material-open .local-modal-content.apply-modal-root-content {
+    border-radius: 0 !important;
+    box-shadow: none !important;
   }
 
   /*

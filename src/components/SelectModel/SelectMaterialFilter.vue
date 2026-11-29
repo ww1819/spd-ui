@@ -1,5 +1,12 @@
 <template>
-  <div v-show="show" class="local-modal-mask material-filter-mask" :class="{ 'material-filter-mask--nested': nested }">
+  <div
+    v-show="show"
+    class="local-modal-mask material-filter-mask"
+    :class="{
+      'material-filter-mask--nested': nested,
+      'material-filter-full-modal': !nested
+    }"
+  >
     <div
       class="local-modal-content material-filter-modal"
       :class="{
@@ -122,7 +129,7 @@
             stripe
           >
           <el-table-column type="selection" width="60" align="center" class-name="apply-select-col" header-cell-class-name="apply-select-col" />
-          <el-table-column label="序号" align="center" width="80" min-width="80" show-overflow-tooltip resizable>
+          <el-table-column label="序号" align="center" width="60" min-width="60" show-overflow-tooltip resizable class-name="apply-index-col" header-cell-class-name="apply-index-col">
             <template slot-scope="scope">
               {{ (queryParams.pageNum - 1) * queryParams.pageSize + scope.$index + 1 }}
             </template>
@@ -130,7 +137,7 @@
           <el-table-column align="center" prop="material.code" width="130" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.code')">
             <template slot="header"><span>产品编码</span></template>
           </el-table-column>
-          <el-table-column align="center" prop="material.name" width="150" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.name')">
+          <el-table-column align="left" header-align="center" prop="material.name" width="150" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.name')" class-name="detail-col-text-wrap">
             <template slot="header"><span>产品名称</span></template>
           </el-table-column>
           <el-table-column label="规格" align="center" prop="material.speci" width="100" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.speci')">
@@ -287,7 +294,7 @@
               border
             >
           <el-table-column type="selection" width="60" align="center" class-name="apply-select-col" header-cell-class-name="apply-select-col" />
-          <el-table-column label="序号" align="center" width="80" min-width="80" show-overflow-tooltip resizable>
+          <el-table-column label="序号" align="center" width="60" min-width="60" show-overflow-tooltip resizable class-name="apply-index-col" header-cell-class-name="apply-index-col">
             <template slot-scope="scope">
               {{ (queryParams.pageNum - 1) * queryParams.pageSize + scope.$index + 1 }}
             </template>
@@ -295,7 +302,7 @@
           <el-table-column align="center" prop="material.code" width="130" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.code')">
             <template slot="header"><span>产品编码</span></template>
           </el-table-column>
-          <el-table-column align="center" prop="material.name" width="150" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.name')">
+          <el-table-column align="left" header-align="center" prop="material.name" width="150" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.name')" class-name="detail-col-text-wrap">
             <template slot="header"><span>产品名称</span></template>
           </el-table-column>
           <el-table-column label="规格" align="center" prop="material.speci" width="100" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.speci')">
@@ -1318,24 +1325,35 @@ export default {
 </script>
 
 <style scoped>
-/* 独立全屏遮罩（非嵌套） */
+/* 独立全屏遮罩（非嵌套，对齐 CK-添加明细 / SelectInventory） */
 .local-modal-mask:not(.material-filter-mask--nested) {
-  position: fixed;
+  position: absolute;
   left: 0;
   top: 0;
   right: 0;
   bottom: 0;
-  width: 100vw;
-  height: 100vh;
-  background: rgba(0,0,0,0.4);
-  z-index: 3000;
+  background: rgba(0,0,0,0.3);
+  z-index: 2000;
   display: flex;
   align-items: stretch;
   justify-content: stretch;
   overflow: hidden;
 }
 
-/* 嵌套：铺满父弹窗内容区，尺寸与到货验收「修改入库」一致 */
+.material-filter-full-modal.local-modal-mask {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: auto;
+  height: auto;
+  background: rgba(0,0,0,0.35);
+  z-index: 3000;
+  overflow: hidden;
+}
+
+/* 嵌套：铺满父弹窗（含原灰边），标题贴顶 */
 .local-modal-mask.material-filter-mask--nested {
   position: absolute;
   left: 0;
@@ -1353,7 +1371,7 @@ export default {
   justify-content: stretch;
   overflow: hidden;
   box-sizing: border-box;
-  border-radius: 6px;
+  border-radius: 0;
 }
 
 .local-modal-content {
@@ -1367,15 +1385,18 @@ export default {
 }
 
 .local-modal-mask:not(.material-filter-mask--nested) > .local-modal-content {
-  height: 100vh;
-  max-height: 100vh;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  border-radius: 6px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
 }
 
 .local-modal-mask.material-filter-mask--nested > .local-modal-content {
   height: 100%;
   max-height: 100%;
   min-height: 0;
-  border-radius: 6px;
+  border-radius: 0;
 }
 
 .modal-header {
@@ -1401,8 +1422,11 @@ export default {
   background: transparent;
 }
 
-.close-btn:hover {
-  background: rgba(0, 0, 0, 0.1);
+.close-btn:hover,
+.close-btn:focus {
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 
 .modal-body {
@@ -1599,6 +1623,8 @@ export default {
   max-height: 100% !important;
   min-height: 0 !important;
   overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
 }
 
 .material-filter-modal--nested {
@@ -1610,6 +1636,14 @@ export default {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+}
+
+.material-filter-modal--nested > .modal-header {
+  position: relative;
+  top: 0;
+  z-index: 30;
+  flex: 0 0 auto;
+  margin: 0;
 }
 
 .material-filter-modal-footer {
@@ -1653,6 +1687,11 @@ export default {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+/* 页面级全屏（对齐 CK-添加明细）：标题下紧接查询区 */
+.material-filter-full-modal > .local-modal-content > .material-filter-form.modal-form-compact {
+  padding: 8px 0 12px !important;
 }
 
 .material-filter-table-panel {
@@ -1850,24 +1889,83 @@ html body .material-filter-mask.material-filter-mask--nested .apply-inbound-nest
   min-height: 0;
 }
 
-.material-filter-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table tbody td.el-table__cell {
-  padding: 4px 0 !important;
-  height: auto !important;
-  min-height: 36px;
-  vertical-align: middle;
+/* 表头/明细行高一致：42px（与到货验收明细框一致） */
+.material-filter-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table thead th,
+.material-filter-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table thead th.el-table__cell,
+.material-filter-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table thead th.is-leaf {
+  height: 42px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  vertical-align: middle !important;
+  background-color: #f1f5f9 !important;
+  color: #334155 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  box-sizing: border-box !important;
 }
 
-.material-filter-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table tbody td.el-table__cell > .cell {
+.material-filter-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table thead th .cell {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 42px !important;
+  line-height: 20px !important;
   padding-left: 6px !important;
   padding-right: 6px !important;
-  line-height: 28px;
-  min-height: 28px;
+  color: #334155 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  text-align: center !important;
+  box-sizing: border-box !important;
 }
 
-.material-filter-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table thead th.el-table__cell {
-  height: auto !important;
-  min-height: 0 !important;
-  padding: 6px 0 !important;
+html body .material-filter-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table tbody td.el-table__cell {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  vertical-align: middle !important;
+  box-sizing: border-box !important;
+}
+
+html body .material-filter-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table tbody td.el-table__cell > .cell {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  line-height: 22px !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+  box-sizing: border-box !important;
+}
+
+/* 产品名称：表头居中、明细左对齐 */
+.material-filter-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table td.detail-col-text-wrap .cell,
+.material-filter-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table td.detail-col-text-wrap {
+  text-align: left !important;
+  justify-content: flex-start !important;
+}
+
+/* 序号列宽与勾选列一致：60px */
+html body .material-filter-mask .material-filter-detail-table.el-table.apply-detail-table th.apply-index-col,
+html body .material-filter-mask .material-filter-detail-table.el-table.apply-detail-table td.apply-index-col,
+html body .material-filter-mask .material-filter-detail-table.el-table.apply-detail-table th.apply-select-col,
+html body .material-filter-mask .material-filter-detail-table.el-table.apply-detail-table td.apply-select-col,
+html body .material-filter-mask .material-filter-detail-table.el-table.apply-detail-table th.el-table-column--selection,
+html body .material-filter-mask .material-filter-detail-table.el-table.apply-detail-table td.el-table-column--selection {
+  width: 60px !important;
+  min-width: 60px !important;
+  max-width: 60px !important;
+  box-sizing: border-box !important;
+}
+
+/* 关闭按钮悬停：红色背景 */
+html body .material-filter-mask .modal-header .close-btn:hover,
+html body .material-filter-mask .modal-header .close-btn:focus {
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 
 .material-filter-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table .el-table__body tr.apply-row-selected > td,

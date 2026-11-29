@@ -266,6 +266,22 @@
     </div>
 
     <InWarehouseApplyEditDialog v-if="open" :key="editDialogKey" :title="title" :action="action" />
+
+    <!-- 与出库申请 CK-添加明细 一致：页面级弹窗，标题贴顶 -->
+    <SelectMaterialFilter
+      v-if="DialogComponentShow"
+      :DialogComponentShow="DialogComponentShow"
+      :supplierValue="supplierValue"
+      :warehouseValue="form.warehouseId"
+      :useStkInventory="true"
+      :useFixedNumberMaterialArchive="true"
+      :hideStockDetailColumns="true"
+      :hideSupplierFilter="true"
+      modal-title="RK-添加明细"
+      @closeDialog="closeDialog"
+      @selectData="selectData"
+    />
+
     <InWarehouseApplyPrintDialog v-if="modalObj.show" />
     <InWarehouseApplyChangeLogDialog v-if="entryChangeLogDialog.visible" />
     <InWarehouseApplyJsonDialog v-if="jsonViewer.visible" />
@@ -279,6 +295,7 @@ import { getMaterialByMainBarcode, jxTm } from "@/api/foundation/material";
 import { getWarehouse } from "@/api/foundation/warehouse";
 import SelectSupplier from '@/components/SelectModel/SelectSupplier';
 import SelectWarehouse from '@/components/SelectModel/SelectWarehouse';
+import SelectMaterialFilter from '@/components/SelectModel/SelectMaterialFilter';
 import { buildInboundPrintRowFromDetail } from '@/views/inWarehouse/audit/inboundPrintRow'
 import {STOCK_IN_TEMPLATE} from '@/utils/printData'
 import { DOC_REF_STATUS_OPTIONS } from '@/utils/docRefStatus'
@@ -300,6 +317,7 @@ export default {
   components: {
     SelectSupplier,
     SelectWarehouse,
+    SelectMaterialFilter,
     InWarehouseApplyEditDialog: () => import('./components/InWarehouseApplyEditDialog'),
     InWarehouseApplyPrintDialog: () => import('./components/InWarehouseApplyPrintDialog'),
     InWarehouseApplyChangeLogDialog: () => import('./components/InWarehouseApplyChangeLogDialog'),
@@ -808,7 +826,7 @@ export default {
         }
         const prop = column.property;
         if (!summaryLabelPlaced && (prop === 'index' || column.label === '序号')) {
-          // 合计汉字黑色，数量/金额数字仍由页脚 CSS 使用 #2C569A
+          // 合计汉字黑色，数量/金额数字与表头必填标签同色 #f56c6c
           sums[index] = this.$createElement('span', {
             class: 'apply-summary-label',
             style: { color: '#303133', fontWeight: '600' }
@@ -2097,6 +2115,10 @@ export default {
   box-sizing: border-box;
 }
 
+::v-deep .local-modal-mask.is-nested-material-open:not(.material-filter-mask--nested){
+  padding: 0 !important;
+}
+
 ::v-deep .local-modal-content{
   background: #fff;
   width: 100%;
@@ -2113,6 +2135,10 @@ export default {
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
 }
 
+::v-deep .material-filter-mask--nested > .local-modal-content {
+  overflow: hidden !important;
+}
+
 ::v-deep .modal-header{
   display: flex;
   justify-content: space-between;
@@ -2121,6 +2147,7 @@ export default {
   border-bottom: 1px solid #EBEEF5;
   background: #EBEEF5;
   min-height: 40px;
+  flex-shrink: 0;
 }
 
 ::v-deep .modal-title{
@@ -2154,7 +2181,7 @@ export default {
 ::v-deep .local-modal-content .el-form{
   flex: 1;
   overflow: visible;
-  padding: 8px 0 8px;
+  padding: 4px 0 0;
   background: #fff;
   box-shadow: none;
   margin-bottom: 0;
@@ -2984,7 +3011,7 @@ export default {
   line-height: 24px !important;
   box-sizing: border-box !important;
   background-color: #f1f5f9 !important;
-  color: #2C569A !important;
+  color: #f56c6c !important;
   font-size: 13px !important;
   font-weight: 600 !important;
   border-top: 1px solid #e2e8f0 !important;
@@ -2992,7 +3019,7 @@ export default {
 }
 ::v-deep .local-modal-content .modal-detail-section .apply-detail-table .el-table__footer-wrapper td .cell,
 ::v-deep .local-modal-content .modal-detail-section .apply-detail-table .el-table__fixed-footer-wrapper td .cell {
-  color: #2C569A !important;
+  color: #f56c6c !important;
   font-size: 13px !important;
   font-weight: 600 !important;
   line-height: 24px !important;
@@ -3338,7 +3365,7 @@ export default {
   line-height: 24px !important;
   box-sizing: border-box !important;
   background-color: #f1f5f9 !important;
-  color: #2C569A !important;
+  color: #f56c6c !important;
   font-size: 13px !important;
   font-weight: 600 !important;
   border-top: 1px solid #e2e8f0 !important;
@@ -3347,7 +3374,7 @@ export default {
 
 ::v-deep .local-modal-content .modal-detail-section .el-table.apply-detail-table .el-table__footer-wrapper td.el-table__cell .cell,
 ::v-deep .local-modal-content .modal-detail-section .el-table.apply-detail-table .el-table__fixed-footer-wrapper td.el-table__cell .cell {
-  color: #2C569A !important;
+  color: #f56c6c !important;
   font-size: 13px !important;
   font-weight: 600 !important;
   line-height: 24px !important;
@@ -3504,7 +3531,7 @@ export default {
   line-height: 24px !important;
   box-sizing: border-box !important;
   background-color: #f1f5f9 !important;
-  color: #2C569A !important;
+  color: #f56c6c !important;
   font-size: 13px !important;
   font-weight: 600 !important;
   border-top: 1px solid #e2e8f0 !important;
@@ -3514,7 +3541,7 @@ export default {
 }
 .app-container.inWarehouse-apply-page .local-modal-content .modal-detail-section .apply-detail-table .el-table__footer-wrapper td .cell,
 .app-container.inWarehouse-apply-page .local-modal-content .modal-detail-section .apply-detail-table .el-table__fixed-footer-wrapper td .cell {
-  color: #2C569A !important;
+  color: #f56c6c !important;
   font-size: 13px !important;
   font-weight: 600 !important;
   line-height: 24px !important;
@@ -3532,8 +3559,33 @@ export default {
 .app-container.inWarehouse-apply-page .local-modal-content .modal-detail-section .apply-detail-table .el-table__fixed-footer-wrapper td .cell:empty {
   padding: 0;
 }
+.app-container.inWarehouse-apply-page .local-modal-content .modal-detail-section .apply-detail-table .el-table__footer-wrapper td .cell .apply-summary-label,
+.app-container.inWarehouse-apply-page .local-modal-content .modal-detail-section .apply-detail-table .el-table__fixed-footer-wrapper td .cell .apply-summary-label {
+  color: #303133 !important;
+  font-weight: 600 !important;
+}
 .app-container.inWarehouse-apply-page .local-modal-content .modal-detail-section .apply-detail-table .el-table__fixed-footer-wrapper td.el-table-column--selection .cell {
   font-size: 0;
+}
+
+/* 弹窗「打印」：实心灰底，避免白底/透明看不清 */
+.app-container.inWarehouse-apply-page .local-modal-content .apply-modal-print-btn.el-button {
+  background: #e2e8f0 !important;
+  border: 1px solid #94a3b8 !important;
+  color: #334155 !important;
+}
+.app-container.inWarehouse-apply-page .local-modal-content .apply-modal-print-btn.el-button:hover,
+.app-container.inWarehouse-apply-page .local-modal-content .apply-modal-print-btn.el-button:focus {
+  background: #cbd5e1 !important;
+  border-color: #64748b !important;
+  color: #0f172a !important;
+}
+.app-container.inWarehouse-apply-page .local-modal-content .apply-modal-print-btn.el-button.is-disabled,
+.app-container.inWarehouse-apply-page .local-modal-content .apply-modal-print-btn.el-button.is-disabled:hover {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+  color: #94a3b8 !important;
+  opacity: 1 !important;
 }
 
 /* 批次号：完整展示，自动换行 */
@@ -3617,7 +3669,16 @@ export default {
   overflow: hidden;
 }
 
+/* RK 嵌套打开：去掉父遮罩 8px 内边距，标题贴齐主内容区顶边 */
+.app-container.inWarehouse-apply-page .local-modal-mask.is-nested-material-open:not(.material-filter-mask--nested) {
+  padding: 0 !important;
+}
+
 .app-container.inWarehouse-apply-page .local-modal-mask > .local-modal-content,
+.app-container.inWarehouse-apply-page .local-modal-content.apply-modal-root-content.is-nested-open {
+  overflow: hidden !important;
+}
+
 .app-container.inWarehouse-apply-page .local-modal-mask .local-modal-content.apply-modal-root-content {
   width: 100% !important;
   max-width: 100% !important;
@@ -3630,7 +3691,12 @@ export default {
   box-sizing: border-box;
 }
 
-/* RK-添加明细：与「修改入库」白底同尺寸，四周不再多出灰边 */
+.app-container.inWarehouse-apply-page .local-modal-mask.is-nested-material-open .local-modal-content.apply-modal-root-content {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+/* RK-添加明细：铺满父遮罩（含原 8px 灰边区域），标题贴顶 */
 .app-container.inWarehouse-apply-page .apply-modal-root-content > .material-filter-mask.material-filter-mask--nested {
   position: absolute !important;
   left: 0 !important;
@@ -3646,7 +3712,7 @@ export default {
   box-sizing: border-box;
   z-index: 3100;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: 0;
   display: flex;
   align-items: stretch;
   justify-content: stretch;
@@ -3672,8 +3738,11 @@ html body .app-container.inWarehouse-apply-page .apply-modal-root-content > .mat
   height: 100% !important;
   max-height: 100% !important;
   min-height: 0 !important;
-  border-radius: 6px !important;
+  border-radius: 0 !important;
   box-shadow: none !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
 }
 
 .app-container.inWarehouse-apply-page .apply-modal-root-content > .material-filter-mask.material-filter-mask--nested > .material-filter-modal--nested {
@@ -3681,10 +3750,20 @@ html body .app-container.inWarehouse-apply-page .apply-modal-root-content > .mat
   height: 100%;
   max-height: 100%;
   min-height: 0;
-  overflow: hidden;
+  overflow: hidden !important;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+}
+
+/* 标题行贴顶：flex 首行固定，不随表体滚动 */
+.app-container.inWarehouse-apply-page .apply-modal-root-content > .modal-header,
+.app-container.inWarehouse-apply-page .apply-modal-root-content > .material-filter-mask.material-filter-mask--nested .modal-header {
+  position: relative;
+  top: 0;
+  z-index: 40;
+  flex: 0 0 auto;
+  margin: 0;
 }
 
 /* RK-添加明细：标题栏下、查询区与按钮行留白（与修改入库一致） */
@@ -3791,6 +3870,12 @@ html body .app-container.inWarehouse-apply-page .apply-inbound-nested-modal .app
 .app-container.inWarehouse-apply-page .local-modal-content .apply-modal-table-panel > .table-wrapper {
   overflow: hidden;
   border-bottom: none;
+}
+
+.app-container.inWarehouse-apply-page .local-modal-content > .el-form,
+.app-container.inWarehouse-apply-page .local-modal-content .el-form.modal-form-compact {
+  padding-top: 4px !important;
+  padding-bottom: 0 !important;
 }
 
 .app-container.inWarehouse-apply-page .local-modal-content .apply-modal-toolbar.list-toolbar {

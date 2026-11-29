@@ -172,7 +172,7 @@ export default {
 
 <style lang="scss" scoped>
 $ink: #1c2430;
-$paper: #fffefb;
+$paper: #ffffff;
 $muted: #6b7380;
 $text: #3a4350;
 
@@ -203,6 +203,7 @@ $text: #3a4350;
   max-width: none;
   max-height: min(68vh, 560px);
   border-radius: 0 0 18px 18px;
+  background: #fff;
   box-shadow: 0 16px 40px rgba(16, 24, 40, 0.12);
 }
 

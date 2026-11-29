@@ -134,47 +134,49 @@
             :data="inventoryList"
             :row-class-name="inventoryIndex"
             @selection-change="handleSelectionChange"
+            @row-dblclick="handleRowDblclick"
             :height="filterTableHeight"
             border
             stripe
           >
             <el-table-column type="selection" width="60" align="center" class-name="apply-select-col" header-cell-class-name="apply-select-col" />
-            <el-table-column label="序号" align="center" width="80" min-width="80" show-overflow-tooltip resizable>
+            <el-table-column label="序号" align="center" width="60" min-width="60" show-overflow-tooltip resizable class-name="apply-index-col" header-cell-class-name="apply-index-col">
               <template slot-scope="scope">
                 {{ (queryParams.pageNum - 1) * queryParams.pageSize + scope.$index + 1 }}
               </template>
             </el-table-column>
-            <el-table-column label="产品名称" align="center" prop="material.name" width="180" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.name')" />
-            <el-table-column label="规格" align="center" prop="material.speci" width="140" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.speci')" />
+            <el-table-column label="产品编码" align="center" prop="material.code" width="130" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.code')" />
+            <el-table-column label="产品名称" align="left" header-align="center" prop="material.name" width="180" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.name')" class-name="detail-col-left" header-cell-class-name="detail-col-left" />
+            <el-table-column label="规格" align="left" header-align="center" prop="material.speci" width="140" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.speci')" class-name="detail-col-left" header-cell-class-name="detail-col-left" />
             <el-table-column label="型号" align="center" prop="material.model" width="120" show-overflow-tooltip resizable />
             <el-table-column label="单位" align="center" prop="material.fdUnit.unitName" width="80" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.fdUnit.unitName')" />
             <el-table-column label="库存数量" align="center" prop="qty" width="100" show-overflow-tooltip resizable sortable />
-            <el-table-column label="单价" align="center" prop="unitPrice" width="100" show-overflow-tooltip resizable sortable />
-            <el-table-column label="金额" align="center" prop="amt" width="100" show-overflow-tooltip resizable />
-            <el-table-column label="生产批号" align="center" prop="batchNumber" width="120" show-overflow-tooltip resizable />
-            <el-table-column label="产品批次号" align="center" width="160" show-overflow-tooltip resizable>
+            <el-table-column label="单价" align="center" width="100" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByArchivePrice(a,b)">
               <template slot-scope="scope">
-                <span>{{ scope.row.batchNo || '--' }}</span>
+                <span>{{ archivePrice(scope.row) }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="主条码" align="center" prop="mainBarcode" width="140" show-overflow-tooltip resizable />
-            <el-table-column label="辅条码" align="center" prop="subBarcode" width="140" show-overflow-tooltip resizable />
+            <el-table-column label="生产批号" align="center" prop="batchNumber" width="120" show-overflow-tooltip resizable>
+              <template slot-scope="scope">
+                <span>{{ displayBatchField(scope.row, 'batchNumber') }}</span>
+              </template>
+            </el-table-column>
             <el-table-column label="有效期" align="center" prop="endTime" width="120" show-overflow-tooltip resizable>
               <template slot-scope="scope">
-                <span>{{ parseTime(scope.row.endTime, '{y}-{m}-{d}') }}</span>
+                <span>{{ displayBatchDate(scope.row, 'endTime') }}</span>
               </template>
             </el-table-column>
             <el-table-column label="生产日期" align="center" prop="beginTime" width="120" show-overflow-tooltip resizable>
               <template slot-scope="scope">
-                <span>{{ parseTime(scope.row.beginTime, '{y}-{m}-{d}') }}</span>
+                <span>{{ displayBatchDate(scope.row, 'beginTime') }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="生产厂家" align="center" width="150" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.fdFactory.factoryName')">
+            <el-table-column label="生产厂家" align="left" header-align="center" width="150" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.fdFactory.factoryName')" class-name="detail-col-left" header-cell-class-name="detail-col-left">
               <template slot-scope="scope">
                 <span>{{ (scope.row.material && scope.row.material.fdFactory && scope.row.material.fdFactory.factoryName) || '--' }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="供应商" align="center" prop="supplier.name" width="150" show-overflow-tooltip resizable />
+            <el-table-column label="供应商" align="left" header-align="center" prop="supplier.name" width="150" show-overflow-tooltip resizable class-name="detail-col-left" header-cell-class-name="detail-col-left" />
             <el-table-column label="注册证号" align="center" prop="material.registerNo" width="160" show-overflow-tooltip resizable />
             <el-table-column label="包装规格" align="center" prop="material.packageSpeci" width="120" show-overflow-tooltip resizable />
             <el-table-column label="库房分类" align="center" width="120" show-overflow-tooltip resizable>
@@ -187,6 +189,13 @@
                 <span>{{ (scope.row.material && scope.row.material.fdFinanceCategory && scope.row.material.fdFinanceCategory.financeCategoryName) || '--' }}</span>
               </template>
             </el-table-column>
+            <el-table-column label="产品批次号" align="left" header-align="center" width="160" show-overflow-tooltip resizable class-name="detail-col-left" header-cell-class-name="detail-col-left">
+              <template slot-scope="scope">
+                <span>{{ displayBatchField(scope.row, 'batchNo') }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="主条码" align="center" prop="mainBarcode" width="140" show-overflow-tooltip resizable />
+            <el-table-column label="辅条码" align="center" prop="subBarcode" width="140" show-overflow-tooltip resizable />
             <el-table-column label="仓库" align="center" prop="warehouse.name" width="120" show-overflow-tooltip resizable />
             <el-table-column label="储存方式" align="center" prop="material.isWay" width="100" show-overflow-tooltip resizable>
               <template slot-scope="scope">
@@ -202,13 +211,15 @@
               :total="total"
               :page.sync="queryParams.pageNum"
               :limit.sync="queryParams.pageSize"
+              :page-sizes="[10, 20, 30, 50, 100]"
+              layout="total, sizes, prev, pager, next, jumper"
               :hide-on-single-page="false"
               @pagination="handlePagination"
             />
           </div>
         </div>
 
-        <div v-else class="modal-detail-section apply-modal-table-panel">
+        <div v-else class="modal-detail-section apply-modal-table-panel material-filter-table-panel" ref="filterTablePanel">
           <div class="table-wrapper">
             <el-table
               ref="singleTable"
@@ -217,58 +228,67 @@
               :data="inventoryList"
               :row-class-name="inventoryIndex"
               @selection-change="handleSelectionChange"
-              height="calc(55vh)"
+              @row-dblclick="handleRowDblclick"
+              :height="filterTableHeight"
               border
             >
               <el-table-column type="selection" width="60" align="center" class-name="apply-select-col" header-cell-class-name="apply-select-col" />
-              <el-table-column label="序号" align="center" width="80" min-width="80" show-overflow-tooltip resizable>
+              <el-table-column label="序号" align="center" width="60" min-width="60" show-overflow-tooltip resizable class-name="apply-index-col" header-cell-class-name="apply-index-col">
                 <template slot-scope="scope">
                   {{ (queryParams.pageNum - 1) * queryParams.pageSize + scope.$index + 1 }}
                 </template>
               </el-table-column>
-              <el-table-column label="产品名称" align="center" prop="material.name" width="180" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.name')" />
-              <el-table-column label="规格" align="center" prop="material.speci" width="140" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.speci')" />
+              <el-table-column label="产品编码" align="center" prop="material.code" width="130" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.code')" />
+              <el-table-column label="产品名称" align="left" header-align="center" prop="material.name" width="180" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.name')" class-name="detail-col-left" header-cell-class-name="detail-col-left" />
+              <el-table-column label="规格" align="left" header-align="center" prop="material.speci" width="140" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.speci')" class-name="detail-col-left" header-cell-class-name="detail-col-left" />
               <el-table-column label="型号" align="center" prop="material.model" width="120" show-overflow-tooltip resizable />
               <el-table-column label="单位" align="center" prop="material.fdUnit.unitName" width="80" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.fdUnit.unitName')" />
-              <el-table-column label="库存数量" align="center" prop="qty" width="100" show-overflow-tooltip resizable sortable />
-              <el-table-column label="单价" align="center" prop="unitPrice" width="100" show-overflow-tooltip resizable sortable />
-              <el-table-column label="金额" align="center" prop="amt" width="100" show-overflow-tooltip resizable />
-              <el-table-column label="生产批号" align="center" prop="batchNumber" width="120" show-overflow-tooltip resizable />
-              <el-table-column label="产品批次号" align="center" width="160" show-overflow-tooltip resizable>
-                <template slot-scope="scope">
-                  <span>{{ scope.row.batchNo || '--' }}</span>
-                </template>
-              </el-table-column>
+            <el-table-column label="库存数量" align="center" prop="qty" width="100" show-overflow-tooltip resizable sortable />
+            <el-table-column label="单价" align="center" width="100" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByArchivePrice(a,b)">
+              <template slot-scope="scope">
+                <span>{{ archivePrice(scope.row) }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="生产批号" align="center" prop="batchNumber" width="120" show-overflow-tooltip resizable>
+              <template slot-scope="scope">
+                <span>{{ displayBatchField(scope.row, 'batchNumber') }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="有效期" align="center" prop="endTime" width="120" show-overflow-tooltip resizable>
+              <template slot-scope="scope">
+                <span>{{ displayBatchDate(scope.row, 'endTime') }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="生产日期" align="center" prop="beginTime" width="120" show-overflow-tooltip resizable>
+              <template slot-scope="scope">
+                <span>{{ displayBatchDate(scope.row, 'beginTime') }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="生产厂家" align="left" header-align="center" width="150" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.fdFactory.factoryName')" class-name="detail-col-left" header-cell-class-name="detail-col-left">
+              <template slot-scope="scope">
+                <span>{{ (scope.row.material && scope.row.material.fdFactory && scope.row.material.fdFactory.factoryName) || '--' }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="供应商" align="left" header-align="center" prop="supplier.name" width="150" show-overflow-tooltip resizable class-name="detail-col-left" header-cell-class-name="detail-col-left" />
+            <el-table-column label="注册证号" align="center" prop="material.registerNo" width="160" show-overflow-tooltip resizable />
+            <el-table-column label="包装规格" align="center" prop="material.packageSpeci" width="120" show-overflow-tooltip resizable />
+            <el-table-column label="库房分类" align="center" width="120" show-overflow-tooltip resizable>
+              <template slot-scope="scope">
+                <span>{{ (scope.row.material && scope.row.material.fdWarehouseCategory && scope.row.material.fdWarehouseCategory.warehouseCategoryName) || '--' }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="财务分类" align="center" width="120" show-overflow-tooltip resizable>
+              <template slot-scope="scope">
+                <span>{{ (scope.row.material && scope.row.material.fdFinanceCategory && scope.row.material.fdFinanceCategory.financeCategoryName) || '--' }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="产品批次号" align="left" header-align="center" width="160" show-overflow-tooltip resizable class-name="detail-col-left" header-cell-class-name="detail-col-left">
+              <template slot-scope="scope">
+                <span>{{ displayBatchField(scope.row, 'batchNo') }}</span>
+              </template>
+            </el-table-column>
               <el-table-column label="主条码" align="center" prop="mainBarcode" width="140" show-overflow-tooltip resizable />
               <el-table-column label="辅条码" align="center" prop="subBarcode" width="140" show-overflow-tooltip resizable />
-              <el-table-column label="有效期" align="center" prop="endTime" width="120" show-overflow-tooltip resizable>
-                <template slot-scope="scope">
-                  <span>{{ parseTime(scope.row.endTime, '{y}-{m}-{d}') }}</span>
-                </template>
-              </el-table-column>
-              <el-table-column label="生产日期" align="center" prop="beginTime" width="120" show-overflow-tooltip resizable>
-                <template slot-scope="scope">
-                  <span>{{ parseTime(scope.row.beginTime, '{y}-{m}-{d}') }}</span>
-                </template>
-              </el-table-column>
-              <el-table-column label="生产厂家" align="center" width="150" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'material.fdFactory.factoryName')">
-                <template slot-scope="scope">
-                  <span>{{ (scope.row.material && scope.row.material.fdFactory && scope.row.material.fdFactory.factoryName) || '--' }}</span>
-                </template>
-              </el-table-column>
-              <el-table-column label="供应商" align="center" prop="supplier.name" width="150" show-overflow-tooltip resizable />
-              <el-table-column label="注册证号" align="center" prop="material.registerNo" width="160" show-overflow-tooltip resizable />
-              <el-table-column label="包装规格" align="center" prop="material.packageSpeci" width="120" show-overflow-tooltip resizable />
-              <el-table-column label="库房分类" align="center" width="120" show-overflow-tooltip resizable>
-                <template slot-scope="scope">
-                  <span>{{ (scope.row.material && scope.row.material.fdWarehouseCategory && scope.row.material.fdWarehouseCategory.warehouseCategoryName) || '--' }}</span>
-                </template>
-              </el-table-column>
-              <el-table-column label="财务分类" align="center" width="120" show-overflow-tooltip resizable>
-                <template slot-scope="scope">
-                  <span>{{ (scope.row.material && scope.row.material.fdFinanceCategory && scope.row.material.fdFinanceCategory.financeCategoryName) || '--' }}</span>
-                </template>
-              </el-table-column>
               <el-table-column label="仓库" align="center" prop="warehouse.name" width="120" show-overflow-tooltip resizable />
               <el-table-column label="储存方式" align="center" prop="material.isWay" width="100" show-overflow-tooltip resizable>
                 <template slot-scope="scope">
@@ -278,11 +298,15 @@
               </el-table-column>
             </el-table>
           </div>
-          <div class="apply-pagination-wrap">
+          <div class="apply-pagination-wrap" ref="filterPaginationWrap">
             <pagination
+              class="modal-entry-pagination"
               :total="total"
               :page.sync="queryParams.pageNum"
               :limit.sync="queryParams.pageSize"
+              :page-sizes="[10, 20, 30, 50, 100]"
+              layout="total, sizes, prev, pager, next, jumper"
+              :hide-on-single-page="false"
               @pagination="handlePagination"
             />
           </div>
@@ -336,6 +360,11 @@ export default {
     nested: {
       type: Boolean,
       default: false
+    },
+    /** CK-添加明细：同一耗材多批次合并为一行汇总，单价取耗材档案价格 */
+    aggregateByMaterial: {
+      type: Boolean,
+      default: false
     }
   },
   data() {
@@ -347,6 +376,7 @@ export default {
       showSearch: true,
       total: 0,
       inventoryList: [],
+      groupedAllList: [],
       filterTableHeight: 400,
       queryParams: {
         pageNum: 1,
@@ -360,7 +390,8 @@ export default {
         batchNo: null,
         onlyPositiveQty: true
       },
-      selectedRowMap: {}
+      selectedRowMap: {},
+      detailSelectedRowMap: {}
     }
   },
   computed: {
@@ -388,21 +419,18 @@ export default {
     if (this.show) {
       this.getList()
     }
-    if (this.nested) {
-      window.addEventListener('resize', this.onFilterWindowResize)
-      this.$nextTick(() => this.updateFilterTableHeight())
-    }
+    window.addEventListener('resize', this.onFilterWindowResize)
+    this.$nextTick(() => this.updateFilterTableHeight())
   },
   beforeDestroy() {
-    if (this.nested) {
-      window.removeEventListener('resize', this.onFilterWindowResize)
-    }
+    window.removeEventListener('resize', this.onFilterWindowResize)
   },
   watch: {
     DialogComponentShow(newVal) {
       this.show = newVal
       if (newVal) {
         this.selectedRowMap = {}
+        this.detailSelectedRowMap = {}
         this.selectRow = []
         this.queryParams.pageNum = 1
         this.queryParams.warehouseId = this.warehouseValue
@@ -410,7 +438,7 @@ export default {
         this.applyLockedMaterialToQuery()
         this.getList()
         this.$nextTick(() => {
-          if (this.nested) this.updateFilterTableHeight()
+          this.updateFilterTableHeight()
           if (this.inventoryList && this.inventoryList.length > 0) {
             this.markSelectedItems()
           }
@@ -447,9 +475,106 @@ export default {
     },
     getRowKey(row) {
       if (!row) return null
+      if (row._isMaterialAgg) {
+        return `agg__${row.materialId != null ? row.materialId : ''}__${row.warehouseId != null ? row.warehouseId : ''}`
+      }
       if (row.id != null) return String(row.id)
       if (row.materialId != null && row.batchNo) return `${row.materialId}__${row.batchNo}`
       return null
+    },
+    isAggRow(row) {
+      return !!(row && row._isMaterialAgg)
+    },
+    archivePrice(row) {
+      const p = row && row.material && row.material.price
+      if (p != null && p !== '') return p
+      return row && row.unitPrice != null ? row.unitPrice : ''
+    },
+    sortByArchivePrice(a, b) {
+      const na = Number(this.archivePrice(a))
+      const nb = Number(this.archivePrice(b))
+      const va = Number.isNaN(na) ? 0 : na
+      const vb = Number.isNaN(nb) ? 0 : nb
+      return va - vb
+    },
+    displayBatchField(row, field) {
+      if (this.isAggRow(row)) return ''
+      const v = row && row[field]
+      return v != null && String(v).trim() !== '' ? v : '--'
+    },
+    displayBatchDate(row, field) {
+      if (this.isAggRow(row)) return ''
+      const v = row && row[field]
+      if (v == null || v === '') return '--'
+      return this.parseTime(v, '{y}-{m}-{d}')
+    },
+    groupInventoryByMaterial(rows) {
+      const map = new Map()
+      ;(rows || []).forEach((row) => {
+        if (!row) return
+        const mid = row.materialId != null ? String(row.materialId) : ''
+        const wid = row.warehouseId != null ? String(row.warehouseId) : ''
+        const key = `${mid}__${wid}`
+        if (!map.has(key)) map.set(key, [])
+        map.get(key).push(row)
+      })
+      const out = []
+      map.forEach((list) => {
+        if (!list.length) return
+        if (list.length === 1) {
+          const one = Object.assign({}, list[0])
+          one._isMaterialAgg = false
+          one._sourceRows = [list[0]]
+          one.unitPrice = this.archivePrice(one)
+          out.push(one)
+          return
+        }
+        const first = list[0]
+        let qty = 0
+        list.forEach((r) => {
+          qty += Number(r.qty) || 0
+        })
+        const summary = Object.assign({}, first)
+        summary.qty = qty
+        summary.amt = null
+        summary.unitPrice = this.archivePrice(first)
+        summary.batchNo = null
+        summary.batchNumber = null
+        summary.beginTime = null
+        summary.endTime = null
+        summary.mainBarcode = null
+        summary.subBarcode = null
+        summary._isMaterialAgg = true
+        summary._sourceRows = list
+        out.push(summary)
+      })
+      return out
+    },
+    applyGroupPage() {
+      const n = this.queryParams.pageNum || 1
+      const s = this.queryParams.pageSize || 10
+      const all = this.groupedAllList || []
+      const maxPage = Math.max(1, Math.ceil(all.length / s) || 1)
+      if (n > maxPage) {
+        this.queryParams.pageNum = maxPage
+      }
+      const page = this.queryParams.pageNum || 1
+      const start = (page - 1) * s
+      this.inventoryList = all.slice(start, start + s)
+    },
+    expandSelectedRows(rows) {
+      const emitRows = []
+      ;(rows || []).forEach((row) => {
+        if (!row) return
+        const sources = row._sourceRows && row._sourceRows.length ? row._sourceRows : [row]
+        sources.forEach((src) => {
+          if (!src) return
+          const copy = Object.assign({}, src)
+          copy.unitPrice = this.archivePrice(src.material ? src : row)
+          emitRows.push(copy)
+        })
+      })
+      return emitRows
     },
     applyHeaderSupplierFilter() {
       if (this.hideSupplierQuery) {
@@ -460,6 +585,14 @@ export default {
     handlePagination({ page, limit }) {
       if (page != null) this.queryParams.pageNum = page
       if (limit != null) this.queryParams.pageSize = limit
+      if (this.aggregateByMaterial && this.groupedAllList && this.groupedAllList.length) {
+        this.applyGroupPage()
+        this.$nextTick(() => {
+          this.markSelectedItems()
+          this.updateFilterTableHeight()
+        })
+        return
+      }
       this.getList()
     },
     getList() {
@@ -473,6 +606,10 @@ export default {
       const query = { ...this.queryParams }
       if (this.excludeZeroQty) {
         query.excludeZeroQty = true
+      }
+      if (this.aggregateByMaterial) {
+        query.pageNum = 1
+        query.pageSize = 5000
       }
       listInventory(query)
         .then(response => {
@@ -516,14 +653,21 @@ export default {
           if (this.stocktakingPickSortByMaterial && list && list.length) {
             list = sortInventoryRowsByNameSpecCodeMaterialId(list)
           }
-          this.inventoryList = list
-          const serverTotal = response.total != null ? Number(response.total) : 0
-          // 本页因「已选占用」被滤掉时，分页总数按可见行修正，避免「共 N 条」但表空
-          this.total = filteredCount > 0 ? Math.max(0, serverTotal - filteredCount) : serverTotal
+          if (this.aggregateByMaterial) {
+            this.groupedAllList = this.groupInventoryByMaterial(list)
+            this.total = this.groupedAllList.length
+            this.applyGroupPage()
+          } else {
+            this.groupedAllList = []
+            this.inventoryList = list
+            const serverTotal = response.total != null ? Number(response.total) : 0
+            // 本页因「已选占用」被滤掉时，分页总数按可见行修正，避免「共 N 条」但表空
+            this.total = filteredCount > 0 ? Math.max(0, serverTotal - filteredCount) : serverTotal
+          }
           this.loading = false
           this.$nextTick(() => {
             this.markSelectedItems()
-            if (this.nested) this.updateFilterTableHeight()
+            this.updateFilterTableHeight()
           })
         })
         .catch(() => {
@@ -579,20 +723,38 @@ export default {
         .filter(Boolean)
       pageKeys.forEach(key => {
         if (this.selectedRowMap[key]) {
-          delete this.selectedRowMap[key]
+          this.$delete(this.selectedRowMap, key)
         }
+      })
+      Object.keys(this.detailSelectedRowMap || {}).forEach(k => {
+        this.$delete(this.detailSelectedRowMap, k)
       })
       ;(val || []).forEach(row => {
         const key = this.getRowKey(row)
         if (key) {
-          this.selectedRowMap[key] = row
+          this.$set(this.selectedRowMap, key, row)
+        }
+        const idx = this.inventoryList.indexOf(row)
+        if (idx >= 0) {
+          this.$set(this.detailSelectedRowMap, idx, true)
         }
       })
       this.selectRow = Object.values(this.selectedRowMap)
     },
+    /** 双击行切换勾选（再次双击取消） */
+    handleRowDblclick(row, column) {
+      if (!row) return
+      if (column && column.type === 'selection') return
+      const table = this.$refs.singleTable
+      if (!table) return
+      const key = this.getRowKey(row)
+      const selected = !!(key && this.selectedRowMap && this.selectedRowMap[key])
+      table.toggleRowSelection(row, !selected)
+    },
     handleClose() {
       this.show = false
       this.selectedRowMap = {}
+      this.detailSelectedRowMap = {}
       this.selectRow = []
       this.$emit('closeDialog')
     },
@@ -601,11 +763,16 @@ export default {
         this.$message({ message: '请先选择数据', type: 'warning' })
         return
       }
-      this.$emit('selectData', this.selectRow)
+      const emitRows = this.aggregateByMaterial ? this.expandSelectedRows(this.selectRow) : this.selectRow
+      this.$emit('selectData', emitRows)
       this.handleClose()
     },
     inventoryIndex({ row, rowIndex }) {
       row.index = (this.queryParams.pageNum - 1) * this.queryParams.pageSize + rowIndex + 1
+      if (this.detailSelectedRowMap && this.detailSelectedRowMap[rowIndex]) {
+        return 'apply-row-selected'
+      }
+      return ''
     },
     sortByNested(a, b, path) {
       const getVal = (obj) => {
@@ -623,7 +790,7 @@ export default {
       this.updateFilterTableHeight()
     },
     updateFilterTableHeight() {
-      if (!this.nested || !this.show) return
+      if (!this.show) return
       const run = () => {
         const panel = this.$refs.filterTablePanel
         const pagWrap = this.$refs.filterPaginationWrap
@@ -663,12 +830,18 @@ export default {
   justify-content: stretch;
 }
 
+/* 页面级：限制在 app-container 内，不盖左侧菜单 */
 .inventory-select-full-modal.local-modal-mask {
-  position: fixed;
-  width: 100vw;
-  height: 100vh;
-  background: rgba(0, 0, 0, 0.4);
-  z-index: 3000;
+  position: absolute !important;
+  left: 0 !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: none;
+  background: rgba(0, 0, 0, 0.35);
+  z-index: 2000;
   overflow: hidden;
 }
 
@@ -680,11 +853,16 @@ export default {
   display: flex;
   flex-direction: column;
   position: relative;
+  box-sizing: border-box;
 }
 
 .inventory-select-full-modal .local-modal-content {
-  height: 100vh;
-  max-height: 100vh;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  border-radius: 6px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+  padding-bottom: 0;
 }
 
 .modal-header {
@@ -710,8 +888,11 @@ export default {
   background: transparent;
 }
 
-.close-btn:hover {
-  background: rgba(0, 0, 0, 0.1);
+.close-btn:hover,
+.close-btn:focus {
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 
 .inventory-lock-hint {
@@ -756,6 +937,19 @@ export default {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+}
+
+.inventory-select-form.modal-form-compact {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* 页面级：标题下紧接查询区，留白对齐 RK */
+.inventory-select-full-modal > .local-modal-content > .inventory-select-form.modal-form-compact {
+  padding: 8px 0 12px !important;
 }
 
 .inventory-select-mask.material-filter-mask--nested .apply-inbound-nested-modal > .material-filter-form.modal-form-compact {
@@ -818,8 +1012,48 @@ export default {
   margin-right: 12px;
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
-  line-height: 32px;
+  color: #334155;
+  line-height: 28px;
+}
+
+.inventory-select-mask .local-modal-content .apply-modal-table-panel.material-filter-table-panel {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+.inventory-select-mask .local-modal-content .apply-modal-table-panel > .table-wrapper {
+  overflow: hidden;
+  border-bottom: none;
+  flex: 1 1 0%;
+  min-height: 0;
+  position: relative;
+}
+
+.inventory-select-mask .local-modal-content .apply-modal-table-panel > .apply-pagination-wrap {
+  flex: 0 0 auto;
+  overflow: visible !important;
+  padding: 4px 8px;
+  box-sizing: border-box;
+  background: #fff;
+  border-top: 1px solid #EBEEF5;
+  position: relative;
+  z-index: 6;
+}
+
+/* 滚动条跟在表体底部，不要悬空 */
+.inventory-select-mask .material-filter-detail-table.el-table.apply-detail-table > .el-table__body-wrapper {
+  overflow: auto !important;
+}
+.inventory-select-mask .material-filter-detail-table.el-table.apply-detail-table > .el-table__body-wrapper::-webkit-scrollbar {
+  height: 12px !important;
+  width: 8px !important;
+}
+.inventory-select-mask .material-filter-detail-table.el-table.apply-detail-table > .el-table__body-wrapper::-webkit-scrollbar:horizontal {
+  height: 12px !important;
 }
 
 .inventory-select-mask.material-filter-mask--nested .material-filter-form.modal-form-compact > .apply-table-panel {
@@ -858,5 +1092,191 @@ export default {
 
 .inventory-select-mask.material-filter-mask--nested .apply-table-panel > .apply-main-table > .el-table__body-wrapper {
   overflow: auto !important;
+}
+
+/* 表头/明细行高一致：42px（对齐 RK / 到货验收） */
+.inventory-select-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table thead th,
+.inventory-select-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table thead th.el-table__cell,
+.inventory-select-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table thead th.is-leaf {
+  height: 42px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  vertical-align: middle !important;
+  background-color: #f1f5f9 !important;
+  color: #334155 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  box-sizing: border-box !important;
+}
+
+.inventory-select-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table thead th .cell {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 42px !important;
+  line-height: 20px !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+  color: #334155 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  text-align: center !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  box-sizing: border-box !important;
+}
+
+html body .inventory-select-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table tbody td.el-table__cell {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  vertical-align: middle !important;
+  box-sizing: border-box !important;
+}
+
+html body .inventory-select-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table tbody td.el-table__cell > .cell {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  line-height: 22px !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  box-sizing: border-box !important;
+}
+
+/* 嵌套表（apply-main-table）同样禁止换行 */
+html body .inventory-select-mask .apply-main-table.el-table th .cell,
+html body .inventory-select-mask .apply-main-table.el-table td .cell,
+html body .inventory-select-mask .material-filter-detail-table.el-table th .cell,
+html body .inventory-select-mask .material-filter-detail-table.el-table td .cell {
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+/* 产品名称/规格/产品批次号/供应商/生产厂家：表头居中、明细左对齐（选择器需压过通用居中） */
+html body .inventory-select-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table tbody td.detail-col-left.el-table__cell > .cell,
+html body .inventory-select-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table tbody td.detail-col-left.el-table__cell,
+html body .inventory-select-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table .el-table__fixed-body-wrapper tbody td.detail-col-left.el-table__cell > .cell,
+html body .inventory-select-mask .apply-main-table.el-table tbody td.detail-col-left.el-table__cell > .cell,
+html body .inventory-select-mask .apply-main-table.el-table tbody td.detail-col-left.el-table__cell,
+html body .inventory-select-mask .apply-main-table.el-table .el-table__fixed-body-wrapper tbody td.detail-col-left.el-table__cell > .cell {
+  text-align: left !important;
+  justify-content: flex-start !important;
+}
+
+html body .inventory-select-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table thead th.detail-col-left.el-table__cell > .cell,
+html body .inventory-select-mask .local-modal-content .apply-modal-table-panel .material-filter-detail-table.el-table.apply-detail-table thead th.detail-col-left .cell,
+html body .inventory-select-mask .apply-main-table.el-table thead th.detail-col-left.el-table__cell > .cell,
+html body .inventory-select-mask .apply-main-table.el-table thead th.detail-col-left .cell {
+  text-align: center !important;
+  justify-content: center !important;
+}
+
+/* 勾选列 + 序号列：CSS sticky 固定左侧（避免 Element fixed 双表悬停延迟/高亮不同步） */
+html body .inventory-select-mask .material-filter-detail-table.el-table.apply-detail-table th.apply-select-col,
+html body .inventory-select-mask .material-filter-detail-table.el-table.apply-detail-table td.apply-select-col,
+html body .inventory-select-mask .material-filter-detail-table.el-table.apply-detail-table th.el-table-column--selection,
+html body .inventory-select-mask .material-filter-detail-table.el-table.apply-detail-table td.el-table-column--selection,
+html body .inventory-select-mask .apply-main-table.el-table th.apply-select-col,
+html body .inventory-select-mask .apply-main-table.el-table td.apply-select-col,
+html body .inventory-select-mask .apply-main-table.el-table th.el-table-column--selection,
+html body .inventory-select-mask .apply-main-table.el-table td.el-table-column--selection {
+  position: sticky !important;
+  left: 0 !important;
+  z-index: 3;
+  width: 60px !important;
+  min-width: 60px !important;
+  max-width: 60px !important;
+  box-sizing: border-box !important;
+  background-color: #fff !important;
+  border-right: 1px solid #e2e8f0;
+}
+
+html body .inventory-select-mask .material-filter-detail-table.el-table.apply-detail-table th.apply-index-col,
+html body .inventory-select-mask .material-filter-detail-table.el-table.apply-detail-table td.apply-index-col,
+html body .inventory-select-mask .apply-main-table.el-table th.apply-index-col,
+html body .inventory-select-mask .apply-main-table.el-table td.apply-index-col {
+  position: sticky !important;
+  left: 60px !important;
+  z-index: 3;
+  width: 60px !important;
+  min-width: 60px !important;
+  max-width: 60px !important;
+  box-sizing: border-box !important;
+  background-color: #fff !important;
+  border-right: 1px solid #e2e8f0;
+}
+
+html body .inventory-select-mask .material-filter-detail-table.el-table.apply-detail-table th.apply-select-col,
+html body .inventory-select-mask .material-filter-detail-table.el-table.apply-detail-table th.el-table-column--selection,
+html body .inventory-select-mask .material-filter-detail-table.el-table.apply-detail-table th.apply-index-col,
+html body .inventory-select-mask .apply-main-table.el-table th.apply-select-col,
+html body .inventory-select-mask .apply-main-table.el-table th.el-table-column--selection,
+html body .inventory-select-mask .apply-main-table.el-table th.apply-index-col {
+  z-index: 4;
+  background-color: #f1f5f9 !important;
+}
+
+/* 关闭按钮悬停：红色背景（对齐 RK） */
+html body .inventory-select-mask .modal-header .close-btn:hover,
+html body .inventory-select-mask .modal-header .close-btn:focus {
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
+}
+
+/* 取消全局 0.3s 过渡，悬停即时变色；整行含 sticky 勾选/序号 */
+html body .inventory-select-mask .material-filter-detail-table.el-table .el-table__body tr > td,
+html body .inventory-select-mask .material-filter-detail-table.el-table .el-table__body tr > td .cell,
+html body .inventory-select-mask .apply-main-table.el-table .el-table__body tr > td,
+html body .inventory-select-mask .apply-main-table.el-table .el-table__body tr > td .cell {
+  transition: none !important;
+}
+
+html body .inventory-select-mask .material-filter-detail-table.el-table .el-table__body tr:hover > td,
+html body .inventory-select-mask .material-filter-detail-table.el-table .el-table__body tr:hover > td .cell,
+html body .inventory-select-mask .material-filter-detail-table.el-table .el-table__body tr:hover > td.apply-select-col,
+html body .inventory-select-mask .material-filter-detail-table.el-table .el-table__body tr:hover > td.el-table-column--selection,
+html body .inventory-select-mask .material-filter-detail-table.el-table .el-table__body tr:hover > td.apply-index-col,
+html body .inventory-select-mask .apply-main-table.el-table .el-table__body tr:hover > td,
+html body .inventory-select-mask .apply-main-table.el-table .el-table__body tr:hover > td .cell,
+html body .inventory-select-mask .apply-main-table.el-table .el-table__body tr:hover > td.apply-select-col,
+html body .inventory-select-mask .apply-main-table.el-table .el-table__body tr:hover > td.el-table-column--selection,
+html body .inventory-select-mask .apply-main-table.el-table .el-table__body tr:hover > td.apply-index-col {
+  background-color: #D6EBFF !important;
+}
+
+html body .inventory-select-mask .material-filter-detail-table.el-table .el-table__body tr.apply-row-selected > td,
+html body .inventory-select-mask .material-filter-detail-table.el-table .el-table__body tr.apply-row-selected > td .cell,
+html body .inventory-select-mask .material-filter-detail-table.el-table .el-table__body tr.apply-row-selected > td.apply-select-col,
+html body .inventory-select-mask .material-filter-detail-table.el-table .el-table__body tr.apply-row-selected > td.el-table-column--selection,
+html body .inventory-select-mask .material-filter-detail-table.el-table .el-table__body tr.apply-row-selected > td.apply-index-col,
+html body .inventory-select-mask .apply-main-table.el-table .el-table__body tr.apply-row-selected > td,
+html body .inventory-select-mask .apply-main-table.el-table .el-table__body tr.apply-row-selected > td .cell,
+html body .inventory-select-mask .apply-main-table.el-table .el-table__body tr.apply-row-selected > td.apply-select-col,
+html body .inventory-select-mask .apply-main-table.el-table .el-table__body tr.apply-row-selected > td.el-table-column--selection,
+html body .inventory-select-mask .apply-main-table.el-table .el-table__body tr.apply-row-selected > td.apply-index-col {
+  background-color: #B8DAFF !important;
+}
+
+html body .inventory-select-mask .material-filter-detail-table.el-table .el-table__body tr.apply-row-selected:hover > td,
+html body .inventory-select-mask .material-filter-detail-table.el-table .el-table__body tr.apply-row-selected:hover > td .cell,
+html body .inventory-select-mask .material-filter-detail-table.el-table .el-table__body tr.apply-row-selected:hover > td.apply-select-col,
+html body .inventory-select-mask .material-filter-detail-table.el-table .el-table__body tr.apply-row-selected:hover > td.el-table-column--selection,
+html body .inventory-select-mask .material-filter-detail-table.el-table .el-table__body tr.apply-row-selected:hover > td.apply-index-col,
+html body .inventory-select-mask .apply-main-table.el-table .el-table__body tr.apply-row-selected:hover > td,
+html body .inventory-select-mask .apply-main-table.el-table .el-table__body tr.apply-row-selected:hover > td .cell,
+html body .inventory-select-mask .apply-main-table.el-table .el-table__body tr.apply-row-selected:hover > td.apply-select-col,
+html body .inventory-select-mask .apply-main-table.el-table .el-table__body tr.apply-row-selected:hover > td.el-table-column--selection,
+html body .inventory-select-mask .apply-main-table.el-table .el-table__body tr.apply-row-selected:hover > td.apply-index-col {
+  background-color: #A0CBFF !important;
 }
 </style>

@@ -256,6 +256,7 @@
       :ignoreSelectedDetailRowIndex="inventoryPickRowIndex"
       :selectedDetails="stkIoBillEntryList"
       :exclude-zero-qty="true"
+      :aggregate-by-material="true"
       @closeDialog="closeDialog"
       @selectData="selectData"
     ></SelectInventory>
@@ -1156,7 +1157,9 @@ export default {
           return
         }
         target.materialId = item.materialId
-        target.unitPrice = item.unitPrice
+        target.unitPrice = (item.material && item.material.price != null && item.material.price !== '')
+          ? item.material.price
+          : item.unitPrice
         if (target.qty == null || String(target.qty).trim() === '') {
           target.qty = item.qty
         }
@@ -1202,7 +1205,9 @@ export default {
         }
         let obj = {};
         obj.materialId = item.materialId;
-        obj.unitPrice = item.unitPrice;
+        obj.unitPrice = (item.material && item.material.price != null && item.material.price !== '')
+          ? item.material.price
+          : item.unitPrice;
         obj.qty = item.qty;
         obj.amt = item.amt;
         obj.batchNo = item.batchNo;
@@ -2008,6 +2013,28 @@ export default {
   box-sizing: border-box;
 }
 
+/* CK-添加明细：限制在主内容区，不盖左侧菜单；取消 95vh/底 padding */
+::v-deep .inventory-select-mask.inventory-select-full-modal.local-modal-mask{
+  position: absolute !important;
+  left: -8px !important;
+  right: -8px !important;
+  top: -8px !important;
+  bottom: -8px !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: none !important;
+  z-index: 2000 !important;
+  overflow: hidden !important;
+}
+::v-deep .inventory-select-mask.inventory-select-full-modal > .local-modal-content{
+  min-height: 0 !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  padding-bottom: 0 !important;
+  overflow: hidden !important;
+  border-radius: 6px !important;
+}
+
 ::v-deep .modal-header{
   display: flex;
   justify-content: space-between;
@@ -2034,6 +2061,13 @@ export default {
   background: rgba(0, 0, 0, 0.1);
 }
 
+::v-deep .inventory-select-mask .modal-header .close-btn:hover,
+::v-deep .inventory-select-mask .modal-header .close-btn:focus{
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
+}
+
 ::v-deep .local-modal-content .el-form{
   flex: 1;
   min-height: 0;
@@ -2047,6 +2081,10 @@ export default {
   justify-content: flex-start;
   align-content: flex-start;
   box-sizing: border-box;
+}
+
+::v-deep .inventory-select-mask.inventory-select-full-modal > .local-modal-content > .inventory-select-form.modal-form-compact{
+  padding: 8px 0 12px !important;
 }
 
 /* 弹窗内三块区域：与标题栏同宽铺满（标题栏灰条为整行宽） */
@@ -2695,9 +2733,16 @@ export default {
   position: relative;
 }
 
-/* 覆盖弹窗组件的高度 - 调高添加弹窗中的弹窗高度（嵌套 RK-添加明细 除外） */
+/* 覆盖弹窗组件的高度 - 调高添加弹窗中的弹窗高度（嵌套明细除外） */
 ::v-deep .local-modal-content:not(.material-filter-modal--nested) {
   min-height: 95vh !important;
+}
+
+/* CK-添加明细：覆盖上方 95vh，避免顶白/撑破 */
+::v-deep .inventory-select-mask.inventory-select-full-modal > .local-modal-content {
+  min-height: 0 !important;
+  height: 100% !important;
+  max-height: 100% !important;
 }
 
 ::v-deep .purchase-modal-content {
@@ -3975,6 +4020,38 @@ html body .app-container.outWarehouse-apply-page .apply-main-table .el-table__bo
   border-radius: 6px !important;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
   box-sizing: border-box;
+}
+/* CK-添加明细：锁在 app-container 内，禁止 fixed/100vw 盖住侧栏 */
+.app-container.outWarehouse-apply-page > .inventory-select-mask.inventory-select-full-modal.local-modal-mask {
+  position: absolute !important;
+  left: -8px !important;
+  right: -8px !important;
+  top: -8px !important;
+  bottom: -8px !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: none !important;
+  z-index: 2000 !important;
+}
+.app-container.outWarehouse-apply-page .inventory-select-mask.inventory-select-full-modal > .local-modal-content {
+  min-height: 0 !important;
+  padding-bottom: 0 !important;
+  overflow: hidden !important;
+}
+/* 横向滚动条贴在表体底部（勿悬浮在分页上方） */
+.app-container.outWarehouse-apply-page .inventory-select-mask .material-filter-detail-table.el-table.apply-detail-table > .el-table__body-wrapper {
+  overflow-x: auto !important;
+  overflow-y: auto !important;
+}
+.app-container.outWarehouse-apply-page .inventory-select-mask .material-filter-detail-table.el-table.apply-detail-table > .el-table__body-wrapper::-webkit-scrollbar {
+  height: 12px !important;
+  width: 8px !important;
+}
+.app-container.outWarehouse-apply-page .inventory-select-mask .apply-pagination-wrap {
+  flex: 0 0 auto;
+  overflow: visible !important;
+  position: relative;
+  z-index: 5;
 }
 /* 弹窗表头：inline-flex 保证标签与输入框同一行（与到货验收一致） */
 .app-container.outWarehouse-apply-page .local-modal-content .apply-modal-query-panel .apply-modal-form-row .el-form-item {

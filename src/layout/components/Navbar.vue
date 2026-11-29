@@ -446,12 +446,18 @@ export default {
       color: rgba(255, 255, 255, 0.72);
     }
     ::v-deep .hover-top-item:hover,
-    ::v-deep .hover-top-item.is-open {
-      color: #fff;
-      background: rgba(255, 255, 255, 0.12);
+    ::v-deep .hover-top-item.is-open,
+    ::v-deep .hover-top-item.is-active:hover,
+    ::v-deep .hover-top-item.is-active.is-open {
+      color: var(--current-color, #2C569A);
+      background: #fff;
     }
     ::v-deep .hover-top-item:hover .hover-top-icon,
     ::v-deep .hover-top-item.is-open .hover-top-icon,
+    ::v-deep .hover-top-item.is-active:hover .hover-top-icon,
+    ::v-deep .hover-top-item.is-active.is-open .hover-top-icon {
+      color: var(--current-color, #2C569A);
+    }
     ::v-deep .hover-top-item.is-active .hover-top-icon {
       color: #fff;
     }
@@ -461,6 +467,10 @@ export default {
     }
     ::v-deep .hover-top-item.is-active::after {
       background: #fff;
+    }
+    ::v-deep .hover-top-item.is-active:hover::after,
+    ::v-deep .hover-top-item.is-active.is-open::after {
+      display: none;
     }
   }
 
