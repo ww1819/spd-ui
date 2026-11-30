@@ -27,6 +27,15 @@ import FourthDepartmentOutQuery from "@/views/outWarehouse/outWarehouseQuery/fou
 import PurchaseSummaryReport from "@/views/shared/PurchaseSummaryReport";
 import MaterialUsageRankReport from "@/views/shared/MaterialUsageRankReport";
 
+/** 子页签 name → 顶部 tags / 浏览器标题 */
+const OUT_QUERY_TAB_TITLES = {
+  first: '出/退库明细表',
+  second: '出/退库汇总表',
+  thirdSupplier: '出/退库汇总(供应商)',
+  fourthDepartment: '出/退库汇总(科室)',
+  purchaseSummary: '采购汇总报表',
+  materialUsageRank: '耗材使用排名'
+};
 
 export default {
   name: "OutWarehouseQuery",
@@ -34,21 +43,83 @@ export default {
   data() {
     return {
       activeName: 'first',
+      /** 避免 replace query 触发 $route 时重复回写 */
+      syncingTabFromRoute: false
     };
+  },
+  created() {
+    this.applyOutQueryTabFromRoute(this.$route);
+  },
+  watch: {
+    $route(to) {
+      this.applyOutQueryTabFromRoute(to);
+    },
+    activeName(val) {
+      if (this.syncingTabFromRoute) return;
+      this.syncTopTabWithSubMenu(val);
+    }
   },
   activated() {
     document.body.classList.add('inventory-query-fixed');
+    this.updateTopTagTitle(this.activeName);
   },
   deactivated() {
     document.body.classList.remove('inventory-query-fixed');
   },
   mounted() {
     document.body.classList.add('inventory-query-fixed');
+    this.$nextTick(() => this.syncTopTabWithSubMenu(this.activeName));
   },
   beforeDestroy() {
     document.body.classList.remove('inventory-query-fixed');
   },
   methods: {
+    tabTitle(name) {
+      return OUT_QUERY_TAB_TITLES[name] || '出/退库查询';
+    },
+    /** 支持深链 ?tab=first|second|thirdSupplier|... */
+    applyOutQueryTabFromRoute(route) {
+      const q = (route && route.query) || {};
+      const tab = q.tab || q.activeTab;
+      if (tab && OUT_QUERY_TAB_TITLES[tab] && tab !== this.activeName) {
+        this.syncingTabFromRoute = true;
+        this.activeName = tab;
+        this.$nextTick(() => {
+          this.syncingTabFromRoute = false;
+          this.updateTopTagTitle(tab);
+        });
+        return;
+      }
+      // 无 tab 或已对齐：仍刷新顶部标题，保证与当前子页签一致
+      this.updateTopTagTitle(this.activeName);
+    },
+    /** 子页签 ↔ 顶部 tags：写 query.tab + 更新 tags 标题 */
+    syncTopTabWithSubMenu(name) {
+      const title = this.tabTitle(name);
+      const q = { ...(this.$route.query || {}) };
+      if (q.tab !== name) {
+        q.tab = name;
+        this.$router.replace({ path: this.$route.path, query: q }).catch(() => {});
+      }
+      this.updateTopTagTitle(name, title);
+    },
+    updateTopTagTitle(name, title) {
+      const t = title || this.tabTitle(name);
+      const route = this.$route;
+      const view = {
+        ...route,
+        path: route.path,
+        fullPath: route.fullPath,
+        title: t,
+        meta: { ...(route.meta || {}), title: t }
+      };
+      if (this.$tab && typeof this.$tab.updatePage === 'function') {
+        this.$tab.updatePage(view);
+      } else {
+        this.$store.dispatch('tagsView/updateVisitedView', view);
+      }
+      this.$store.dispatch('settings/setTitle', t);
+    },
     /** 切换到汇总表时再加载数据，避免首屏同时请求明细+汇总 */
     handleTabClick(tab) {
       if (tab.name === 'second' && this.$refs.secondQuery) {

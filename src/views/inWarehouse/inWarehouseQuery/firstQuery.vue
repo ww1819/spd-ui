@@ -556,7 +556,7 @@
 
     <div class="pagination-wrapper">
       <div class="pagination-summary">
-        <span class="summary-label">合计：</span>总数量: {{ totalInfo.totalQty != null ? totalInfo.totalQty : 0 }}，总金额: {{ (totalInfo.totalAmt != null ? totalInfo.totalAmt : 0) | formatCurrency }}，当前页数量: {{ pageTotalQty }}，当前页金额: {{ pageTotalAmtFormatted }}
+        <span class="summary-label">合计：</span>总数量: <span class="summary-num">{{ totalInfo.totalQty != null ? totalInfo.totalQty : 0 }}</span>，总金额: <span class="summary-num">{{ (totalInfo.totalAmt != null ? totalInfo.totalAmt : 0) | formatCurrency }}</span>，当前页数量: <span class="summary-num">{{ pageTotalQty }}</span>，当前页金额: <span class="summary-num">{{ pageTotalAmtFormatted }}</span>
       </div>
       <div class="pagination-container">
         <el-pagination
@@ -1218,15 +1218,21 @@ export default {
 .first-inventory-page .pagination-wrapper .pagination-summary {
   flex: 0 1 auto;
   min-width: 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 32px;
-  color: #606266;
+  /* 文字与明细表头同色 */
+  color: #404854 !important;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .first-inventory-page .pagination-wrapper .pagination-summary .summary-label {
   font-weight: 700;
+  color: #404854 !important;
+}
+.first-inventory-page .pagination-wrapper .pagination-summary .summary-num {
+  color: #f56c6c !important;
+  font-weight: 600;
 }
 .first-inventory-page .pagination-wrapper .pagination-container {
   position: relative !important;
@@ -1390,28 +1396,83 @@ export default {
   background: transparent;
 }
 
-/* 入/退货明细表：表头对齐出/退库明细（#f1f5f9 / 13px / 600 / 34px） */
+/* 表头/行高/列间距与库存明细查询完全一致（42px，左右 6px） */
 .first-inventory-page .rth-detail-main-table .el-table__header-wrapper th,
 .first-inventory-page .rth-detail-main-table .el-table__header-wrapper th.el-table__cell {
   background-color: #f1f5f9 !important;
   color: #334155 !important;
   font-size: 13px !important;
   font-weight: 600 !important;
+  letter-spacing: 0.02em;
   border-right-color: #e2e8f0 !important;
   border-bottom-color: #e2e8f0 !important;
-  padding-top: 4px !important;
-  padding-bottom: 4px !important;
-  height: 34px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  vertical-align: middle !important;
 }
 .first-inventory-page .rth-detail-main-table .el-table__header th.gutter {
   background-color: #f1f5f9 !important;
 }
+.first-inventory-page .rth-detail-main-table .el-table__header-wrapper th .cell,
 .first-inventory-page .rth-detail-main-table .el-table__header-wrapper th > .cell,
 .first-inventory-page .rth-detail-main-table .el-table__header-wrapper th.el-table__cell > .cell {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   color: #334155 !important;
   font-size: 13px !important;
   font-weight: 600 !important;
+  text-align: center !important;
+  height: 42px !important;
   line-height: 20px !important;
+  box-sizing: border-box !important;
+  vertical-align: middle !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+}
+.first-inventory-page .rth-detail-main-table .caret-wrapper {
+  height: 34px !important;
+  width: 24px !important;
+  flex-shrink: 0;
+  vertical-align: middle !important;
+}
+.first-inventory-page .rth-detail-main-table .sort-caret {
+  left: 7px !important;
+}
+.first-inventory-page .rth-detail-main-table .sort-caret.ascending {
+  border-bottom-color: rgba(48, 49, 51, 0.35);
+  top: 5px !important;
+}
+.first-inventory-page .rth-detail-main-table .sort-caret.descending {
+  border-top-color: rgba(48, 49, 51, 0.35);
+  bottom: 7px !important;
+}
+.first-inventory-page .rth-detail-main-table .ascending .sort-caret.ascending {
+  border-bottom-color: #2563EB;
+}
+.first-inventory-page .rth-detail-main-table .descending .sort-caret.descending {
+  border-top-color: #2563EB;
+}
+.first-inventory-page .rth-detail-main-table .el-table__body td.el-table__cell {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  box-sizing: border-box !important;
+}
+.first-inventory-page .rth-detail-main-table .el-table__body td.el-table__cell > .cell {
+  height: 42px !important;
+  line-height: 20px !important;
+  display: flex !important;
+  align-items: center !important;
+  box-sizing: border-box !important;
+}
+.first-inventory-page .rth-detail-main-table .el-table__header-wrapper th .cell,
+.first-inventory-page .rth-detail-main-table .el-table__fixed-header-wrapper th .cell,
+.first-inventory-page .rth-detail-main-table .el-table__body td.el-table__cell > .cell,
+.first-inventory-page .rth-detail-main-table .el-table__fixed-body-wrapper td.el-table__cell > .cell {
+  padding-left: 6px !important;
+  padding-right: 6px !important;
 }
 </style>
 
@@ -1669,22 +1730,26 @@ export default {
   background: #909090 !important;
 }
 
-.table-container ::v-deep .el-table th.el-table__cell {
-  padding: 4px 6px !important;
+/* 与库存明细一致：列间距左右 6px，上下由 42px 行高控制 */
+.table-container ::v-deep .rth-detail-main-table th.el-table__cell {
+  padding: 0 6px !important;
 }
-.table-container ::v-deep .el-table td.el-table__cell {
-  padding: 10px 6px !important;
+.table-container ::v-deep .rth-detail-main-table td.el-table__cell {
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
 }
-.table-container ::v-deep .el-table thead th.el-table__cell > .cell,
-.table-container ::v-deep .el-table tbody td.el-table__cell > .cell {
+.table-container ::v-deep .rth-detail-main-table thead th.el-table__cell > .cell,
+.table-container ::v-deep .rth-detail-main-table tbody td.el-table__cell > .cell {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  line-height: 23px;
   word-break: normal;
 }
-.table-container ::v-deep .el-table .cell {
-  padding: 0 4px;
+.table-container ::v-deep .rth-detail-main-table .cell {
+  padding-left: 6px;
+  padding-right: 6px;
 }
 
 .table-container ::v-deep .el-table th.col-serial-center .cell,

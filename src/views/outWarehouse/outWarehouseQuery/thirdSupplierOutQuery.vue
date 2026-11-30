@@ -189,7 +189,7 @@
 
     <div class="pagination-wrapper">
       <div class="pagination-summary">
-        <span class="summary-label">合计：</span>净出库数量: {{ totalNetQty }}，净出库金额: {{ totalNetAmtFormatted }}，当前页净出库数量: {{ pageNetQty }}，当前页净出库金额: {{ pageNetAmtFormatted }}
+        <span class="summary-label">合计：</span>净出库数量: <span class="summary-num">{{ totalNetQty }}</span>，净出库金额: <span class="summary-num">{{ totalNetAmtFormatted }}</span>，当前页净出库数量: <span class="summary-num">{{ pageNetQty }}</span>，当前页净出库金额: <span class="summary-num">{{ pageNetAmtFormatted }}</span>
       </div>
       <div class="pagination-container">
         <el-pagination
@@ -914,26 +914,29 @@ export default {
   cursor: grabbing;
 }
 
-/* 优化表格列间距（与出/退库明细表表头高度一致） */
-.table-container ::v-deep .el-table th.el-table__cell {
-  padding: 4px 6px !important;
+/* 与库存明细一致：列间距左右 6px，上下由 42px 行高控制 */
+.table-container ::v-deep .ctk-supplier-summary-main-table th.el-table__cell {
+  padding: 0 6px !important;
 }
 
-.table-container ::v-deep .el-table td.el-table__cell {
-  padding: 10px 6px !important;
+.table-container ::v-deep .ctk-supplier-summary-main-table td.el-table__cell {
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
 }
 
-.table-container ::v-deep .el-table thead th.el-table__cell > .cell,
-.table-container ::v-deep .el-table tbody td.el-table__cell > .cell {
+.table-container ::v-deep .ctk-supplier-summary-main-table thead th.el-table__cell > .cell,
+.table-container ::v-deep .ctk-supplier-summary-main-table tbody td.el-table__cell > .cell {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  line-height: 23px;
   word-break: normal;
 }
 
-.table-container ::v-deep .el-table .cell {
-  padding: 0 4px;
+.table-container ::v-deep .ctk-supplier-summary-main-table .cell {
+  padding-left: 6px;
+  padding-right: 6px;
 }
 </style>
 
@@ -987,15 +990,20 @@ export default {
 .first-inventory-page .pagination-wrapper .pagination-summary {
   flex: 0 1 auto;
   min-width: 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 32px;
-  color: #606266;
+  color: #404854 !important;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .first-inventory-page .pagination-wrapper .pagination-summary .summary-label {
   font-weight: 700;
+  color: #404854 !important;
+}
+.first-inventory-page .pagination-wrapper .pagination-summary .summary-num {
+  color: #f56c6c !important;
+  font-weight: 600;
 }
 .first-inventory-page .pagination-wrapper .pagination-container {
   position: relative !important;
@@ -1019,19 +1027,48 @@ export default {
   flex-wrap: nowrap !important;
 }
 
-/* 表头样式对齐出/退库明细表 */
+/* 表头/行高/列间距与库存明细查询完全一致（42px，左右 6px） */
 .first-inventory-page .ctk-supplier-summary-main-table .el-table__header-wrapper th,
 .first-inventory-page .ctk-supplier-summary-main-table .el-table__header-wrapper th.el-table__cell {
   background-color: #f1f5f9 !important;
   color: #334155 !important;
   font-size: 13px !important;
   font-weight: 600 !important;
+  letter-spacing: 0.02em;
   border-right-color: #e2e8f0 !important;
   border-bottom-color: #e2e8f0 !important;
-  height: 34px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  vertical-align: middle !important;
 }
 .first-inventory-page .ctk-supplier-summary-main-table .el-table__header th.gutter {
   background-color: #f1f5f9 !important;
+}
+.first-inventory-page .ctk-supplier-summary-main-table .el-table__header-wrapper th .cell {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 42px !important;
+  line-height: 20px !important;
+  box-sizing: border-box !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+}
+.first-inventory-page .ctk-supplier-summary-main-table .el-table__body td.el-table__cell {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  box-sizing: border-box !important;
+}
+.first-inventory-page .ctk-supplier-summary-main-table .el-table__body td.el-table__cell > .cell {
+  height: 42px !important;
+  line-height: 20px !important;
+  display: flex !important;
+  align-items: center !important;
+  box-sizing: border-box !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
 }
 .first-inventory-page .ctk-supplier-summary-main-table .el-table__body tr:hover > td {
   background-color: #D6EBFF !important;
