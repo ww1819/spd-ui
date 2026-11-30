@@ -2225,6 +2225,11 @@ export default {
       this.action = true;
       const uid = this.$store.state.user.userId;
       this.form.userId = uid != null && uid !== '' ? uid : null;
+      // 默认科室：取用户管理中维护的默认值
+      const defaultDepartmentId = this.$store.getters.defaultDepartmentId || this.$store.state.user.defaultDepartmentId;
+      if (defaultDepartmentId != null && defaultDepartmentId !== '') {
+        this.form.departmentId = defaultDepartmentId;
+      }
     },
     /** 修改按钮操作 */
     handleUpdate(row) {

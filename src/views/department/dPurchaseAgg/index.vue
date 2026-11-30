@@ -1809,6 +1809,11 @@ export default {
       this.form.purchaseBillStatus = '1';
       this.form.purchaseBillDate = this.getBillDate();
       this.form.urgencyLevel = '1';
+      // 默认科室：取用户管理中维护的默认值
+      const defaultDepartmentId = this.$store.getters.defaultDepartmentId || this.$store.state.user.defaultDepartmentId;
+      if (defaultDepartmentId != null && defaultDepartmentId !== '') {
+        this.form.departmentId = defaultDepartmentId;
+      }
       this.title = "添加汇总申购";
       this.action = true;
       this.$nextTick(() => this.layoutDetailTable());

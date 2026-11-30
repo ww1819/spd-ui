@@ -1766,6 +1766,11 @@ export default {
       var userId = this.$store.state.user.userId;
       this.form.createBy = userId;
       this.form.createrName = userName;
+      // 默认仓库：取用户管理中维护的默认值
+      const defaultWarehouseId = this.$store.getters.defaultWarehouseId || this.$store.state.user.defaultWarehouseId;
+      if (defaultWarehouseId != null && defaultWarehouseId !== '') {
+        this.form.warehouseId = defaultWarehouseId;
+      }
       this.title = "添加出库";
       this.action = true;
     },
