@@ -1162,6 +1162,26 @@ export default {
     getApplyMainRowKey(row) {
       return row && row.id != null ? String(row.id) : '';
     },
+    /** 清空主列表勾选（审核成功后必须清，否则已审单据残留导致审核按钮一直灰色） */
+    clearMainSelection() {
+      this.selectedRowMap = {};
+      this.ids = [];
+      this.single = true;
+      this.multiple = true;
+      const table = this.$refs.applyMainTable;
+      if (table && typeof table.clearSelection === 'function') {
+        table.clearSelection();
+      }
+    },
+    syncMainSelectionIds() {
+      const ids = Object.keys(this.selectedRowMap || {}).map((key) => {
+        const n = Number(key);
+        return Number.isNaN(n) ? key : n;
+      });
+      this.ids = ids;
+      this.single = ids.length !== 1;
+      this.multiple = !ids.length;
+    },
     applyMainRowClassName({ row, rowIndex }) {
       this.warehouseListIndex({ row, rowIndex });
       const key = this.getApplyMainRowKey(row);
@@ -1172,11 +1192,31 @@ export default {
     },
     restoreMainPageSelection() {
       const table = this.$refs.applyMainTable;
-      if (!table || !this.warehouseList || !this.warehouseList.length) {
+      if (!table) {
         return;
       }
+      const listByKey = {};
+      (this.warehouseList || []).forEach((row) => {
+        const key = this.getApplyMainRowKey(row);
+        if (key) listByKey[key] = row;
+      });
+      // 用最新列表状态刷新勾选缓存；已审且不可再选的单据从勾选中剔除
+      Object.keys(this.selectedRowMap || {}).forEach((key) => {
+        const fresh = listByKey[key];
+        if (fresh) {
+          if (typeof this.selectableAuditRow === 'function' && !this.selectableAuditRow(fresh)) {
+            this.$delete(this.selectedRowMap, key);
+          } else {
+            this.$set(this.selectedRowMap, key, fresh);
+          }
+        } else if (this.selectedRowMap[key] && Number(this.selectedRowMap[key].billStatus) === 2
+          && !(this.isZaoqiangTenant && canMsunRepush(this.selectedRowMap[key].hisPushStatus))) {
+          this.$delete(this.selectedRowMap, key);
+        }
+      });
+      this.syncMainSelectionIds();
       const keys = this.selectedRowMap || {};
-      if (!Object.keys(keys).length) {
+      if (!Object.keys(keys).length || !this.warehouseList || !this.warehouseList.length) {
         return;
       }
       this.warehouseList.forEach((row) => {
@@ -1264,6 +1304,7 @@ export default {
         this.$modal.confirm('确定要审核"' + id + '"的数据项？').then(() => {
           return auditOutWarehouse({ id: id, auditBy: auditBy })
         }).then(() => {
+          this.clearMainSelection()
           this.getList()
           this.$modal.msgSuccess('审核出库成功！')
         }).catch(() => {})
@@ -1271,7 +1312,7 @@ export default {
     },
     /** 批量审核按钮操作（走服务端串行接口，避免 N 次并发审核超时） */
     handleBatchAudit() {
-      const selected = this.warehouseList.filter(r => this.ids.includes(r.id) && r.billStatus != 2)
+      const selected = Object.values(this.selectedRowMap || {}).filter(r => r && r.billStatus != 2)
       const ids = selected.map(r => r.id)
       if (!ids || ids.length === 0) {
         this.$modal.msgWarning("请先选择未审核的出库单");
@@ -1280,6 +1321,7 @@ export default {
       this.$modal.confirm('确定要审核选中的"' + ids.length + '"条数据项？').then(() => {
         return auditOutWarehouseBatch(ids)
       }).then(res => {
+        this.clearMainSelection()
         this.getList();
         const data = (res && res.data) || {}
         const fail = data.failCount || 0

@@ -47,22 +47,17 @@
               </el-form-item>
             </el-col>
             <el-col class="apply-modal-field apply-modal-field--standard">
-              <el-form-item label="供应商" prop="supplierId">
-                <SelectSupplier v-model="queryParams.supplierId" :value2="isShow" />
-              </el-form-item>
-            </el-col>
-            <el-col class="apply-modal-field apply-modal-field--standard">
               <el-form-item label="科室" prop="departmentId">
                 <SelectDepartment v-model="queryParams.departmentId" :value2="isShow" />
               </el-form-item>
             </el-col>
-          </el-row>
-          <el-row :gutter="0" class="apply-modal-form-row apply-modal-row-second" type="flex">
             <el-col class="apply-modal-field apply-modal-field--standard">
               <el-form-item label="耗材" prop="materialId">
                 <SelectMaterial v-model="queryParams.materialId" />
               </el-form-item>
             </el-col>
+          </el-row>
+          <el-row :gutter="0" class="apply-modal-form-row apply-modal-row-second" type="flex">
             <el-col class="apply-modal-field apply-modal-field--standard">
               <el-form-item label="引用状态" prop="docRefStatus">
                 <el-select v-model="queryParams.params.docRefStatus" clearable placeholder="全部" size="small">
@@ -70,6 +65,7 @@
                 </el-select>
               </el-form-item>
             </el-col>
+            <el-col class="apply-modal-field apply-modal-field--standard" />
             <el-col class="apply-modal-field apply-modal-field--standard" />
             <el-col class="apply-modal-field apply-modal-field--standard" />
           </el-row>
@@ -131,12 +127,10 @@
               :sort-method="(a, b) => sortByStr(a, b, 'billNo')"
             >
               <template slot-scope="scope">
-                <el-button type="text" @click="handleView(scope.row)">
-                  <span>{{ scope.row.billNo }}</span>
-                </el-button>
+                <span>{{ scope.row.billNo || '--' }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="供应商" align="center" prop="supplier.name" width="180" show-overflow-tooltip resizable />
+            <el-table-column label="科室" align="left" header-align="center" prop="department.name" width="160" show-overflow-tooltip resizable />
             <el-table-column
               label="制单日期"
               align="center"
@@ -187,9 +181,59 @@
                 <span v-else>--</span>
               </template>
             </el-table-column>
-            <el-table-column label="操作" align="center" width="90" show-overflow-tooltip resizable>
+            <el-table-column label="详情" align="center" width="80" show-overflow-tooltip resizable>
               <template slot-scope="scope">
-                <el-button size="small" type="text" icon="el-icon-view" @click="handleView(scope.row)">查看</el-button>
+                <el-popover
+                  placement="left-start"
+                  trigger="hover"
+                  :open-delay="120"
+                  :close-delay="120"
+                  popper-class="ck-apply-detail-popover"
+                  @show="loadBillDetail(scope.row)"
+                >
+                  <div v-loading="isDetailLoading(scope.row)" class="ck-apply-detail-popover__body">
+                    <table class="ck-apply-detail-table" cellspacing="0" cellpadding="0">
+                      <thead>
+                        <tr>
+                          <th>序号</th>
+                          <th>产品编码</th>
+                          <th>产品名称</th>
+                          <th>数量</th>
+                          <th>单价</th>
+                          <th>批号</th>
+                          <th>生产日期</th>
+                          <th>效期</th>
+                          <th>批次</th>
+                          <th>生产厂家</th>
+                          <th>供应商</th>
+                          <th>已引用</th>
+                          <th>可引用</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr v-for="(entry, idx) in getDetailEntries(scope.row)" :key="entry.id || idx">
+                          <td>{{ idx + 1 }}</td>
+                          <td>{{ (entry.material && entry.material.code) || '--' }}</td>
+                          <td class="is-name">{{ (entry.material && entry.material.name) || '--' }}</td>
+                          <td>{{ entry.qty != null ? entry.qty : '--' }}</td>
+                          <td>{{ entry.unitPrice != null ? entry.unitPrice : '--' }}</td>
+                          <td>{{ entry.batchNumber || entry.batchCode || '--' }}</td>
+                          <td>{{ formatDetailDate(entry.beginTime || entry.beginDate) }}</td>
+                          <td>{{ formatDetailDate(entry.endTime || entry.endDate) }}</td>
+                          <td>{{ entry.batchNo || '--' }}</td>
+                          <td class="is-name">{{ (entry.material && entry.material.fdFactory && entry.material.fdFactory.factoryName) || '--' }}</td>
+                          <td class="is-name">{{ (entry.supplier && entry.supplier.name) || '--' }}</td>
+                          <td>{{ entry.srcRefedQty != null ? entry.srcRefedQty : '--' }}</td>
+                          <td>{{ entry.srcRefableQty != null ? entry.srcRefableQty : '--' }}</td>
+                        </tr>
+                        <tr v-if="!getDetailEntries(scope.row).length && !isDetailLoading(scope.row)">
+                          <td colspan="13">暂无明细</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <el-button slot="reference" type="text" class="ck-apply-detail-link">详情</el-button>
+                </el-popover>
               </template>
             </el-table-column>
           </el-table>
@@ -231,12 +275,10 @@
                 :sort-method="(a, b) => sortByStr(a, b, 'billNo')"
               >
                 <template slot-scope="scope">
-                  <el-button type="text" @click="handleView(scope.row)">
-                    <span>{{ scope.row.billNo }}</span>
-                  </el-button>
+                  <span>{{ scope.row.billNo || '--' }}</span>
                 </template>
               </el-table-column>
-              <el-table-column label="供应商" align="center" prop="supplier.name" width="180" show-overflow-tooltip resizable />
+              <el-table-column label="科室" align="left" header-align="center" prop="department.name" width="160" show-overflow-tooltip resizable />
               <el-table-column
                 label="制单日期"
                 align="center"
@@ -287,9 +329,59 @@
                   <span v-else>--</span>
                 </template>
               </el-table-column>
-              <el-table-column label="操作" align="center" width="90" show-overflow-tooltip resizable>
+              <el-table-column label="详情" align="center" width="80" show-overflow-tooltip resizable>
                 <template slot-scope="scope">
-                  <el-button size="small" type="text" icon="el-icon-view" @click="handleView(scope.row)">查看</el-button>
+                  <el-popover
+                    placement="left-start"
+                    trigger="hover"
+                    :open-delay="120"
+                    :close-delay="120"
+                    popper-class="ck-apply-detail-popover"
+                    @show="loadBillDetail(scope.row)"
+                  >
+                    <div v-loading="isDetailLoading(scope.row)" class="ck-apply-detail-popover__body">
+                      <table class="ck-apply-detail-table" cellspacing="0" cellpadding="0">
+                        <thead>
+                          <tr>
+                            <th>序号</th>
+                            <th>产品编码</th>
+                            <th>产品名称</th>
+                            <th>数量</th>
+                            <th>单价</th>
+                            <th>批号</th>
+                            <th>生产日期</th>
+                            <th>效期</th>
+                            <th>批次</th>
+                            <th>生产厂家</th>
+                            <th>供应商</th>
+                            <th>已引用</th>
+                            <th>可引用</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr v-for="(entry, idx) in getDetailEntries(scope.row)" :key="entry.id || idx">
+                            <td>{{ idx + 1 }}</td>
+                            <td>{{ (entry.material && entry.material.code) || '--' }}</td>
+                            <td class="is-name">{{ (entry.material && entry.material.name) || '--' }}</td>
+                            <td>{{ entry.qty != null ? entry.qty : '--' }}</td>
+                            <td>{{ entry.unitPrice != null ? entry.unitPrice : '--' }}</td>
+                            <td>{{ entry.batchNumber || entry.batchCode || '--' }}</td>
+                            <td>{{ formatDetailDate(entry.beginTime || entry.beginDate) }}</td>
+                            <td>{{ formatDetailDate(entry.endTime || entry.endDate) }}</td>
+                            <td>{{ entry.batchNo || '--' }}</td>
+                            <td class="is-name">{{ (entry.material && entry.material.fdFactory && entry.material.fdFactory.factoryName) || '--' }}</td>
+                            <td class="is-name">{{ (entry.supplier && entry.supplier.name) || '--' }}</td>
+                            <td>{{ entry.srcRefedQty != null ? entry.srcRefedQty : '--' }}</td>
+                            <td>{{ entry.srcRefableQty != null ? entry.srcRefableQty : '--' }}</td>
+                          </tr>
+                          <tr v-if="!getDetailEntries(scope.row).length && !isDetailLoading(scope.row)">
+                            <td colspan="13">暂无明细</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <el-button slot="reference" type="text" class="ck-apply-detail-link">详情</el-button>
+                  </el-popover>
                 </template>
               </el-table-column>
             </el-table>
@@ -305,29 +397,6 @@
         </div>
       </el-form>
     </div>
-
-    <el-dialog :title="title" :visible.sync="open" append-to-body width="90%" top="4vh" @close="open = false">
-      <el-table :data="stkIoBillEntryList" border max-height="520" size="small">
-        <el-table-column type="index" label="序号" width="55" align="center" />
-        <el-table-column label="产品名称" min-width="160" show-overflow-tooltip>
-          <template slot-scope="scope">
-            <span>{{ (scope.row.material && scope.row.material.name) || '--' }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="数量" prop="qty" width="90" align="right" />
-        <el-table-column label="已引用数量" width="110" align="right">
-          <template slot-scope="scope">
-            <span>{{ scope.row.srcRefedQty != null ? scope.row.srcRefedQty : '--' }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="可引用数量" width="110" align="right">
-          <template slot-scope="scope">
-            <span>{{ scope.row.srcRefableQty != null ? scope.row.srcRefableQty : '--' }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="批次号" prop="batchNo" width="120" show-overflow-tooltip />
-      </el-table>
-    </el-dialog>
   </div>
 </template>
 
@@ -335,20 +404,18 @@
 import SelectMaterial from '@/components/SelectModel/SelectMaterial'
 import SelectWarehouse from '@/components/SelectModel/SelectWarehouse'
 import SelectDepartment from '@/components/SelectModel/SelectDepartment'
-import SelectSupplier from '@/components/SelectModel/SelectSupplier'
 import { listOutWarehouse, getOutWarehouse } from '@/api/warehouse/outWarehouse'
 import { DOC_REF_STATUS_OPTIONS } from '@/utils/docRefStatus'
 
 export default {
   name: 'SelectCkApply',
   dicts: ['biz_status'],
-  components: { SelectMaterial, SelectWarehouse, SelectDepartment, SelectSupplier },
+  components: { SelectMaterial, SelectWarehouse, SelectDepartment },
   props: {
     DialogComponentShow: Boolean,
     warehouseValue: [Number, String],
     departmentValue: [Number, String],
     materialValue: [Number, String],
-    supplierValue: [Number, String],
     nested: {
       type: Boolean,
       default: false
@@ -368,9 +435,7 @@ export default {
       showSearch: true,
       total: 0,
       warehouseList: [],
-      stkIoBillEntryList: [],
-      title: '',
-      open: false,
+      detailCache: {},
       filterTableHeight: 400,
       queryParams: {
         pageNum: 1,
@@ -379,11 +444,9 @@ export default {
         applyBillNo: null,
         warehouseId: null,
         departmentId: null,
-        supplierId: null,
         materialId: null,
         params: {}
-      },
-      form: {}
+      }
     }
   },
   mounted() {
@@ -410,11 +473,11 @@ export default {
     syncOpenFromProp() {
       this.show = !!this.DialogComponentShow
       this.queryParams.warehouseId = this.warehouseValue
-      this.queryParams.supplierId = this.supplierValue
       this.queryParams.departmentId = this.departmentValue
       this.queryParams.materialId = this.materialValue
       if (this.show) {
         this.selectRow = []
+        this.detailCache = {}
         this.getList()
         if (this.nested) {
           this.$nextTick(() => this.updateFilterTableHeight())
@@ -454,7 +517,6 @@ export default {
       this.queryParams.params = this.queryParams.params || {}
       this.queryParams.params.docRefStatus = null
       this.queryParams.warehouseId = this.warehouseValue
-      this.queryParams.supplierId = this.supplierValue
       this.queryParams.departmentId = this.departmentValue
       this.queryParams.materialId = this.materialValue
       this.handleQuery()
@@ -477,12 +539,34 @@ export default {
     warehouseListIndex({ row, rowIndex }) {
       row.index = (this.queryParams.pageNum - 1) * this.queryParams.pageSize + rowIndex + 1
     },
-    handleView(row) {
+    detailCacheKey(row) {
+      return row && row.id != null ? String(row.id) : ''
+    },
+    getDetailEntries(row) {
+      const key = this.detailCacheKey(row)
+      const cache = key && this.detailCache[key]
+      return (cache && cache.list) || []
+    },
+    isDetailLoading(row) {
+      const key = this.detailCacheKey(row)
+      const cache = key && this.detailCache[key]
+      return !!(cache && cache.loading)
+    },
+    formatDetailDate(val) {
+      if (!val) return '--'
+      return this.parseTime(val, '{y}-{m}-{d}') || '--'
+    },
+    loadBillDetail(row) {
+      const key = this.detailCacheKey(row)
+      if (!key) return
+      const cached = this.detailCache[key]
+      if (cached && (cached.loading || cached.loaded)) return
+      this.$set(this.detailCache, key, { loading: true, loaded: false, list: [] })
       getOutWarehouse(row.id).then(response => {
-        this.form = response.data
-        this.stkIoBillEntryList = (response.data && response.data.stkIoBillEntryList) || []
-        this.open = true
-        this.title = '查看出库单明细'
+        const list = (response.data && response.data.stkIoBillEntryList) || []
+        this.$set(this.detailCache, key, { loading: false, loaded: true, list })
+      }).catch(() => {
+        this.$set(this.detailCache, key, { loading: false, loaded: true, list: [] })
       })
     },
     sortByStr(a, b, field) {
@@ -723,5 +807,69 @@ export default {
 
 .ck-apply-select-mask.material-filter-mask--nested .apply-table-panel > .apply-main-table > .el-table__body-wrapper {
   overflow: auto !important;
+}
+
+/* 出库单详情：蓝色小浮层（效果图样式） */
+.ck-apply-detail-link.el-button--text {
+  color: #409EFF !important;
+  padding: 0 !important;
+}
+
+.ck-apply-detail-popover.el-popover,
+.ck-apply-detail-popover {
+  background: #409EFF !important;
+  border: 1px solid #409EFF !important;
+  color: #fff !important;
+  padding: 12px !important;
+  min-width: 980px !important;
+  max-width: 1180px !important;
+  z-index: 4000 !important;
+  box-shadow: 0 6px 18px rgba(64, 158, 255, 0.38) !important;
+}
+
+.ck-apply-detail-popover .popper__arrow::after {
+  border-left-color: #409EFF !important;
+  border-right-color: #409EFF !important;
+  border-top-color: #409EFF !important;
+  border-bottom-color: #409EFF !important;
+}
+
+.ck-apply-detail-popover .ck-apply-detail-popover__body {
+  min-height: 64px;
+  max-height: 360px;
+  overflow: auto;
+}
+
+.ck-apply-detail-popover .ck-apply-detail-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.ck-apply-detail-popover .ck-apply-detail-table th,
+.ck-apply-detail-popover .ck-apply-detail-table td {
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  padding: 8px 10px;
+  white-space: nowrap;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.ck-apply-detail-popover .ck-apply-detail-table th {
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.ck-apply-detail-popover .ck-apply-detail-table td.is-name {
+  text-align: left;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ck-apply-detail-popover .el-loading-mask {
+  background-color: rgba(64, 158, 255, 0.55);
 }
 </style>
