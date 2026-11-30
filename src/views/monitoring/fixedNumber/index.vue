@@ -2188,7 +2188,9 @@ export default {
 }
 
 ::v-deep .close-btn:hover{
-  color: #409EFF;
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 
 .modal-body {

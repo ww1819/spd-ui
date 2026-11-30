@@ -985,9 +985,9 @@ export default {
 }
 
 ::v-deep .close-btn:hover{
-  background: #f5f7fa;
-  color: #409eff;
-  border-color: #c6e2ff;
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 
 /* 所属分类下拉框样式 - 隐藏拼音码显示 */

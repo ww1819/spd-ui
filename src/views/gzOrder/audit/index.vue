@@ -3357,7 +3357,9 @@ html body .app-container.gz-order-audit-page .apply-main-table .el-table__body-w
 }
 
 ::v-deep .close-btn:hover{
-  background: rgba(0, 0, 0, 0.1);
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 
 /* 弹窗内旧版 form-fields-container 卡片样式不作用于 apply-modal-query-panel */

@@ -11,6 +11,22 @@ $spd-border: #cbd5e1;
 $spd-border-light: #e8ecf1;
 $spd-control-h: 32px;
 
+/* ---------- 弹窗/抽屉表头「关闭」：悬停红色 ---------- */
+.close-btn.el-button:hover,
+.close-btn.el-button:focus,
+html body .close-btn:hover,
+html body .close-btn:focus,
+html body .app-container .close-btn:hover,
+html body .app-container .close-btn:focus,
+html body .local-modal-content .close-btn:hover,
+html body .local-modal-content .close-btn:focus,
+html body .modal-header .close-btn:hover,
+html body .modal-header .close-btn:focus {
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
+}
+
 /* ---------- 按钮三档 ---------- */
 .spd-btn.el-button,
 .app-container .spd-btn.el-button,

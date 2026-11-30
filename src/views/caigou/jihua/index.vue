@@ -1902,7 +1902,9 @@ listPurchasePlan(queryParams).then(response => {
 }
 
 ::v-deep .close-btn:hover{
-  background: rgba(0, 0, 0, 0.1);
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 
 .modal-body {

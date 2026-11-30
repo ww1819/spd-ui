@@ -134,6 +134,13 @@ $apply-list-pages: config-page, receipt-confirm-page, d-purchase-agg-page, d-pur
     background: transparent;
   }
 
+  .app-container.#{$page} .close-btn:hover,
+  .app-container.#{$page} .close-btn:focus {
+    background: #f56c6c !important;
+    border-color: #f56c6c !important;
+    color: #fff !important;
+  }
+
   .app-container.#{$page} .local-modal-content > .el-form {
     flex: 1;
     min-height: 0;

@@ -1040,7 +1040,9 @@ export default {
 }
 
 .app-container.caigou-shenhe-page .local-modal-content .close-btn:hover {
-  background: rgba(0, 0, 0, 0.1);
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 
 .app-container.caigou-shenhe-page .local-modal-content.apply-modal-root-content {

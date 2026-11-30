@@ -779,7 +779,9 @@ export default {
   background: transparent;
 }
 ::v-deep .close-btn:hover{
-  background: rgba(0, 0, 0, 0.1);
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 /* 仅主弹窗表单，避免嵌套「添加明细」顶部留白被吃掉 */
 ::v-deep .local-modal-content > .el-form.modal-form-compact:not(.material-filter-form){
