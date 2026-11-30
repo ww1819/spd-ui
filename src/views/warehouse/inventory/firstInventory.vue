@@ -784,93 +784,12 @@
       </div>
     </div>
 
-    <!-- A4 打印区（屏外，仅供 $print；按页拆分以便页码/本页小计） -->
-    <div ref="inventoryPrintRef" class="inventory-detail-print-root">
-      <div
-        v-for="(page, pageIdx) in printPages"
-        :key="'print-page-' + pageIdx"
-        class="inv-print-page"
-      >
-        <div class="inv-print-head">
-          <div class="inv-print-page-no">第{{ pageIdx + 1 }}/共{{ printPages.length }}页</div>
-          <div class="inv-print-title">库存明细查询表({{ printTitleDate }})</div>
-        </div>
-        <table class="inv-print-table">
-          <thead>
-            <tr>
-              <th class="col-idx">序号</th>
-              <th class="col-wh">仓库</th>
-              <th class="col-code">产品编码</th>
-              <th class="col-name">产品名称</th>
-              <th class="col-speci">规格</th>
-              <th class="col-unit">单位</th>
-              <th class="col-price">单价</th>
-              <th class="col-qty">库存数量</th>
-              <th class="col-amt">金额</th>
-              <th class="col-date">生产日期</th>
-              <th class="col-date">有效期</th>
-              <th class="col-batch">批号</th>
-              <th class="col-factory">生产厂家</th>
-              <th class="col-supplier">供应商</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="item in page.items" :key="'print-row-' + item.serial">
-              <td class="col-idx"><span class="cell-clip">{{ item.serial }}</span></td>
-              <td class="col-wh"><span class="cell-clip">{{ (item.row.warehouse && item.row.warehouse.name) || '' }}</span></td>
-              <td class="col-code"><span class="cell-clip">{{ (item.row.material && item.row.material.code) || '' }}</span></td>
-              <td class="td-left col-name"><span class="cell-clip">{{ (item.row.material && item.row.material.name) || '' }}</span></td>
-              <td class="td-left col-speci"><span class="cell-clip">{{ (item.row.material && item.row.material.speci) || '' }}</span></td>
-              <td class="col-unit"><span class="cell-clip">{{ printUnitName(item.row) }}</span></td>
-              <td class="td-left col-price"><span class="cell-clip">{{ printPrice(item.row.unitPrice) }}</span></td>
-              <td class="td-left col-qty"><span class="cell-clip">{{ item.row.qty != null ? item.row.qty : '' }}</span></td>
-              <td class="td-left col-amt"><span class="cell-clip">{{ printAmt(item.row.amt) }}</span></td>
-              <td class="col-date"><span class="cell-clip">{{ printYmd(item.row.beginTime) }}</span></td>
-              <td class="col-date"><span class="cell-clip">{{ printYmd(item.row.endTime) }}</span></td>
-              <td class="col-batch"><span class="cell-clip">{{ item.row.materialNo || '' }}</span></td>
-              <td class="td-left col-factory"><span class="cell-clip">{{ (item.row.material && item.row.material.fdFactory && item.row.material.fdFactory.factoryName) || '' }}</span></td>
-              <td class="td-left col-supplier"><span class="cell-clip">{{ (item.row.supplier && item.row.supplier.name) || '' }}</span></td>
-            </tr>
-            <!-- 不足一页时用空行把表格框撑满 -->
-            <tr v-for="n in page.emptyCount" :key="'print-empty-' + pageIdx + '-' + n" class="inv-print-empty-row">
-              <td class="col-idx"><span class="cell-clip">&nbsp;</span></td>
-              <td class="col-wh"><span class="cell-clip">&nbsp;</span></td>
-              <td class="col-code"><span class="cell-clip">&nbsp;</span></td>
-              <td class="col-name"><span class="cell-clip">&nbsp;</span></td>
-              <td class="col-speci"><span class="cell-clip">&nbsp;</span></td>
-              <td class="col-unit"><span class="cell-clip">&nbsp;</span></td>
-              <td class="col-price"><span class="cell-clip">&nbsp;</span></td>
-              <td class="col-qty"><span class="cell-clip">&nbsp;</span></td>
-              <td class="col-amt"><span class="cell-clip">&nbsp;</span></td>
-              <td class="col-date"><span class="cell-clip">&nbsp;</span></td>
-              <td class="col-date"><span class="cell-clip">&nbsp;</span></td>
-              <td class="col-batch"><span class="cell-clip">&nbsp;</span></td>
-              <td class="col-factory"><span class="cell-clip">&nbsp;</span></td>
-              <td class="col-supplier"><span class="cell-clip">&nbsp;</span></td>
-            </tr>
-            <!-- 小计 / 总合计：三列（标签 | 数量：值 | 金额：值） -->
-            <tr class="inv-print-subtotal-row">
-              <td colspan="4" class="td-left">小计:</td>
-              <td colspan="4" class="td-left nowrap"><span class="cell-clip">数量：{{ page.qty }}</span></td>
-              <td colspan="6" class="td-left nowrap"><span class="cell-clip">金额：{{ printAmt(page.amt) }}</span></td>
-            </tr>
-            <tr v-if="pageIdx === printPages.length - 1" class="inv-print-total-row">
-              <td colspan="4" class="td-left">总合计:</td>
-              <td colspan="4" class="td-left nowrap"><span class="cell-clip">数量：{{ printTotalQty }}</span></td>
-              <td colspan="6" class="td-left nowrap"><span class="cell-clip">金额：{{ printAmt(printTotalAmt) }}</span></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
   </div>
 </template>
 
 <script>
 import { listInventory } from "@/api/warehouse/inventory";
 import { exportWarehouseInventoryDetailStyledXlsx } from "@/utils/departmentOutSummaryExport";
-import { PRINT_FONT_EXTRA_STYLE } from "@/utils/printFont";
 import { getUserUiConfig, saveUserUiConfig } from "@/api/system/userUiConfig";
 import SelectWarehouse from "@/components/SelectModel/SelectWarehouse";
 import SelectWarehouseCategory from "@/components/SelectModel/SelectWarehouseCategory";
@@ -973,11 +892,6 @@ export default {
       total: 0,
       // 库存明细表格数据
       inventoryList: [],
-      /** 打印用全量明细（与当前查询条件一致） */
-      printRows: [],
-      printTitleDate: '',
-      /** 每页明细行数（A4 纵向约 36 行 + 小计刚好） */
-      printRowsPerPage: 36,
       totalInfo: {
         totalAmt: 0,
         totalQty: 0
@@ -1126,34 +1040,6 @@ export default {
         return "该仓库无库存明细";
       }
       return "暂无数据";
-    },
-    printTotalQty() {
-      return (this.printRows || []).reduce((s, r) => s + Number(r.qty || 0), 0);
-    },
-    printTotalAmt() {
-      return (this.printRows || []).reduce((s, r) => s + Number(r.amt || 0), 0);
-    },
-    /** 打印分页：含序号、空行填充（末页不补空行，小计紧贴最后一条数据）、本页小计 */
-    printPages() {
-      const rows = this.printRows || [];
-      const size = Math.max(1, Number(this.printRowsPerPage) || 36);
-      const pages = [];
-      for (let i = 0; i < rows.length; i += size) {
-        const chunk = rows.slice(i, i + size);
-        const items = chunk.map((row, j) => ({
-          row,
-          serial: i + j + 1
-        }));
-        const isLast = i + size >= rows.length;
-        pages.push({
-          items,
-          // 中间页不足 36 行时用空行撑满；末页不补空行，小计紧跟最后一条数据
-          emptyCount: isLast ? 0 : Math.max(0, size - chunk.length),
-          qty: chunk.reduce((s, r) => s + Number(r.qty || 0), 0),
-          amt: chunk.reduce((s, r) => s + Number(r.amt || 0), 0)
-        });
-      }
-      return pages;
     },
   },
   created() {
@@ -1758,7 +1644,7 @@ export default {
         this.loading = false;
       }
     },
-    /** 打印当前查询条件下全部明细（指定列，A4 纵向） */
+    /** 拉取全量明细后进入打印预览页（可切换纵向/横向模板） */
     async handlePrint() {
       const requestParams = this.buildListQueryParams({
         pageNum: 1,
@@ -1773,90 +1659,19 @@ export default {
           return;
         }
         const now = new Date();
-        this.printTitleDate = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
-        this.printRows = rows;
-        await this.$nextTick();
-        const el = this.$refs.inventoryPrintRef;
-        if (!el) {
-          this.$message && this.$message.error('打印区域未就绪');
-          return;
-        }
-        // 不锁定纸张方向：仅设边距，Chrome 打印对话框可选手动纵向/横向
-        this.$print(el, {
-          injectPageSize: false,
-          pageMargin: '6mm',
-          waitForAssets: true,
-          beforePrintDelay: 360,
-          extraStyle: PRINT_FONT_EXTRA_STYLE +
-            /* size:auto 覆盖其它页拷贝进来的 landscape，恢复「方向」选项 */
-            '@page{size:auto!important;margin:6mm!important}' +
-            '@media print{@page{size:auto!important;margin:6mm!important}}' +
-            'html,body{margin:0!important;padding:0!important;background:#fff!important;color:#000!important;width:auto!important}' +
-            '.inventory-detail-print-root{position:static!important;left:auto!important;top:auto!important;width:100%!important;max-width:100%!important;height:auto!important;overflow:visible!important;background:#fff!important}' +
-            '.inv-print-page{width:100%;color:#000;box-sizing:border-box;page-break-after:always;break-after:page}' +
-            '.inv-print-page:last-child{page-break-after:auto;break-after:auto}' +
-            '.inv-print-head{position:relative;margin:0 0 6px;min-height:28px}' +
-            '.inv-print-page-no{position:absolute;right:0;top:0;font-size:11px;line-height:1.4;font-weight:400}' +
-            '.inv-print-title{text-align:center;font-size:14px;font-weight:700;margin:0;line-height:1.6;padding:4px 48px 0}' +
-            '.inv-print-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8px;border:0.15pt solid #bbb}' +
-            '.inv-print-table th,.inv-print-table td{border:0.15pt solid #bbb;padding:3px 2px;vertical-align:middle;word-break:break-all}' +
-            /* 表头：#00B0F0 底 + 白字；打印保留背景色 */
-            '.inv-print-table th{font-weight:700;text-align:center;background:#00B0F0!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;padding:6px 2px;line-height:1.45;height:28px}' +
-            '.inv-print-table td{text-align:center;color:#000}' +
-            '.inv-print-table td.td-left{text-align:left}' +
-            '.inv-print-table tbody td .cell-clip{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.25;max-height:2.5em;overflow:hidden;word-break:break-all}' +
-            '.inv-print-table .col-idx{width:3%}' +
-            '.inv-print-table .col-wh{width:6%}' +
-            '.inv-print-table .col-code{width:8%}' +
-            '.inv-print-table .col-name{width:14%}' +
-            '.inv-print-table .col-speci{width:10%}' +
-            '.inv-print-table .col-unit{width:3.5%}' +
-            '.inv-print-table .col-price{width:5%}' +
-            '.inv-print-table .col-qty{width:5%}' +
-            '.inv-print-table .col-amt{width:5.5%}' +
-            '.inv-print-table .col-date{width:7%}' +
-            '.inv-print-table .col-batch{width:6%}' +
-            '.inv-print-table .col-factory{width:10%}' +
-            '.inv-print-table .col-supplier{width:10%}' +
-            '.inv-print-table th.col-price,.inv-print-table th.col-qty,.inv-print-table th.col-amt{text-align:center}' +
-            '.inv-print-table td.col-price,.inv-print-table td.col-qty,.inv-print-table td.col-amt{text-align:left}' +
-            '.inv-print-table .inv-print-empty-row td{height:22px}' +
-            '.inv-print-table .inv-print-subtotal-row td,.inv-print-table .inv-print-total-row td{font-weight:700}' +
-            '.inv-print-table .inv-print-subtotal-row td.nowrap,.inv-print-table .inv-print-total-row td.nowrap{white-space:nowrap}' +
-            '.inv-print-table .inv-print-subtotal-row td .cell-clip,.inv-print-table .inv-print-total-row td .cell-clip{-webkit-line-clamp:unset;max-height:none;overflow:visible;display:block;white-space:nowrap}'
-        });
+        const titleDate = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+        sessionStorage.setItem('spd_inventory_detail_print_payload', JSON.stringify({
+          rows,
+          titleDate
+        }));
+        const from = encodeURIComponent(this.$route.fullPath || '/');
+        this.$router.push({ path: '/print/inventory-detail', query: { from } });
       } catch (e) {
         console.error(e);
-        this.$message && this.$message.error('打印失败，请稍后重试');
+        this.$message && this.$message.error('打开打印预览失败，请稍后重试');
       } finally {
         this.loading = false;
       }
-    },
-    printUnitName(row) {
-      const m = row && row.material ? row.material : null;
-      if (!m) return '';
-      return (m.fdUnit && m.fdUnit.unitName) ||
-        (m.unit && (m.unit.unitName || m.unit.name)) ||
-        m.unitName ||
-        '';
-    },
-    printYmd(val) {
-      if (!val) return '';
-      return this.parseTime ? this.parseTime(val, '{y}-{m}-{d}') : String(val).slice(0, 10);
-    },
-    printPrice(val) {
-      if (val == null || val === '') return '';
-      if (this.$options.filters && this.$options.filters.formatPrice) {
-        return this.$options.filters.formatPrice(val);
-      }
-      return String(val);
-    },
-    printAmt(val) {
-      if (val == null || val === '') return '';
-      if (this.$options.filters && this.$options.filters.formatCurrency) {
-        return this.$options.filters.formatCurrency(val);
-      }
-      return String(val);
     },
   }
 
@@ -1945,18 +1760,20 @@ export default {
 .first-inventory-page .pagination-wrapper .pagination-summary {
   flex: 0 1 auto;
   min-width: 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 32px;
-  color: #606266;
+  /* 文字与明细表头同色 */
+  color: #404854 !important;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .first-inventory-page .pagination-wrapper .pagination-summary .summary-label {
   font-weight: 700;
+  color: #404854 !important;
 }
 .first-inventory-page .pagination-wrapper .pagination-summary .summary-num {
-  color: #f56c6c;
+  color: #f56c6c !important;
   font-weight: 600;
 }
 
@@ -2759,128 +2576,5 @@ export default {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-/* 打印区屏外隐藏，避免影响页面布局 */
-.inventory-detail-print-root {
-  position: fixed;
-  left: -10000px;
-  top: 0;
-  width: 210mm;
-  background: #fff;
-  color: #000;
-  z-index: -1;
-  pointer-events: none;
-}
-.inventory-detail-print-root .inv-print-page {
-  page-break-after: always;
-  break-after: page;
-}
-.inventory-detail-print-root .inv-print-page:last-child {
-  page-break-after: auto;
-  break-after: auto;
-}
-.inventory-detail-print-root .inv-print-head {
-  position: relative;
-  margin: 0 0 6px;
-  min-height: 28px;
-}
-.inventory-detail-print-root .inv-print-page-no {
-  position: absolute;
-  right: 0;
-  top: 0;
-  font-size: 11px;
-  line-height: 1.4;
-  font-weight: 400;
-}
-.inventory-detail-print-root .inv-print-title {
-  text-align: center;
-  font-size: 14px;
-  font-weight: 700;
-  margin: 0;
-  line-height: 1.6;
-  padding: 4px 48px 0;
-}
-.inventory-detail-print-root .inv-print-table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-  font-size: 8px;
-  border: 0.15pt solid #bbb;
-}
-.inventory-detail-print-root .inv-print-table th,
-.inventory-detail-print-root .inv-print-table td {
-  border: 0.15pt solid #bbb;
-  padding: 3px 2px;
-  vertical-align: middle;
-  word-break: break-all;
-}
-.inventory-detail-print-root .inv-print-table th {
-  font-weight: 700;
-  text-align: center;
-  padding: 6px 2px;
-  line-height: 1.45;
-  height: 28px;
-  background: #00B0F0 !important;
-  color: #fff !important;
-  -webkit-print-color-adjust: exact;
-  print-color-adjust: exact;
-}
-.inventory-detail-print-root .inv-print-table td {
-  text-align: center;
-}
-.inventory-detail-print-root .inv-print-table td.td-left {
-  text-align: left;
-}
-.inventory-detail-print-root .inv-print-table tbody td .cell-clip {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-height: 1.25;
-  max-height: 2.5em;
-  overflow: hidden;
-  word-break: break-all;
-}
-.inventory-detail-print-root .inv-print-table .col-idx { width: 3%; }
-.inventory-detail-print-root .inv-print-table .col-wh { width: 6%; }
-.inventory-detail-print-root .inv-print-table .col-code { width: 8%; }
-.inventory-detail-print-root .inv-print-table .col-name { width: 14%; }
-.inventory-detail-print-root .inv-print-table .col-speci { width: 10%; }
-.inventory-detail-print-root .inv-print-table .col-unit { width: 3.5%; }
-.inventory-detail-print-root .inv-print-table .col-price { width: 5%; }
-.inventory-detail-print-root .inv-print-table .col-qty { width: 5%; }
-.inventory-detail-print-root .inv-print-table .col-amt { width: 5.5%; }
-.inventory-detail-print-root .inv-print-table .col-date { width: 7%; }
-.inventory-detail-print-root .inv-print-table .col-batch { width: 6%; }
-.inventory-detail-print-root .inv-print-table .col-factory { width: 10%; }
-.inventory-detail-print-root .inv-print-table .col-supplier { width: 10%; }
-.inventory-detail-print-root .inv-print-table th.col-price,
-.inventory-detail-print-root .inv-print-table th.col-qty,
-.inventory-detail-print-root .inv-print-table th.col-amt {
-  text-align: center;
-}
-.inventory-detail-print-root .inv-print-table td.col-price,
-.inventory-detail-print-root .inv-print-table td.col-qty,
-.inventory-detail-print-root .inv-print-table td.col-amt {
-  text-align: left;
-}
-.inventory-detail-print-root .inv-print-table .inv-print-empty-row td {
-  height: 22px;
-}
-.inventory-detail-print-root .inv-print-table .inv-print-subtotal-row td,
-.inventory-detail-print-root .inv-print-table .inv-print-total-row td {
-  font-weight: 700;
-}
-.inventory-detail-print-root .inv-print-table .inv-print-subtotal-row td.nowrap,
-.inventory-detail-print-root .inv-print-table .inv-print-total-row td.nowrap {
-  white-space: nowrap;
-}
-.inventory-detail-print-root .inv-print-table .inv-print-subtotal-row td .cell-clip,
-.inventory-detail-print-root .inv-print-table .inv-print-total-row td .cell-clip {
-  -webkit-line-clamp: unset;
-  max-height: none;
-  overflow: visible;
-  display: block;
-  white-space: nowrap;
 }
 </style>

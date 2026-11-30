@@ -103,6 +103,12 @@ export const constantRoutes = [
     meta: { title: '高值条码打印' }
   },
   {
+    path: '/print/inventory-detail',
+    component: () => import('@/views/warehouse/inventory/InventoryDetailPrintPage'),
+    hidden: true,
+    meta: { title: '库存明细打印预览' }
+  },
+  {
     path: '/foundation/msun-probe',
     component: Layout,
     hidden: true,
