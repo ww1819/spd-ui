@@ -1,8 +1,8 @@
 <template>
     <!-- 添加或修改入库对话框 -->
-    <transition name="modal-fade">
+    <transition name="modal-fade" :duration="{ enter: 150, leave: 0 }">
       <div v-if="open" class="local-modal-mask" :class="{ 'is-nested-material-open': DialogDingdanComponentShow }">
-        <transition name="modal-zoom">
+        <transition name="modal-zoom" :duration="{ enter: 150, leave: 0 }">
           <div v-if="open" class="local-modal-content apply-modal-root-content" :class="{ 'is-nested-open': DialogDingdanComponentShow }">
         <div class="modal-header">
           <div class="modal-title">{{ title }}</div>

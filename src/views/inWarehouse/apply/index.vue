@@ -536,11 +536,17 @@ export default {
     }
   },
   created() {
-    this.getList(true);
+    // A2：不在 created 同步拉数，先让查询区/工具栏/表格壳完成首屏绘制
   },
   mounted() {
     window.addEventListener('resize', this.onApplyWindowResize);
     this.scheduleApplyLayoutRefresh();
+    // 下一帧再请求列表，保证页面壳先可见（表格本身 v-loading）
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList(true);
+      });
+    });
   },
   beforeDestroy() {
     window.removeEventListener('resize', this.onApplyWindowResize);
@@ -1056,10 +1062,14 @@ export default {
       let day = now.getDate();
       return year + "-" + month + "-" + day;
     },
-    // 取消按钮
+    // 取消按钮：先瞬时收起弹窗，再异步清空表单（避免关窗卡顿）
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -3138,28 +3148,31 @@ export default {
   border-radius: 5px !important;
 }
 
-/* 弹窗动画效果 */
-.modal-fade-enter-active, .modal-fade-leave-active {
-  transition: opacity 0.3s ease;
+/* 弹窗动画：打开保留短过渡；关闭瞬时（到货验收试点，避免关窗卡顿） */
+.modal-fade-enter-active {
+  transition: opacity 0.15s ease;
 }
-
+.modal-fade-leave-active {
+  transition: none !important;
+}
 .modal-fade-enter, .modal-fade-leave-to {
   opacity: 0;
 }
 
-.modal-zoom-enter-active, .modal-zoom-leave-active {
-  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+.modal-zoom-enter-active {
+  transition: all 0.15s cubic-bezier(0.25, 0.8, 0.25, 1);
   transform-origin: center center;
 }
-
+.modal-zoom-leave-active {
+  transition: none !important;
+  transform-origin: center center;
+}
 .modal-zoom-enter {
   opacity: 0;
-  transform: scale(0.3) translateY(-50px);
+  transform: scale(0.96) translateY(-8px);
 }
-
 .modal-zoom-leave-to {
   opacity: 0;
-  transform: scale(0.8);
 }
 
 /* 确保页面容器有相对定位，以便内部弹窗正确定位 */

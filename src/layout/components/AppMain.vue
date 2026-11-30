@@ -599,7 +599,12 @@
           </div>
       </div>
     </transition>
-    <transition name="fade-transform" mode="out-in" @after-enter="onRouteViewEntered">
+    <!-- 到货验收：取消 out-in + 0.5s 过渡，一点菜单就露页面壳；其它菜单仍用原动画 -->
+    <transition
+      :name="routeTransitionName"
+      :mode="routeTransitionMode"
+      @after-enter="onRouteViewEntered"
+    >
       <keep-alive :include="cachedViews">
         <router-view v-if="!$route.meta.link" :key="key" />
       </keep-alive>
@@ -770,6 +775,16 @@ export default {
     },
     key() {
       return this.$route.path
+    },
+    /** 仅到货验收关闭过渡，其它路由保持 fade-transform + out-in */
+    isInboundAcceptanceRoute() {
+      return this.isInboundAcceptanceTarget(this.$route)
+    },
+    routeTransitionName() {
+      return this.isInboundAcceptanceRoute ? '' : 'fade-transform'
+    },
+    routeTransitionMode() {
+      return this.isInboundAcceptanceRoute ? undefined : 'out-in'
     }
   },
   watch: {
@@ -851,6 +866,21 @@ export default {
       if (!menus.some(m => m.key === this.messageReminderCategory)) {
         this.$store.commit('app/SET_MESSAGE_REMINDER_CATEGORY', menus[0].key)
       }
+    },
+    /** 到货验收路由识别（标题 / 路径），仅用于首开加速试点 */
+    isInboundAcceptanceTarget(route) {
+      if (!route) return false
+      const title = (route.meta && route.meta.title) ? String(route.meta.title).trim() : ''
+      if (title === '到货验收') return true
+      const path = String(route.path || '').toLowerCase().replace(/\/+$/, '')
+      // 动态菜单常见路径含 inWarehouse/apply
+      if (path.indexOf('inwarehouse/apply') !== -1 || path.indexOf('in-warehouse/apply') !== -1) {
+        return true
+      }
+      if (path.endsWith('/apply') && path.indexOf('inwarehouse') !== -1) {
+        return true
+      }
+      return false
     },
     onRouteViewEntered() {
       scheduleMainContentScrollReset(this.$el)
