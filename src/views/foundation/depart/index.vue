@@ -307,17 +307,20 @@ export default {
     }
   },
   created() {
+    // A2：先露页面壳，树与列表延后
     this.treeSelectedKey = "root";
     this.queryParams.treeParentId = null;
-    this.refreshDeptTree().then(() => {
-      this.getList();
-    });
   },
   mounted() {
     this.$nextTick(() => {
       this.updateMainTableHeight();
       setTimeout(() => this.updateMainTableHeight(), 80);
       setTimeout(() => this.updateMainTableHeight(), 200);
+      requestAnimationFrame(() => {
+        this.refreshDeptTree().then(() => {
+          this.getList();
+        });
+      });
     });
     window.addEventListener('resize', this.updateMainTableHeight);
   },

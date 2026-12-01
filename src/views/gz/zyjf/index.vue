@@ -627,7 +627,12 @@ export default {
     };
   },
   mounted() {
-    this.handleQuery();
+    // A2：先画壳再拉列表
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.handleQuery();
+      });
+    });
   },
   methods: {
     /** 搜索按钮操作 */

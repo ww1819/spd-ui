@@ -253,14 +253,17 @@ export default {
     }
   },
   created() {
-    this.getList();
-    this.getAllWarehouseList();
+    // A2：与到货验收一致，不在 created 同步拉数
   },
   mounted() {
     this.$nextTick(() => {
       this.updateMainTableHeight();
       setTimeout(() => this.updateMainTableHeight(), 80);
       setTimeout(() => this.updateMainTableHeight(), 200);
+      requestAnimationFrame(() => {
+        this.getList();
+        this.getAllWarehouseList();
+      });
     });
     window.addEventListener('resize', this.updateMainTableHeight);
   },

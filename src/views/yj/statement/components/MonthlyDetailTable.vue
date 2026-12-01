@@ -226,7 +226,7 @@ export default {
   components: {SelectMaterial,SelectWarehouse,SelectSupplier,SelectWarehouseCategory,MaterialAutocomplete,RightToolbar},
   data() {
     return {
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       showSearch: true,
       moreSearchTypes: [],
       moreSearchOptions: [
@@ -273,12 +273,14 @@ export default {
     this.queryParams.beginDate = this.getStatDate();
     this.queryParams.endDate = this.getEndDate();
     this.onMoreSearchTypesChange();
-    this.getList();
   },
   mounted() {
     this.$nextTick(() => {
       this.updateTableHeight();
       setTimeout(() => this.updateTableHeight(), 80);
+      requestAnimationFrame(() => {
+        this.getList();
+      });
     });
     window.addEventListener('resize', this.updateTableHeight);
   },

@@ -223,7 +223,7 @@ export default {
   data() {
     return {
       // 遮罩层
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       DialogComponentShow: false,
       isShow: true,
       // 选中数组
@@ -305,7 +305,14 @@ export default {
   created() {
     this.moreSearchTypes = this.loadMoreSearchDefaults();
     this.onMoreSearchTypesChange();
-    this.getList();
+  },
+  mounted() {
+    // A2：先画壳再拉列表
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList();
+      });
+    });
   },
   methods: {
     resolveBillTypeByOrderType() {

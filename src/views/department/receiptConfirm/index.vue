@@ -204,7 +204,7 @@ export default {
   data() {
     return {
       // 遮罩层
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       // 选中数组
       ids: [],
       // 非单个禁用
@@ -277,12 +277,17 @@ export default {
     }
   },
   created() {
+    // A2：与到货验收一致，先露页面壳再拉列表
     this.mergeRouteQueryIntoSearch();
-    this.getList();
   },
   mounted() {
     window.addEventListener('resize', this.onApplyWindowResize);
     this.scheduleApplyLayoutRefresh();
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList();
+      });
+    });
   },
   beforeDestroy() {
     window.removeEventListener('resize', this.onApplyWindowResize);

@@ -357,12 +357,17 @@ export default {
     };
   },
   created() {
-    this.getList();
-    this.getUserList();
+    // A2：与到货验收一致，不在 created 同步拉数
   },
   mounted() {
     window.addEventListener('resize', this.onApplyWindowResize);
     this.scheduleApplyLayoutRefresh();
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList();
+        this.getUserList();
+      });
+    });
   },
   activated() {
     this.$nextTick(() => this.scheduleApplyLayoutRefresh());

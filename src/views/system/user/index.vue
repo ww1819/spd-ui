@@ -369,7 +369,7 @@ export default {
   data() {
     return {
       // 遮罩层
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       // 选中数组（当前页同步；跨页完整集合见 selectedRowMap）
       ids: [],
       /** 跨页勾选缓存：key 为 userId */
@@ -570,18 +570,22 @@ export default {
     }
   },
   created() {
-    this.getList();
-    this.getWorkgroupTree();
-    this.getWorkgroupList();
     this.getConfigKey("sys.user.initPassword").then(response => {
       this.initPassword = response.msg;
     });
     this.resolveOrganizationUnit();
-
   },
   mounted() {
     this.scheduleMainTableLayout();
     window.addEventListener('resize', this.onUserPageResize);
+    // A2：先画壳再拉列表/工作组
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList();
+        this.getWorkgroupTree();
+        this.getWorkgroupList();
+      });
+    });
   },
   beforeDestroy() {
     window.removeEventListener('resize', this.onUserPageResize);

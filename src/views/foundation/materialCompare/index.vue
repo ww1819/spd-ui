@@ -277,15 +277,17 @@ export default {
     };
   },
   created() {
-    this.getSupplierList();
-    // 默认显示全部供应商的产品
-    this.handleShowAll();
+    // A2：与到货验收一致，先露页面壳再拉对照数据
   },
   mounted() {
     this.$nextTick(() => {
       this.updateMainTableHeight();
       setTimeout(() => this.updateMainTableHeight(), 80);
       setTimeout(() => this.updateMainTableHeight(), 200);
+      requestAnimationFrame(() => {
+        this.getSupplierList();
+        this.handleShowAll();
+      });
     });
     window.addEventListener('resize', this.onMaterialCompareResize);
   },

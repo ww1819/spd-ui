@@ -519,11 +519,9 @@ export default {
     },
   },
   created() {
+    // A2：与到货验收一致，先画查询壳，再延后拉列配置与列表
     this.moreSearchTypes = this.loadMoreSearchDefaults();
     this.onMoreSearchTypesChange();
-    this.loadUserColumnConfig().finally(() => {
-      this.getList();
-    });
   },
   mounted() {
     listWarehouse().then((res) => {
@@ -532,6 +530,11 @@ export default {
     this.$nextTick(() => {
       this.updateTableHeight();
       setTimeout(() => this.updateTableHeight(), 80);
+      requestAnimationFrame(() => {
+        this.loadUserColumnConfig().finally(() => {
+          this.getList();
+        });
+      });
     });
     window.addEventListener('resize', this.updateTableHeight);
   },

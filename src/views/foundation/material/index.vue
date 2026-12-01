@@ -1263,20 +1263,24 @@ export default {
     };
   },
   created() {
-    // 每页超过 200 条时 Element 表格渲染会严重卡顿，统一回落
+    // A2：与到货验收一致，先画查询壳，再延后拉列配置与列表
     if (Number(this.queryParams.pageSize || 0) > 200) {
       this.queryParams.pageSize = 200;
     }
     this.moreSearchTypes = this.loadMoreSearchDefaults();
     this.onMoreSearchTypesChange(this.moreSearchTypes);
-    this.loadUserColumnConfig().finally(() => {
-      this.getList();
-    });
   },
   mounted() {
     this._materialJustMounted = true;
     this.bindMaterialLayoutObservers();
     this.scheduleMaterialLayoutRefresh();
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.loadUserColumnConfig().finally(() => {
+          this.getList();
+        });
+      });
+    });
   },
   /**
    * keep-alive 切回（方案甲）：保留筛选/勾选缓存。

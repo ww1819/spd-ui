@@ -189,7 +189,7 @@ export default {
   data() {
     return {
       // 遮罩层
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       // 选中数组
       ids: [],
       // 非单个禁用
@@ -276,10 +276,17 @@ export default {
     }
   },
   created() {
+    // A2：与到货验收一致，先画查询壳再拉列表
     this.moreSearchTypes = this.loadMoreSearchDefaults();
     this.onMoreSearchTypesChange();
-    this.getList();
-    this.getAllDepartmentList();
+  },
+  mounted() {
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList();
+        this.getAllDepartmentList();
+      });
+    });
   },
   methods: {
     /** 获取所有科室列表（用于左侧列表） */

@@ -289,8 +289,13 @@ export default {
     }
   },
   mounted() {
-    this.getList();
-    this.$nextTick(() => this.updateMainTableHeight());
+    // A2：与到货验收一致，先露页面壳再拉列表
+    this.$nextTick(() => {
+      this.updateMainTableHeight();
+      requestAnimationFrame(() => {
+        this.getList();
+      });
+    });
     window.addEventListener("resize", this.onWindowResize);
   },
   beforeDestroy() {

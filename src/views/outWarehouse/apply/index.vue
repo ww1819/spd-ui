@@ -511,12 +511,18 @@ export default {
     }
   },
   created() {
+    // A2：与到货验收一致，不在 created 同步拉数，先让查询区/工具栏/表格壳完成首屏绘制
     this.applyRouteRefBillQuery()
-    this.getList(true)
   },
   mounted() {
     window.addEventListener('resize', this.onApplyWindowResize);
     this.scheduleApplyLayoutRefresh();
+    // 下一帧再请求列表，保证页面壳先可见（表格本身 v-loading）
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList(true);
+      });
+    });
   },
   beforeDestroy() {
     window.removeEventListener('resize', this.onApplyWindowResize);
@@ -1310,6 +1316,9 @@ export default {
         stkInventoryId: null,
         kcNo: null,
         stockQty: src.stockQty,
+        // 引用仓库申请单/科室申购单时必须保留，否则 FIFO 重分配后丢失，关联表写不进、未引用页不过滤
+        whApplyEntryId: src.whApplyEntryId || null,
+        depPurApplyEntryId: src.depPurApplyEntryId || null,
         _manualBatch: false,
         _fifoGroupId: src._fifoGroupId
       }

@@ -257,7 +257,7 @@ export default {
   data() {
     return {
       // 遮罩层
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       DialogComponentShow: false,
       departmentValue: "",
       reverseDialogOpen: false,
@@ -377,12 +377,17 @@ export default {
     }
   },
   created() {
-    this.loadTenantDepartments();
-    this.getList();
+    // A2：与到货验收一致，不在 created 同步拉数
   },
   mounted() {
     window.addEventListener('resize', this.onApplyWindowResize);
     this.scheduleApplyLayoutRefresh();
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.loadTenantDepartments();
+        this.getList();
+      });
+    });
   },
   beforeDestroy() {
     window.removeEventListener('resize', this.onApplyWindowResize);

@@ -134,7 +134,7 @@ export default {
   data() {
     return {
       hisChargeFlatRow: true,
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       allSummaryRows: [],
       summaryList: [],
       total: 0,
@@ -194,14 +194,14 @@ export default {
       deep: true
     }
   },
-  created() {
-    this.getList();
-  },
-  mounted() {
+    mounted() {
     this.$nextTick(() => {
       this.syncTableScroll();
       this.updateTableHeight();
       setTimeout(() => this.updateTableHeight(), 80);
+      requestAnimationFrame(() => {
+        this.getList();
+      });
     });
     window.addEventListener('resize', this.updateTableHeight);
   },

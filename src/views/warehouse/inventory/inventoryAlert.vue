@@ -283,15 +283,18 @@ export default {
     }
   },
   created() {
+    // A2：与到货验收一致，先画查询壳，再延后拉列表
     this.moreSearchTypes = this.loadMoreSearchDefaults()
     this.onMoreSearchTypesChange()
     this.mergeRouteQueryToSearch()
-    this.getList()
   },
   mounted() {
     this.$nextTick(() => {
       this.updateTableHeight()
       setTimeout(() => this.updateTableHeight(), 80)
+      requestAnimationFrame(() => {
+        this.getList()
+      })
     })
     window.addEventListener('resize', this.updateTableHeight)
   },

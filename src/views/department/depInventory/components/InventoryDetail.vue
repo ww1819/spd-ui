@@ -412,13 +412,16 @@ export default {
     }
   },
   mounted() {
+    // A2：先画查询壳再拉列表
     this.moreSearchTypes = this.loadMoreSearchDefaults();
     this.mergeRouteQueryToSearch();
     this.onMoreSearchTypesChange();
-    this.getList();
     this.$nextTick(() => {
       this.updateTableHeight();
       setTimeout(() => this.updateTableHeight(), 80);
+      requestAnimationFrame(() => {
+        this.getList();
+      });
     });
     window.addEventListener('resize', this.updateTableHeight);
   },

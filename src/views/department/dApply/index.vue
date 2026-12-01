@@ -240,7 +240,7 @@ export default {
   data() {
     return {
       // 遮罩层
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       DialogComponentShow: false,
       warehouseValue: "",
       /** 库存选择弹窗：当前用于哪个表单（apply=科室申领明细，template=新增制单模板明细） */
@@ -542,7 +542,7 @@ export default {
     },
   },
   created() {
-    this.getList();
+    // A2：与到货验收一致，不在 created 同步拉数
   },
   mounted() {
     window.addEventListener('resize', this.onApplyWindowResize);
@@ -552,6 +552,11 @@ export default {
       if (that.templateDialogVisible) that.calcTemplateDetailTableHeight();
     };
     window.addEventListener('resize', this._templateDetailTableResize);
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList();
+      });
+    });
   },
   activated() {
     this.scheduleApplyLayoutRefresh();

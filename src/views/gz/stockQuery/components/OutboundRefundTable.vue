@@ -201,7 +201,7 @@ export default {
   },
   data() {
     return {
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       tableList: [],
       total: 0,
       ids: [],
@@ -222,14 +222,14 @@ export default {
         : String(amt)
     }
   },
-  created() {
-    this.getList()
-  },
-  mounted() {
+    mounted() {
     this.$nextTick(() => {
       this.syncTableScroll()
       this.updateTableHeight()
       setTimeout(() => this.updateTableHeight(), 80)
+      requestAnimationFrame(() => {
+        this.getList()
+      })
     })
     window.addEventListener('resize', this.updateTableHeight)
   },

@@ -164,7 +164,14 @@ export default {
     }
   },
   created() {
-    this.loadScmList()
+    // A2：与到货验收一致，先露页面壳再拉列表
+  },
+  mounted() {
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.loadScmList()
+      })
+    })
   },
   methods: {
     relationTagType(status) {

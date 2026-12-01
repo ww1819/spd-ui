@@ -627,9 +627,7 @@ export default {
     }
   },
   created() {
-    // 进入页面时：默认加载仓库列表和科室列表（科室按用户权限）
-    this.getWarehouseList();
-    this.getDepartmentList();
+    // A2：与到货验收一致，先露页面壳；仓库/科室列表延后
     // 不主动加载明细，等待用户选择仓库/科室后再查询
   },
   mounted() {
@@ -637,11 +635,12 @@ export default {
       this.updateMainTableHeight();
       setTimeout(() => this.updateMainTableHeight(), 80);
       setTimeout(() => this.updateMainTableHeight(), 200);
+      requestAnimationFrame(() => {
+        this.getWarehouseList();
+        this.getDepartmentList();
+      });
     });
     window.addEventListener('resize', this.updateMainTableHeight);
-    if (this.queryParams.fixedNumberType === '2' && this.departmentList.length === 0) {
-      this.getDepartmentList();
-    }
   },
   beforeDestroy() {
     window.removeEventListener('resize', this.updateMainTableHeight);

@@ -135,7 +135,7 @@ export default {
   data() {
     return {
       // 遮罩层
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       // 显示搜索条件
       showSearch: true,
       // 菜单表格树数据
@@ -194,7 +194,14 @@ export default {
     };
   },
   created() {
-    this.getList();
+    // A2：与到货验收一致，不在 created 同步拉数
+  },
+  mounted() {
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList();
+      });
+    });
   },
   computed: {
     /** 回显库中每条勾选态时强制父子不关联，避免仅父级勾选掩盖子级/按钮实际状态 */

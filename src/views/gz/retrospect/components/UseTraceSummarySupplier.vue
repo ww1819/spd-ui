@@ -113,7 +113,7 @@ export default {
   },
   data() {
     return {
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       summaryList: [],
       total: 0,
       totalInfo: {
@@ -143,14 +143,14 @@ export default {
       deep: true
     }
   },
-  created() {
-    this.getList();
-  },
-  mounted() {
+    mounted() {
     this.$nextTick(() => {
       this.syncTableScroll();
       this.updateTableHeight();
       setTimeout(() => this.updateTableHeight(), 80);
+      requestAnimationFrame(() => {
+        this.getList();
+      });
     });
     window.addEventListener('resize', this.updateTableHeight);
   },

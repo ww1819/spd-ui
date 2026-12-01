@@ -599,7 +599,7 @@
           </div>
       </div>
     </transition>
-    <!-- 到货验收：取消 out-in + 0.5s 过渡，一点菜单就露页面壳；其它菜单仍用原动画 -->
+    <!-- 入库/出库申请与审核、退货/退库申请与审核：取消 out-in + 0.5s 过渡，一点菜单就露页面壳 -->
     <transition
       :name="routeTransitionName"
       :mode="routeTransitionMode"
@@ -776,15 +776,15 @@ export default {
     key() {
       return this.$route.path
     },
-    /** 仅到货验收关闭过渡，其它路由保持 fade-transform + out-in */
-    isInboundAcceptanceRoute() {
-      return this.isInboundAcceptanceTarget(this.$route)
+    /** 库房高频操作页关闭过渡，其它路由保持 fade-transform + out-in */
+    isInstantOpenRoute() {
+      return this.isInstantOpenTarget(this.$route)
     },
     routeTransitionName() {
-      return this.isInboundAcceptanceRoute ? '' : 'fade-transform'
+      return this.isInstantOpenRoute ? '' : 'fade-transform'
     },
     routeTransitionMode() {
-      return this.isInboundAcceptanceRoute ? undefined : 'out-in'
+      return this.isInstantOpenRoute ? undefined : 'out-in'
     }
   },
   watch: {
@@ -867,17 +867,148 @@ export default {
         this.$store.commit('app/SET_MESSAGE_REMINDER_CATEGORY', menus[0].key)
       }
     },
-    /** 到货验收路由识别（标题 / 路径），仅用于首开加速试点 */
-    isInboundAcceptanceTarget(route) {
+    /** 首开加速路由识别（标题 / 路径）：库房高频页 + 基础资料维护页 */
+    isInstantOpenTarget(route) {
       if (!route) return false
       const title = (route.meta && route.meta.title) ? String(route.meta.title).trim() : ''
-      if (title === '到货验收') return true
-      const path = String(route.path || '').toLowerCase().replace(/\/+$/, '')
-      // 动态菜单常见路径含 inWarehouse/apply
-      if (path.indexOf('inwarehouse/apply') !== -1 || path.indexOf('in-warehouse/apply') !== -1) {
-        return true
+      const instantTitles = {
+        '到货验收': true,
+        '出库申请': true,
+        '出库审核': true,
+        '入库审核': true,
+        '退货申请': true,
+        '退货审核': true,
+        '退库申请': true,
+        '退库审核': true,
+        '库存查询': true,
+        '库存明细查询': true,
+        '库存汇总查询': true,
+        '进销存明细表': true,
+        '库存预警': true,
+        '有效期预警表': true,
+        '库存分布分析表': true,
+        '耗材产品维护': true,
+        '仓库维护': true,
+        '打印设置': true,
+        '科室维护': true,
+        '供应商维护': true,
+        '厂家维护': true,
+        '单位维护': true,
+        '主数据变更快照': true,
+        '耗材对照': true,
+        '定数监测': true,
+        '分类维护': true,
+        '财务分类维护': true,
+        '材料类别维护': true,
+        '库房分类维护': true,
+        '货位维护': true,
+        '18类重点耗材维护': true,
+        '收费项目维护': true,
+        '采购计划': true,
+        '采购计划审核': true,
+        '预测补货': true,
+        '订单审查': true,
+        '订单发布': true,
+        '采购报表综合查询': true,
+        '云平台编码绑定': true,
+        '平台供应商信息': true,
+        '调价申请': true,
+        '调价审核': true,
+        '调价报表查询': true,
+        '科室申领': true,
+        '申领单审核': true,
+        '科室领用明细': true,
+        '科室申购': true,
+        '申购单审核': true,
+        '科室采购表': true,
+        '收货确认': true,
+        '科室库存查询': true,
+        '科室库存预警设置': true,
+        '扫码消耗': true,
+        '科室批量消耗': true,
+        '患者收费查询': true,
+        '科室消耗追溯': true,
+        '盘点申请（科室）': true,
+        '盘点审核（科室）': true,
+        '科室盈亏处理': true,
+        '新品申购申请': true,
+        '新品申购审批': true,
+        '备货验收': true,
+        '备货出库': true,
+        '备货退库': true,
+        '备货退货': true,
+        '备货查询': true,
+        '高值科室库存查询': true,
+        '高值核销确认': true,
+        '高值追溯': true,
+        '住院高值扫码': true,
+        '高值扫描核销': true,
+        '跟台管理': true,
+        '高值备货库存': true,
+        '月结存初始化': true,
+        '月结存报表': true,
+        '结算申请': true,
+        '发票管理': true,
+        '结算审核': true,
+        '发票录入': true,
+        '仓库结算单': true,
+        '供应商结算单': true,
+        '财务结算汇总': true,
+        '卫材入出库汇总': true,
+        '用户管理': true,
+        '角色管理': true,
+        '菜单管理': true,
+        '工作组': true,
+        '操作日志': true,
+        '登录日志': true,
+        '字典管理': true,
+        '参数设置': true,
+        '数据备份管理': true,
+        'HIS计费自动处理': true
       }
-      if (path.endsWith('/apply') && path.indexOf('inwarehouse') !== -1) {
+      if (instantTitles[title]) return true
+      const path = String(route.path || '').toLowerCase().replace(/\/+$/, '')
+      const pathHits = [
+        'inwarehouse/apply', 'in-warehouse/apply',
+        'outwarehouse/apply', 'out-warehouse/apply',
+        'inwarehouse/audit', 'in-warehouse/audit',
+        'outwarehouse/audit', 'out-warehouse/audit',
+        'refundgoodsapply', 'refundgoodsaudit',
+        'refunddepotapply', 'refunddepotaudit',
+        'inwarehouse/refundgoods', 'outwarehouse/refunddepot',
+        'warehouse/inventory',
+        'foundation/material', 'foundation/warehouse', 'foundation/depart',
+        'foundation/supplier', 'foundation/factory', 'foundation/unit',
+        'foundation/mastersnapshot', 'foundation/materialcompare',
+        'foundation/financecategory', 'foundation/materialcategory',
+        'foundation/warehousecategory', 'foundation/location',
+        'foundation/focus18', 'foundation/chargeitem', 'foundation/scmsupplier',
+        'system/printsetting', 'monitoring/fixednumber', 'fixednumber',
+        'caigou/jihua', 'caigou/forecast', 'caigou/dingdan', 'caigou/shenhe',
+        'caigou/publish', 'caigou/report', 'caigou/scmbind', 'caigou/priceadjust',
+        'department/dapply', 'department/dapplyaudit', 'department/consumedetail',
+        'department/dpurchaseagg', 'department/dpurchaseaggaudit', 'department/purchasedetail',
+        'department/receiptconfirm', 'department/depinventory', 'department/inventorywarning',
+        'department/batchconsume', 'department/patientcharge', 'department/departmentconsumption',
+        'department/stocktaking', 'department/stocktakingaudit', 'department/deptprofitloss',
+        'department/newproductapply', 'department/newproductaudit',
+        'gzorder/apply', 'gzorder/audit', 'gzorder/refund', 'gzorder/goodsapply', 'gzorder/goodsaudit',
+        'gzorder/follow', 'gz/stockquery', 'gz/depotinventory', 'gz/retrospect',
+        'gz/highchargeconfirm', 'gz/highchargescan', 'gz/zyjf',
+        'gzdepartment/gzdepinventory',
+        'yj/init', 'yj/statement', 'settlement/apply', 'settlement/audit',
+        'finance/invoice', 'fp/init', 'finance/whsettlement', 'finance/suppsettlement',
+        'finance/settlementsummary', 'finance/medicalstocksummary',
+        'system/user', 'system/role', 'system/menu', 'system/post',
+        'monitor/operlog', 'monitor/logininfor',
+        'system/dict', 'system/config', 'system/databackup',
+        'material/system/billingsetting', 'billingsetting'
+      ]
+      for (let i = 0; i < pathHits.length; i++) {
+        if (path.indexOf(pathHits[i]) !== -1) return true
+      }
+      if ((path.endsWith('/apply') || path.endsWith('/audit')) &&
+        (path.indexOf('inwarehouse') !== -1 || path.indexOf('outwarehouse') !== -1)) {
         return true
       }
       return false

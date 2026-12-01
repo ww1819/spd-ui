@@ -267,7 +267,7 @@ export default {
   data() {
     return {
       // 遮罩层
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       DialogComponentShow: false,
       supplierValue: "",
       isShow: true,
@@ -443,13 +443,18 @@ export default {
   },
   created() {
     this.setOrderTypeByRoute();
-    this.getList();
     this.getUserList();
     window.addEventListener('beforeunload', this.handleBeforeUnload);
   },
   mounted() {
     window.addEventListener('resize', this.onApplyWindowResize);
     this.scheduleApplyLayoutRefresh();
+    // A2：先画壳再拉列表
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList();
+      });
+    });
   },
   activated() {
     // keep-alive 切回：重算列表高度，避免表格布局错乱

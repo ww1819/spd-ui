@@ -266,7 +266,7 @@ export default {
   data() {
     return {
       // 遮罩层
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       DialogComponentShow: false,
       isShow: true,
       modalObj: {
@@ -487,11 +487,16 @@ export default {
   created() {
     this.setOrderTypeByRoute();
     this.loadUserOptions();
-    this.getList();
   },
   mounted() {
     window.addEventListener('resize', this.onApplyWindowResize);
     this.scheduleApplyLayoutRefresh();
+    // A2：先画壳再拉列表
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList();
+      });
+    });
   },
   activated() {
     // keep-alive 切回：仅重算表格高度，不重新拉数，保留查询条件与列表

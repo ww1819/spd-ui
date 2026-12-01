@@ -341,7 +341,7 @@ export default {
   data() {
     return {
       // 遮罩层
-      loading: true,
+      loading: false,
       DialogComponentShow: false,
       supplierValue: "",
       isShow: true,
@@ -445,23 +445,32 @@ export default {
       applyDetailDialogVisible: false,
       applyDetailList: [],
       applyBillNoDialogVisible: false,
-      applyBillHeaderList: []
-,
+      applyBillHeaderList: [],
       _lastSidebarNavTick: null
     };
   },
   created() {
-    console.time('[Plan] created->getList');
-    this.getList(true);
-    this.getUserList();
-    console.timeEnd('[Plan] created->getList');
+    // A2：与到货验收一致，不在 created 同步拉数
   },
   mounted() {
-    this.debouncedQuery = this.$_.debounce(() => {
-      this.handleQuery();
-    }, 300);
     window.addEventListener('resize', this.onApplyWindowResize);
     this.scheduleApplyLayoutRefresh();
+    // 先拉列表，再挂 debounce，避免 $_ 异常导致 getList 永远不执行、loading 卡住
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList(true);
+        this.getUserList();
+      });
+    });
+    try {
+      if (this.$_ && typeof this.$_.debounce === 'function') {
+        this.debouncedQuery = this.$_.debounce(() => {
+          this.handleQuery();
+        }, 300);
+      }
+    } catch (e) {
+      // ignore
+    }
   },
   beforeDestroy() {
     window.removeEventListener('resize', this.onApplyWindowResize);

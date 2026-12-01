@@ -158,7 +158,7 @@ export default {
       /** 参数 hc.login.defaultCustomerId 下拉：耗材启用客户 */
       customerHcOptions: [],
       // 遮罩层
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       // 选中数组
       ids: [],
       // 非单个禁用
@@ -226,7 +226,6 @@ export default {
     };
   },
   created() {
-    this.getList();
     this.loadHcCustomerOptions();
   },
   mounted() {
@@ -234,6 +233,9 @@ export default {
       this.updateMainTableHeight();
       requestAnimationFrame(() => this.updateMainTableHeight());
       [50, 120, 300].forEach((ms) => setTimeout(() => this.updateMainTableHeight(), ms));
+      requestAnimationFrame(() => {
+        this.getList();
+      });
     });
     window.addEventListener("resize", this.updateMainTableHeight);
   },

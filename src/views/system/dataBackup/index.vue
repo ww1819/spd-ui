@@ -89,7 +89,14 @@ export default {
     }
   },
   created() {
-    this.load()
+    // A2：与到货验收一致，不在 created 同步拉数
+  },
+  mounted() {
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.load()
+      })
+    })
   },
   methods: {
     checkPermi,
