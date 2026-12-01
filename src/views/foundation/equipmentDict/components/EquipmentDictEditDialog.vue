@@ -1,5 +1,5 @@
 <template>
-    <div v-if="open" class="local-modal-mask">
+    <div v-show="open" class="local-modal-mask">
       <div class="local-modal-content equipmentDict-modal-content">
         <div class="modal-header">
           <div class="modal-title">{{ title }}</div>

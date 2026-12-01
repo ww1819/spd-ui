@@ -189,7 +189,11 @@
     </el-row>
 
     <!-- 页面内容区内右侧抽屉（不挂到 body，避免盖住顶栏/侧栏） -->
-    <DepartEditDialog v-if="open" />
+    <!-- 方案 A：常驻挂载 + v-show；关闭/X/取消统一瞬时隐藏 -->
+    <DepartEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
     <DepartUploadDialog v-if="upload.open" />
     <DepartPreviewDialog v-if="importPreview.visible" />
     <DepartChangeLogDialog v-if="changeLog.open" />
@@ -245,6 +249,8 @@ export default {
       mainTableHeight: 400,
       title: "",
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       queryParams: {
         pageNum: 1,
         pageSize: 10,
@@ -307,17 +313,22 @@ export default {
     }
   },
   created() {
+    // A2：先露页面壳，树与列表延后
     this.treeSelectedKey = "root";
     this.queryParams.treeParentId = null;
-    this.refreshDeptTree().then(() => {
-      this.getList();
-    });
   },
   mounted() {
     this.$nextTick(() => {
       this.updateMainTableHeight();
       setTimeout(() => this.updateMainTableHeight(), 80);
       setTimeout(() => this.updateMainTableHeight(), 200);
+      requestAnimationFrame(() => {
+        this.refreshDeptTree().then(() => {
+          this.getList();
+          // 列表出来后空闲预挂载编辑抽屉，避免首次点新增/修改同步 import+挂载卡顿
+          this.prefetchEditDialog();
+        });
+      });
     });
     window.addEventListener('resize', this.updateMainTableHeight);
   },
@@ -325,6 +336,20 @@ export default {
     window.removeEventListener('resize', this.updateMainTableHeight);
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/DepartEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
     /** 明细框高度：底边对齐左侧科室树 */
     updateMainTableHeight() {
       const panel = this.$refs.tablePanel;
@@ -480,9 +505,28 @@ export default {
         this.total = 0;
       });
     },
+    /** 打开编辑弹窗：已预挂载则瞬时显示；未预挂载则先挂再下一帧显示 */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
+    // 取消/关闭/X：先藏再异步 reset（方案 A）
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     reset() {
       this.form = {
@@ -564,9 +608,12 @@ export default {
         return;
       }
       this.reset();
-      this.open = true;
       this.title = "添加科室";
-      this.$nextTick(() => this.rebuildParentTreeselectOptions());
+      this.showEditDialog();
+      // 树选项重建放到显示之后，避免与首开挂载抢主线程
+      this.$nextTick(() => {
+        requestAnimationFrame(() => this.rebuildParentTreeselectOptions());
+      });
     },
     handleUpdate(row) {
       this.reset();
@@ -580,9 +627,11 @@ export default {
         if (!this.form.status) {
           this.$set(this.form, 'status', '1');
         }
-        this.open = true;
         this.title = "修改科室";
-        this.$nextTick(() => this.rebuildParentTreeselectOptions());
+        this.showEditDialog();
+        this.$nextTick(() => {
+          requestAnimationFrame(() => this.rebuildParentTreeselectOptions());
+        });
       });
     },
     submitForm() {

@@ -119,7 +119,7 @@
         </template>
       </el-table-column>
       <el-table-column label="仓库" align="center" prop="warehouse.name" width="120" show-overflow-tooltip resizable />
-      <el-table-column label="科室" align="center" prop="department.name" width="120" show-overflow-tooltip resizable />
+      <el-table-column label="科室" align="center" prop="department.name" width="120" show-overflow-tooltip resizable label-class-name="list-th-accent" />
       <el-table-column label="制单人" align="center" width="120" show-overflow-tooltip resizable>
         <template slot-scope="scope">
           <span>{{ scope.row.createrPersonName || (scope.row.user && (scope.row.user.nickName || scope.row.user.userName)) || '--' }}</span>
@@ -136,7 +136,7 @@
           <dict-tag :options="dict.type.urgency_level" :value="scope.row.urgencyLevel"/>
         </template>
       </el-table-column>
-      <el-table-column label="总金额" align="center" prop="totalAmount" width="120" show-overflow-tooltip resizable>
+      <el-table-column label="总金额" align="center" prop="totalAmount" width="120" show-overflow-tooltip resizable label-class-name="list-th-accent">
         <template slot-scope="scope">
           <span v-if="scope.row.totalAmount && parseFloat(scope.row.totalAmount) > 0">¥{{ scope.row.totalAmount | formatCurrency }}</span>
           <span v-else>--</span>
@@ -184,7 +184,11 @@
 
     <div class="apply-pagination-wrap apply-pager-bar" ref="paginationWrap">
       <div class="pagination-summary">
-        <span class="summary-label">合计：</span>总金额: {{ listTotalAmtFormatted }}，当前页金额: {{ pageTotalAmtFormatted }}
+        <span class="summary-label">合计：</span>
+        <span class="summary-text">总金额:</span>
+        <span class="summary-amt">{{ listTotalAmtFormatted }}</span>
+        <span class="summary-text">，当前页金额:</span>
+        <span class="summary-amt">{{ pageTotalAmtFormatted }}</span>
       </div>
       <pagination
         :total="total"
@@ -196,7 +200,10 @@
     </div>
 
     <!-- 申购单审核对话框 -->
-    <DPurchaseAuditEditDialog v-if="open" />
+    <DPurchaseAuditEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
   </div>
 </template>
 
@@ -245,6 +252,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       // 查询参数
       queryParams: {
         pageNum: 1,
@@ -288,6 +297,9 @@ export default {
     }
   },
   created() {
+    this.$nextTick(() => {
+      this.prefetchEditDialog();
+    });
     this.moreSearchTypes = this.loadMoreSearchDefaults();
     this.applyRoutePurchaseBillQuery();
     this.onMoreSearchTypesChange();
@@ -305,6 +317,34 @@ export default {
     }
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/DPurchaseAuditEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     /** 消息提醒双击等：路由带入申购单号 */
     applyRoutePurchaseBillQuery() {
       const ref = this.$route.query && this.$route.query.purchaseBillNo
@@ -357,7 +397,11 @@ export default {
     // 取消按钮
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -454,7 +498,7 @@ export default {
       getPurchaseAudit(id).then(response => {
         this.form = response.data;
         this.depPurchaseApplyEntryList = response.data.depPurchaseApplyEntryList || [];
-        this.open = true;
+        this.showEditDialog();
 
         if(response.data.purchaseBillStatus == 1){
           this.form.purchaseBillStatus = '1';
@@ -724,7 +768,9 @@ export default {
 }
 
 ::v-deep .close-btn:hover{
-  background: rgba(0, 0, 0, 0.1);
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 
 ::v-deep .modal-footer{
@@ -1243,6 +1289,15 @@ export default {
   font-family: 'Roboto', sans-serif !important;
 }
 
+/* 明细框「科室 / 总金额」表头色（须在通用表头色之后） */
+html body .app-container.d-purchase-audit-page .apply-main-table th.list-th-accent,
+html body .app-container.d-purchase-audit-page .apply-main-table th.list-th-accent.el-table__cell,
+html body .app-container.d-purchase-audit-page .apply-main-table th.list-th-accent .cell,
+html body .app-container.d-purchase-audit-page > .apply-table-panel > .el-table th.list-th-accent,
+html body .app-container.d-purchase-audit-page > .apply-table-panel > .el-table th.list-th-accent .cell {
+  color: #513AEF !important;
+}
+
 /* 翻页：合计在左、分页在右；覆盖 ruoyi 绝对定位分页 */
 .app-container.d-purchase-audit-page .apply-table-panel {
   display: flex;
@@ -1282,9 +1337,15 @@ export default {
   position: relative;
 }
 
-.app-container.d-purchase-audit-page .apply-pagination-wrap .pagination-summary .summary-label {
+.app-container.d-purchase-audit-page .apply-pagination-wrap .pagination-summary .summary-label,
+.app-container.d-purchase-audit-page .apply-pagination-wrap .pagination-summary .summary-text {
   font-weight: 600;
-  color: #303133 !important;
+  color: #606266 !important;
+}
+
+.app-container.d-purchase-audit-page .apply-pagination-wrap .pagination-summary .summary-amt {
+  color: #f56c6c !important;
+  font-weight: 600;
 }
 
 .app-container.d-purchase-audit-page .apply-pagination-wrap .pagination-container {

@@ -118,7 +118,10 @@
       @pagination="getList"
     />
 
-    <HisExternalDbEditDialog v-if="open" />
+    <HisExternalDbEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
   </div>
 </template>
 
@@ -145,6 +148,8 @@ export default {
       dataList: [],
       title: '',
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       queryParams: {
         pageNum: 1,
         pageSize: 10,
@@ -171,11 +176,42 @@ export default {
     }
   },
   created() {
+    this.$nextTick(() => {
+      this.prefetchEditDialog();
+    });
     this.moreSearchTypes = this.loadMoreSearchDefaults()
     this.onMoreSearchTypesChange()
     this.getList()
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/HisExternalDbEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     getList() {
       this.loading = true
       const params = { ...this.queryParams }
@@ -219,7 +255,7 @@ export default {
     },
     handleAdd() {
       this.reset()
-      this.open = true
+      this.showEditDialog()
       this.title = '新增 HIS 外联库'
     },
     handleUpdate(row) {
@@ -227,7 +263,7 @@ export default {
       const tenantId = row && row.tenantId ? row.tenantId : this.ids[0]
       getHisExternalDb(tenantId).then(res => {
         this.form = { ...res.data, _editMode: true, password: '' }
-        this.open = true
+        this.showEditDialog()
         this.title = '修改 HIS 外联库'
       })
     },

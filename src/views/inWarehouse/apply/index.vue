@@ -137,10 +137,11 @@
         resizable
         sortable
         class-name="apply-col-supplier"
+        label-class-name="list-th-accent"
         :sort-method="(a,b)=>sortByNested(a,b,'supplier.name')"
       />
-      <el-table-column label="仓库" align="center" prop="warehouse.name" width="120" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')"/>
-      <el-table-column label="金额" align="center" prop="totalAmount" width="110" show-overflow-tooltip resizable sortable>
+      <el-table-column label="仓库" align="center" prop="warehouse.name" width="120" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')"/>
+      <el-table-column label="金额" align="center" prop="totalAmount" width="110" show-overflow-tooltip resizable sortable label-class-name="list-th-accent">
         <template slot-scope="scope">
           <span v-if="scope.row.totalAmount">{{ scope.row.totalAmount | formatCurrency}}</span>
           <span v-else>--</span>
@@ -253,7 +254,11 @@
       style="padding: 8px 14px; margin: 0; box-sizing: border-box;"
     >
       <div class="pagination-summary">
-        <span class="summary-label">合计：</span>总金额: {{ listTotalAmtFormatted }}，当前页金额: {{ pageTotalAmtFormatted }}
+        <span class="summary-label">合计：</span>
+        <span class="summary-text">总金额:</span>
+        <span class="summary-amt">{{ listTotalAmtFormatted }}</span>
+        <span class="summary-text">，当前页金额:</span>
+        <span class="summary-amt">{{ pageTotalAmtFormatted }}</span>
       </div>
       <pagination
         :total="total"
@@ -265,7 +270,14 @@
     </div>
     </div>
 
-    <InWarehouseApplyEditDialog v-if="open" :key="editDialogKey" :title="title" :action="action" />
+    <!-- 方案 A：常驻挂载 + v-show，关窗先藏再异步 reset，避免 v-if 同步拆大树卡顿 -->
+    <InWarehouseApplyEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+      :key="editDialogKey"
+      :title="title"
+      :action="action"
+    />
 
     <!-- 与出库申请 CK-添加明细 一致：页面级弹窗，标题贴顶 -->
     <SelectMaterialFilter
@@ -433,6 +445,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载，关闭只用 open/v-show 隐藏
+      editDialogMounted: false,
       // 弹窗实例 key：新增单据时原地重挂，避免 open=false 后关死
       editDialogKey: 0,
       //是否显示
@@ -536,11 +550,17 @@ export default {
     }
   },
   created() {
-    this.getList(true);
+    // A2：不在 created 同步拉数，先让查询区/工具栏/表格壳完成首屏绘制
   },
   mounted() {
     window.addEventListener('resize', this.onApplyWindowResize);
     this.scheduleApplyLayoutRefresh();
+    // 下一帧再请求列表，保证页面壳先可见（表格本身 v-loading）
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList(true);
+      });
+    });
   },
   beforeDestroy() {
     window.removeEventListener('resize', this.onApplyWindowResize);
@@ -567,6 +587,21 @@ export default {
     }
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/InWarehouseApplyEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     onApplyWindowResize() {
       this.updateMainTableHeight();
     },
@@ -1056,10 +1091,27 @@ export default {
       let day = now.getDate();
       return year + "-" + month + "-" + day;
     },
-    // 取消按钮
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+    // 取消按钮：v-show 瞬时隐藏，再异步清空表单（不销毁弹窗实例）
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -1273,6 +1325,7 @@ export default {
     handleQuery() {
       this.queryParams.pageNum = 1;
       this.getList();
+          this.prefetchEditDialog();
     },
     /** 重置按钮操作 */
     resetQuery() {
@@ -1397,7 +1450,7 @@ export default {
         console.log('处理后的明细列表:', this.stkIoBillEntryList);
         console.log('处理后的明细列表长度:', this.stkIoBillEntryList.length);
 
-        this.open = true;
+        this.showEditDialog();
         this.action = false;
         this.form.billStatus = '2';
         this.form.billType = '101';
@@ -1523,7 +1576,7 @@ export default {
     /** 新增按钮操作 */
     handleAdd() {
       this.reset();
-      this.open = true;
+      this.showEditDialog();
       this.form.billStatus = '1';
       this.form.billType = '101';
       //操作人
@@ -1531,6 +1584,11 @@ export default {
       var userId = this.$store.state.user.userId;
       this.form.createBy = userId;
       this.form.createrName = userName;
+      // 默认仓库：取用户管理中维护的默认值；科室不自动带默认值，由用户自选
+      const defaultWarehouseId = this.$store.getters.defaultWarehouseId || this.$store.state.user.defaultWarehouseId;
+      if (defaultWarehouseId != null && defaultWarehouseId !== '') {
+        this.form.warehouseId = defaultWarehouseId;
+      }
       // 制单日期由后端自动设置为保存时间，无需前端设置
       this.title = "添加入库";
       this.action = true;
@@ -1546,7 +1604,7 @@ export default {
         const entries = response.data.stkIoBillEntryList || [];
         entries.forEach(r => this.initRowLongTermFlag(r));
         this.stkIoBillEntryList = entries;
-        this.open = true;
+        this.showEditDialog();
         this.title = "修改入库";
         this.action = true;
         this.$nextTick(() => this.refreshDetailSummary());
@@ -2157,7 +2215,9 @@ export default {
 }
 
 ::v-deep .close-btn:hover{
-  background: rgba(0, 0, 0, 0.1);
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 
 ::v-deep .modal-footer{
@@ -2218,9 +2278,14 @@ export default {
   color: #606266;
   line-height: 28px;
 }
-.apply-pager-bar .pagination-summary .summary-label {
+.apply-pager-bar .pagination-summary .summary-label,
+.apply-pager-bar .pagination-summary .summary-text {
   font-weight: 600;
-  color: #303133;
+  color: #606266;
+}
+.apply-pager-bar .pagination-summary .summary-amt {
+  color: #f56c6c;
+  font-weight: 600;
 }
 .apply-pager-bar .pagination-container {
   margin-top: 0 !important;
@@ -3121,28 +3186,31 @@ export default {
   border-radius: 5px !important;
 }
 
-/* 弹窗动画效果 */
-.modal-fade-enter-active, .modal-fade-leave-active {
-  transition: opacity 0.3s ease;
+/* 弹窗动画：打开保留短过渡；关闭瞬时（到货验收试点，避免关窗卡顿） */
+.modal-fade-enter-active {
+  transition: opacity 0.15s ease;
 }
-
+.modal-fade-leave-active {
+  transition: none !important;
+}
 .modal-fade-enter, .modal-fade-leave-to {
   opacity: 0;
 }
 
-.modal-zoom-enter-active, .modal-zoom-leave-active {
-  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+.modal-zoom-enter-active {
+  transition: all 0.15s cubic-bezier(0.25, 0.8, 0.25, 1);
   transform-origin: center center;
 }
-
+.modal-zoom-leave-active {
+  transition: none !important;
+  transform-origin: center center;
+}
 .modal-zoom-enter {
   opacity: 0;
-  transform: scale(0.3) translateY(-50px);
+  transform: scale(0.96) translateY(-8px);
 }
-
 .modal-zoom-leave-to {
   opacity: 0;
-  transform: scale(0.8);
 }
 
 /* 确保页面容器有相对定位，以便内部弹窗正确定位 */
@@ -3998,6 +4066,15 @@ html body .app-container.inWarehouse-apply-page .apply-main-table .el-table__fix
   vertical-align: middle !important;
   white-space: nowrap !important;
 }
+/* 明细框「供应商 / 仓库 / 金额」表头色（须在通用表头色之后） */
+html body .app-container.inWarehouse-apply-page .apply-main-table .el-table__header-wrapper th.list-th-accent,
+html body .app-container.inWarehouse-apply-page .apply-main-table .el-table__header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.inWarehouse-apply-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent,
+html body .app-container.inWarehouse-apply-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.inWarehouse-apply-page .apply-main-table .el-table__header-wrapper th.list-th-accent .cell,
+html body .app-container.inWarehouse-apply-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent .cell {
+  color: #513AEF !important;
+}
 /* 排序图标保持 Element 默认尺寸，靠 flex 与「序号」齐平（同耗材档案） */
 html body .app-container.inWarehouse-apply-page .apply-main-table .caret-wrapper {
   height: 34px !important;
@@ -4138,6 +4215,16 @@ html body .app-container.inWarehouse-apply-page .apply-pagination-wrap .paginati
   padding: 0 !important;
   line-height: 28px !important;
   flex: 1 1 auto !important;
+  color: #606266;
+}
+html body .app-container.inWarehouse-apply-page .apply-pagination-wrap .pagination-summary .summary-label,
+html body .app-container.inWarehouse-apply-page .apply-pagination-wrap .pagination-summary .summary-text {
+  font-weight: 600;
+  color: #606266 !important;
+}
+html body .app-container.inWarehouse-apply-page .apply-pagination-wrap .pagination-summary .summary-amt {
+  color: #f56c6c !important;
+  font-weight: 600;
 }
 /* 内层清零，避免 ruoyi/共享的 10px/14px、min-height:52 把下侧撑高 */
 html body .app-container.inWarehouse-apply-page .apply-pagination-wrap .pagination-container {

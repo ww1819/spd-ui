@@ -197,7 +197,11 @@
     </el-row>
 
     <!-- 添加或修改供应商对话框 -->
-    <SupplierEditDialog v-if="open" />
+    <!-- 方案 A：常驻挂载 + v-show；关闭/X/取消统一瞬时隐藏 -->
+    <SupplierEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
     <SupplierUploadDialog v-if="upload.open" />
     <SupplierPreviewDialog v-if="importPreview.visible" />
     <SupplierChangeLogDialog v-if="changeLog.open" />
@@ -246,6 +250,8 @@ export default {
       mainTableHeight: 400,
       title: "",
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       supplierTypeOptions: [
         { label: '耗材', value: '耗材' },
         { label: '设备', value: '设备' },
@@ -297,14 +303,18 @@ export default {
     }
   },
   created() {
-    this.getList();
-    this.getAllSupplierList();
+    // A2：与到货验收一致，不在 created 同步拉数
   },
   mounted() {
     this.$nextTick(() => {
       this.updateMainTableHeight();
       setTimeout(() => this.updateMainTableHeight(), 80);
       setTimeout(() => this.updateMainTableHeight(), 200);
+      requestAnimationFrame(() => {
+        this.getList();
+          this.prefetchEditDialog();
+        this.getAllSupplierList();
+      });
     });
     window.addEventListener('resize', this.updateMainTableHeight);
   },
@@ -312,6 +322,21 @@ export default {
     window.removeEventListener('resize', this.updateMainTableHeight);
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/SupplierEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     updateMainTableHeight() {
       const panel = this.$refs.tablePanel;
       if (!panel || !panel.getBoundingClientRect) return;
@@ -378,9 +403,28 @@ export default {
       }
       this.handleQuery();
     },
+    // 取消/关闭/X：先藏再异步 reset（方案 A）
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     reset() {
       this.form = {
@@ -508,7 +552,7 @@ export default {
       this.reset();
       this.form.supplierTypeList = ['耗材'];
       this.form.supplierType = '耗材';
-      this.open = true;
+      this.showEditDialog();
       this.isDisabled = false;
       this.title = "添加供应商";
       this.form.supplierStatus = '1';
@@ -540,7 +584,7 @@ export default {
             this.$set(this.form, 'supplierType', '');
           }
         }
-        this.open = true;
+        this.showEditDialog();
         this.isDisabled = true;
         this.title = "修改供应商";
       });

@@ -137,7 +137,10 @@
       </div>
     </div>
 
-    <JobEditDialog v-if="open" />
+    <JobEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
     <JobCronDialog v-if="openCron" />
     <JobViewDialog v-if="openView" />
   </div>
@@ -166,6 +169,8 @@ export default {
       jobList: [],
       title: "",
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       openView: false,
       openCron: false,
       expression: "",
@@ -202,6 +207,9 @@ export default {
     this.getList();
   },
   mounted() {
+    this.$nextTick(() => {
+      this.prefetchEditDialog();
+    });
     this.scheduleLayoutRefresh();
     window.addEventListener('resize', this.onWindowResize);
   },
@@ -209,6 +217,34 @@ export default {
     window.removeEventListener('resize', this.onWindowResize);
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/JobEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     onWindowResize() {
       this.updateMainTableHeight();
     },
@@ -255,7 +291,11 @@ export default {
     },
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     reset() {
       this.form = {
@@ -341,7 +381,7 @@ export default {
     },
     handleAdd() {
       this.reset();
-      this.open = true;
+      this.showEditDialog();
       this.title = "添加任务";
     },
     handleUpdate(row) {
@@ -349,7 +389,7 @@ export default {
       const jobId = row.jobId || this.ids;
       getJob(jobId).then(response => {
         this.form = response.data;
-        this.open = true;
+        this.showEditDialog();
         this.title = "修改任务";
       });
     },

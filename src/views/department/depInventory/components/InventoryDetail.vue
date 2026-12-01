@@ -144,6 +144,7 @@
         :height="tableHeight"
         :row-key="getDetailRowKey"
         :row-class-name="depInvRowClassName"
+        :header-cell-class-name="depInvHeaderCellClassName"
         border
         stripe
         @selection-change="handleSelectionChange"
@@ -155,14 +156,14 @@
             <span class="col-serial-center-text">{{ (queryParams.pageNum - 1) * queryParams.pageSize + scope.$index + 1 }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="产品编码" align="left" header-align="center" class-name="ctk-col-left" prop="material.code" width="145" min-width="130" show-overflow-tooltip resizable sortable :sort-method="sortByMaterialCode"/>
-        <el-table-column label="产品名称" align="left" header-align="center" class-name="ctk-col-left" prop="material.name" width="185" min-width="170" show-overflow-tooltip resizable sortable :sort-method="sortByMaterialName" />
+        <el-table-column label="产品编码" align="left" header-align="center" class-name="ctk-col-left" prop="material.code" width="145" min-width="130" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="sortByMaterialCode"/>
+        <el-table-column label="产品名称" align="left" header-align="center" class-name="ctk-col-left" prop="material.name" width="185" min-width="170" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="sortByMaterialName" />
         <el-table-column label="科室编码" align="left" header-align="center" class-name="ctk-col-left" prop="department.code" width="110" min-width="100" show-overflow-tooltip resizable sortable :sort-method="sortByDepartmentCode"/>
-        <el-table-column label="科室" align="left" header-align="center" class-name="ctk-col-left" prop="department.name" width="160" min-width="140" show-overflow-tooltip resizable sortable :sort-method="sortByDepartment"/>
+        <el-table-column label="科室" align="left" header-align="center" class-name="ctk-col-left" prop="department.name" width="160" min-width="140" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="sortByDepartment"/>
         <el-table-column label="规格" align="left" header-align="center" class-name="ctk-col-left" prop="material.speci" width="110" min-width="100" show-overflow-tooltip resizable sortable :sort-method="sortBySpeci"/>
         <el-table-column label="型号" align="left" header-align="center" class-name="ctk-col-left" prop="material.model" width="100" min-width="90" show-overflow-tooltip resizable sortable :sort-method="sortByModel"/>
         <el-table-column label="单位" align="left" header-align="center" class-name="ctk-col-left" prop="material.fdUnit.unitName" width="100" min-width="90" show-overflow-tooltip resizable sortable :sort-method="sortByUnit"/>
-        <el-table-column label="单价" align="center" prop="unitPrice" width="130" min-width="120" show-overflow-tooltip resizable sortable :sort-method="sortByUnitPrice">
+        <el-table-column label="单价" align="center" prop="unitPrice" width="130" min-width="120" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="sortByUnitPrice">
           <template slot-scope="scope">
             <span
               v-if="scope.row.unitPrice !== null && scope.row.unitPrice !== undefined && scope.row.unitPrice !== ''"
@@ -177,7 +178,7 @@
             <span v-else>--</span>
           </template>
         </el-table-column>
-        <el-table-column label="数量" align="center" prop="qty" width="110" min-width="100" show-overflow-tooltip resizable sortable :sort-method="sortByQty"/>
+        <el-table-column label="数量" align="center" prop="qty" width="110" min-width="100" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="sortByQty"/>
         <el-table-column
           v-if="listVariant === 'nearExpiry'"
           label="近效期天数"
@@ -193,20 +194,20 @@
             >{{ nearExpiryDaysRemaining(scope.row) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="金额" align="center" prop="amt" width="120" show-overflow-tooltip resizable>
+        <el-table-column label="金额" align="center" prop="amt" width="120" show-overflow-tooltip resizable label-class-name="list-th-accent">
           <template slot-scope="scope">
             <span v-if="scope.row.amt">{{ scope.row.amt | formatCurrency}}</span>
             <span v-else>--</span>
           </template>
         </el-table-column>
-        <el-table-column label="生产批号" align="left" header-align="center" class-name="ctk-col-left" prop="batchNumber" width="130" min-width="120" show-overflow-tooltip resizable sortable :sort-method="sortByBatchNumber"/>
-        <el-table-column label="生产日期" align="center" prop="beginDate" width="180" show-overflow-tooltip resizable>
+        <el-table-column label="生产批号" align="left" header-align="center" class-name="ctk-col-left" prop="batchNumber" width="130" min-width="120" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="sortByBatchNumber"/>
+        <el-table-column label="生产日期" align="center" prop="beginDate" width="180" show-overflow-tooltip resizable label-class-name="list-th-accent">
           <template slot-scope="scope">
             <span v-if="scope.row.beginDate">{{ parseTime(scope.row.beginDate, '{y}-{m}-{d}') }}</span>
             <span v-else>--</span>
           </template>
         </el-table-column>
-        <el-table-column label="有效期" align="center" prop="endDate" width="180" show-overflow-tooltip resizable>
+        <el-table-column label="有效期" align="center" prop="endDate" width="180" show-overflow-tooltip resizable label-class-name="list-th-accent">
           <template slot-scope="scope">
             <span v-if="scope.row.endDate">{{ parseTime(scope.row.endDate, '{y}-{m}-{d}') }}</span>
             <span v-else>--</span>
@@ -301,7 +302,15 @@
 
     <div class="pagination-wrapper">
       <div class="pagination-summary">
-        <span class="summary-label">合计：</span>总数量: {{ totalInfo.totalQty != null ? totalInfo.totalQty : 0 }}，总金额: {{ (totalInfo.totalAmt != null ? totalInfo.totalAmt : 0) | formatCurrency }}，当前页数量: {{ pageTotalQty }}，当前页金额: {{ pageTotalAmtFormatted }}
+        <span class="summary-label">合计：</span>
+        <span class="summary-text">总数量: </span>
+        <span class="summary-amt">{{ totalInfo.totalQty != null ? totalInfo.totalQty : 0 }}</span>
+        <span class="summary-text">，总金额: </span>
+        <span class="summary-amt">{{ (totalInfo.totalAmt != null ? totalInfo.totalAmt : 0) | formatCurrency }}</span>
+        <span class="summary-text">，当前页数量: </span>
+        <span class="summary-amt">{{ pageTotalQty }}</span>
+        <span class="summary-text">，当前页金额: </span>
+        <span class="summary-amt">{{ pageTotalAmtFormatted }}</span>
       </div>
       <div class="pagination-container">
         <el-pagination
@@ -412,13 +421,16 @@ export default {
     }
   },
   mounted() {
+    // A2：先画查询壳再拉列表
     this.moreSearchTypes = this.loadMoreSearchDefaults();
     this.mergeRouteQueryToSearch();
     this.onMoreSearchTypesChange();
-    this.getList();
     this.$nextTick(() => {
       this.updateTableHeight();
       setTimeout(() => this.updateTableHeight(), 80);
+      requestAnimationFrame(() => {
+        this.getList();
+      });
     });
     window.addEventListener('resize', this.updateTableHeight);
   },
@@ -458,6 +470,10 @@ export default {
     },
     getDetailRowKey(row) {
       return (row && row._rowKey) || '';
+    },
+    depInvHeaderCellClassName({ column }) {
+      const accentLabels = ['产品编码', '产品名称', '科室', '单价', '数量', '金额', '生产批号', '生产日期', '有效期'];
+      return column && accentLabels.indexOf(column.label) !== -1 ? 'list-th-accent' : '';
     },
     depInvRowClassName({ row }) {
       const key = this.getDetailRowKey(row);
@@ -820,6 +836,17 @@ export default {
   border-bottom-color: #e2e8f0 !important;
   height: 34px !important;
 }
+/* 指定列表头色：须压过本页 #334155 与全局 html body .el-table th > .cell */
+html body .app-container.first-inventory-page.dep-inv-query .dep-inv-main-table.el-table th.list-th-accent,
+html body .app-container.first-inventory-page.dep-inv-query .dep-inv-main-table.el-table th.list-th-accent.el-table__cell,
+html body .app-container.first-inventory-page.dep-inv-query .dep-inv-main-table.el-table th.list-th-accent > .cell,
+html body .app-container.first-inventory-page.dep-inv-query .dep-inv-main-table .el-table__header-wrapper th.list-th-accent,
+html body .app-container.first-inventory-page.dep-inv-query .dep-inv-main-table .el-table__header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.first-inventory-page.dep-inv-query .dep-inv-main-table .el-table__header-wrapper th.list-th-accent > .cell,
+html body .app-container.first-inventory-page.dep-inv-query .dep-inv-main-table .el-table__fixed-header-wrapper th.list-th-accent,
+html body .app-container.first-inventory-page.dep-inv-query .dep-inv-main-table .el-table__fixed-header-wrapper th.list-th-accent > .cell {
+  color: #513AEF !important;
+}
 .first-inventory-page .dep-inv-main-table .el-table__header th.gutter {
   background-color: #f1f5f9 !important;
 }
@@ -1120,5 +1147,14 @@ export default {
   display: block;
   width: 100%;
   text-align: center;
+}
+
+html body .app-container.first-inventory-page .pagination-wrapper .pagination-summary .summary-label,
+html body .app-container.first-inventory-page .pagination-wrapper .pagination-summary .summary-text {
+  color: #606266 !important;
+}
+html body .app-container.first-inventory-page .pagination-wrapper .pagination-summary .summary-amt {
+  color: #f56c6c !important;
+  font-weight: 600;
 }
 </style>

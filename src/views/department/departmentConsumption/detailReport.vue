@@ -594,14 +594,19 @@ export default {
     }
   },
   created() {
+    // A2：与到货验收一致，先画查询壳再拉列配置与列表
     this.moreSearchTypes = this.loadMoreSearchDefaults();
     this.onMoreSearchTypesChange();
-    this.loadUserColumnConfig().finally(() => {
-      this.getList();
-    });
   },
   mounted() {
     this.initDeptConsumeLayout();
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.loadUserColumnConfig().finally(() => {
+          this.getList();
+        });
+      });
+    });
   },
   methods: {
     stampRowKeys(rows) {

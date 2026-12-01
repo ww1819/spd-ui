@@ -1,8 +1,7 @@
 <template>
-    <transition name="modal-fade">
-      <div v-if="open" class="local-modal-mask">
-        <transition name="modal-zoom">
-          <div v-if="open" class="local-modal-content">
+    <!-- 方案 A：v-show 关窗瞬时隐藏，不拆 DOM -->
+      <div v-show="open" class="local-modal-mask">
+          <div class="local-modal-content">
             <div class="modal-header">
               <div class="modal-title">{{ title }}</div>
               <el-button icon="el-icon-close" size="small" circle @click="cancel" class="close-btn"></el-button>
@@ -124,9 +123,7 @@
               <el-button type="primary" class="spd-btn spd-btn--primary" @click="submitForm">确 定</el-button>
             </div>
           </div>
-        </transition>
       </div>
-    </transition>
 </template>
 
 <script>

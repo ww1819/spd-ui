@@ -136,7 +136,10 @@
     </div>
 
     <!-- 新增/修改 弹窗 -->
-    <WhSettlementEditDialog v-if="open" />
+    <WhSettlementEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
   </div>
 </template>
 
@@ -177,6 +180,8 @@ export default {
       multiple: true,
       selectedRow: null,
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       dialogTitle: '',
       form: {},
       formRef: null,
@@ -197,11 +202,19 @@ export default {
   created() {
     this.moreSearchTypes = this.loadMoreSearchDefaults()
     this.onMoreSearchTypesChange()
-    this.getList()
   },
   mounted() {
+    this.$nextTick(() => {
+      this.prefetchEditDialog();
+    });
     window.addEventListener('resize', this.onApplyWindowResize)
     this.scheduleApplyLayoutRefresh()
+    // A2：先画壳再拉列表
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList()
+      })
+    })
   },
   beforeDestroy() {
     window.removeEventListener('resize', this.onApplyWindowResize)
@@ -215,6 +228,34 @@ export default {
     }
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/WhSettlementEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     onApplyWindowResize() {
       this.updateMainTableHeight()
     },
@@ -302,7 +343,7 @@ export default {
       this.entryList = []
       this.extractDateRange = []
       this.dialogTitle = '新增仓库结算单'
-      this.open = true
+      this.showEditDialog()
     },
     handleUpdate(row) {
       const r = row || this.selectedRow
@@ -315,7 +356,7 @@ export default {
         this.form = { ...data }
         this.entryList = (data.entryList || []).map(e => ({ ...e }))
         this.dialogTitle = data.auditStatus === 1 ? '仓库结算单详情' : '修改仓库结算单'
-        this.open = true
+        this.showEditDialog()
       })
     },
     doExtractData() {

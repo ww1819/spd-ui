@@ -273,7 +273,7 @@ export default {
   components: {SelectWarehouse,WarehouseAutocomplete,RightToolbar,SelectWarehouseCategory},
   data() {
     return {
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       showSearch: true,
       moreSearchTypes: [],
       moreSearchOptions: [
@@ -307,7 +307,6 @@ export default {
   created() {
     this.moreSearchTypes = this.loadMoreSearchDefaults();
     this.onMoreSearchTypesChange();
-    this.getList();
   },
   mounted() {
     listWarehouse().then((res) => {
@@ -316,6 +315,9 @@ export default {
     this.$nextTick(() => {
       this.updateTableHeight();
       setTimeout(() => this.updateTableHeight(), 80);
+      requestAnimationFrame(() => {
+        this.getList();
+      });
     });
     window.addEventListener('resize', this.updateTableHeight);
   },

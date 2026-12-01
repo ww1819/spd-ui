@@ -214,7 +214,7 @@ export default {
   dicts: ['sys_oper_type', 'sys_common_status'],
   data() {
     return {
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       ids: [],
       multiple: true,
       showSearch: true,
@@ -244,11 +244,16 @@ export default {
     }
   },
   created() {
-    this.getList();
+    // A2：与到货验收一致，不在 created 同步拉数
   },
   mounted() {
     this.scheduleLayoutRefresh();
     window.addEventListener('resize', this.onWindowResize);
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList();
+      });
+    });
   },
   beforeDestroy() {
     window.removeEventListener('resize', this.onWindowResize);

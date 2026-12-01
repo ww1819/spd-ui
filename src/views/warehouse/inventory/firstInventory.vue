@@ -130,6 +130,12 @@
           class="spd-btn"
           @click="handleExport"
         ><i class="el-icon-download"></i><span>导出</span></el-button>
+        <el-button
+          type="primary"
+          size="small"
+          class="spd-btn spd-btn--primary"
+          @click="handlePrint"
+        ><i class="el-icon-printer"></i><span>打印</span></el-button>
       </div>
       <div class="list-toolbar-right">
         <div
@@ -1037,11 +1043,9 @@ export default {
     },
   },
   created() {
+    // A2：与到货验收一致，先画查询壳，再延后拉列配置与列表
     this.moreSearchTypes = this.loadMoreSearchDefaults();
     this.onMoreSearchTypesChange(this.moreSearchTypes);
-    this.loadUserColumnConfig().finally(() => {
-      this.getList();
-    });
   },
   mounted() {
     listWarehouse().then((res) => {
@@ -1050,6 +1054,11 @@ export default {
     this.$nextTick(() => {
       this.updateTableHeight();
       setTimeout(() => this.updateTableHeight(), 80);
+      requestAnimationFrame(() => {
+        this.loadUserColumnConfig().finally(() => {
+          this.getList();
+        });
+      });
     });
     window.addEventListener('resize', this.updateTableHeight);
   },
@@ -1638,6 +1647,35 @@ export default {
         this.loading = false;
       }
     },
+    /** 拉取全量明细后进入打印预览页（可切换纵向/横向模板） */
+    async handlePrint() {
+      const requestParams = this.buildListQueryParams({
+        pageNum: 1,
+        pageSize: 100000,
+      });
+      this.loading = true;
+      try {
+        const response = await listInventory(requestParams);
+        const rows = response.rows || [];
+        if (!rows.length) {
+          this.$message && this.$message.warning('暂无数据可打印');
+          return;
+        }
+        const now = new Date();
+        const titleDate = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+        sessionStorage.setItem('spd_inventory_detail_print_payload', JSON.stringify({
+          rows,
+          titleDate
+        }));
+        const from = encodeURIComponent(this.$route.fullPath || '/');
+        this.$router.push({ path: '/print/inventory-detail', query: { from } });
+      } catch (e) {
+        console.error(e);
+        this.$message && this.$message.error('打开打印预览失败，请稍后重试');
+      } finally {
+        this.loading = false;
+      }
+    },
   }
 
 };
@@ -1725,18 +1763,20 @@ export default {
 .first-inventory-page .pagination-wrapper .pagination-summary {
   flex: 0 1 auto;
   min-width: 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 32px;
-  color: #606266;
+  /* 文字与明细表头同色 */
+  color: #404854 !important;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .first-inventory-page .pagination-wrapper .pagination-summary .summary-label {
   font-weight: 700;
+  color: #404854 !important;
 }
 .first-inventory-page .pagination-wrapper .pagination-summary .summary-num {
-  color: #2C569A;
+  color: #f56c6c !important;
   font-weight: 600;
 }
 
@@ -2532,5 +2572,12 @@ export default {
 
 .column-row-align ::v-deep .el-radio-button__inner {
   padding: 5px 8px;
+}
+
+/* 导出旁打印按钮间距 */
+.first-inventory-page .list-toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 </style>

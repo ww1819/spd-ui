@@ -521,8 +521,14 @@ body.inventory-query-fixed .main-container {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.gz-stock-query .pagination-wrapper .pagination-summary .summary-label {
+.gz-stock-query .pagination-wrapper .pagination-summary .summary-label,
+.gz-stock-query .pagination-wrapper .pagination-summary .summary-text {
   font-weight: 700;
+  color: #606266 !important;
+}
+html body .app-container.gz-stock-query .pagination-wrapper .pagination-summary .summary-amt {
+  color: #f56c6c !important;
+  font-weight: 600;
 }
 .gz-stock-query .pagination-wrapper .pagination-container {
   position: relative !important;
@@ -585,6 +591,19 @@ body.inventory-query-fixed .main-container {
   line-height: 22px !important;
   padding-left: 4px !important;
   padding-right: 4px !important;
+}
+/* 指定列表头色（非 scoped，压过 #334155 与全局 th > .cell） */
+html body .app-container.gz-stock-query .gz-stock-main-table.el-table th.list-th-accent,
+html body .app-container.gz-stock-query .gz-stock-main-table.el-table th.list-th-accent.el-table__cell,
+html body .app-container.gz-stock-query .gz-stock-main-table.el-table th.list-th-accent > .cell,
+html body .app-container.gz-stock-query .gz-stock-main-table .el-table__header-wrapper th.list-th-accent,
+html body .app-container.gz-stock-query .gz-stock-main-table .el-table__header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.gz-stock-query .gz-stock-main-table .el-table__header-wrapper th.list-th-accent > .cell,
+html body .app-container.gz-stock-query .gz-stock-main-table .el-table__header-wrapper th.list-th-accent .cell,
+html body .app-container.gz-stock-query .gz-stock-main-table .el-table__fixed-header-wrapper th.list-th-accent,
+html body .app-container.gz-stock-query .gz-stock-main-table .el-table__fixed-header-wrapper th.list-th-accent > .cell,
+html body .app-container.gz-stock-query .gz-stock-main-table .el-table__fixed-header-wrapper th.list-th-accent .cell {
+  color: #513AEF !important;
 }
 .gz-stock-query .gz-stock-main-table .el-table__body tr:hover > td {
   background-color: #D6EBFF !important;

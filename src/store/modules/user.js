@@ -30,7 +30,11 @@ const user = {
      * 首页设置 keys：simple=默认 / full=完整 / purchase|warehouse|department=角色首页
      * null=从未配置（默认完整）；[]=未单独授权（默认完整）；有值则仅显示已授权页
      */
-    homePageKeys: null
+    homePageKeys: null,
+    /** 默认仓库 ID（业务页下拉默认选中） */
+    defaultWarehouseId: null,
+    /** 默认科室 ID（业务页下拉默认选中） */
+    defaultDepartmentId: null
   },
 
   mutations: {
@@ -93,6 +97,12 @@ const user = {
       } else {
         state.homePageKeys = []
       }
+    },
+    SET_DEFAULT_WAREHOUSE_ID: (state, id) => {
+      state.defaultWarehouseId = id != null && id !== '' ? id : null
+    },
+    SET_DEFAULT_DEPARTMENT_ID: (state, id) => {
+      state.defaultDepartmentId = id != null && id !== '' ? id : null
     }
   },
 
@@ -167,6 +177,8 @@ const user = {
           } else {
             commit('SET_HOME_PAGE_KEYS', null)
           }
+          commit('SET_DEFAULT_WAREHOUSE_ID', user && user.defaultWarehouseId != null ? user.defaultWarehouseId : null)
+          commit('SET_DEFAULT_DEPARTMENT_ID', user && user.defaultDepartmentId != null ? user.defaultDepartmentId : null)
           resolve(res)
         }).catch(error => {
           reject(error)

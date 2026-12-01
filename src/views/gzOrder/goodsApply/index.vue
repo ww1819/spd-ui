@@ -109,6 +109,7 @@
               class="table-compact apply-main-table"
               row-key="id"
               :row-class-name="applyMainRowClassName"
+              :header-cell-class-name="gzGoodsApplyHeaderCellClassName"
               @selection-change="handleSelectionChange"
               @row-dblclick="handleMainRowDblclick"
               :height="mainTableHeight" border stripe>
@@ -121,9 +122,9 @@
           </el-button>
         </template>
       </el-table-column>
-      <el-table-column label="供应商" align="center" prop="supplier.name" width="180" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'supplier.name')" />
-      <el-table-column label="仓库" align="center" prop="warehouse.name" width="200" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')" />
-      <el-table-column label="总金额" align="center" prop="totalAmt" width="150" show-overflow-tooltip resizable sortable :sort-method="sortByTotalAmt">
+      <el-table-column label="供应商" align="center" prop="supplier.name" width="180" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="(a,b)=>sortByNested(a,b,'supplier.name')" />
+      <el-table-column label="仓库" align="center" prop="warehouse.name" width="200" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')" />
+      <el-table-column label="总金额" align="center" prop="totalAmt" width="150" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="sortByTotalAmt">
         <template slot-scope="scope">
           <span>{{ formatTotalAmt(scope.row) }}</span>
         </template>
@@ -194,7 +195,11 @@
       style="padding: 8px 14px; margin: 0; box-sizing: border-box;"
     >
       <div class="pagination-summary">
-        <span class="summary-label">合计：</span>总金额: {{ listTotalAmtFormatted }}，当前页金额: {{ pageTotalAmtFormatted }}
+        <span class="summary-label">合计：</span>
+        <span class="summary-text">总金额: </span>
+        <span class="summary-amt">{{ listTotalAmtFormatted }}</span>
+        <span class="summary-text">，当前页金额: </span>
+        <span class="summary-amt">{{ pageTotalAmtFormatted }}</span>
       </div>
       <pagination
         :total="total"
@@ -207,7 +212,11 @@
     </div>
 
     <!-- 添加或修改高值退货对话框 -->
-    <GzGoodsApplyEditDialog v-if="open" />
+    <!-- 方案 A：常驻挂载 + v-show，关窗先藏再异步 reset -->
+    <GzGoodsApplyEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
 
     <!-- 3、使用组件 -->
     <SelectGzDepotInventory
@@ -260,7 +269,7 @@ export default {
   data() {
     return {
       // 遮罩层
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       DialogComponentShow: false,
       warehouseValue: "",
       supplierValue: "",
@@ -308,6 +317,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       //是否显示
       action: true,
       // 查询参数
@@ -428,11 +439,17 @@ export default {
   },
   created() {
     this.loadUserOptions();
-    this.getList();
   },
   mounted() {
     window.addEventListener('resize', this.onApplyWindowResize);
     this.scheduleApplyLayoutRefresh();
+    // A2：先画壳再拉列表
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList();
+          this.prefetchEditDialog();
+      });
+    });
   },
   activated() {
     // keep-alive 切回：仅重算表格高度，不重新拉数，保留查询条件与列表
@@ -442,6 +459,21 @@ export default {
     window.removeEventListener('resize', this.onApplyWindowResize);
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/GzGoodsApplyEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     onApplyWindowResize() {
       this.updateMainTableHeight();
     },
@@ -509,6 +541,10 @@ export default {
         const key = this.getApplyMainRowKey(row);
         if (key && keys[key]) table.toggleRowSelection(row, true);
       });
+    },
+    gzGoodsApplyHeaderCellClassName({ column }) {
+      const accentLabels = ['仓库', '供应商', '总金额'];
+      return column && accentLabels.indexOf(column.label) !== -1 ? 'list-th-accent' : '';
     },
     applyMainRowClassName({ row, rowIndex }) {
       void this.mainListSelectionTick;
@@ -942,10 +978,28 @@ export default {
       let day = now.getDate();
       return year + "-" + month + "-" + day;
     },
-    // 取消按钮
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
+    // 取消按钮：v-show 瞬时隐藏，再异步清空
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -1064,7 +1118,7 @@ export default {
         const openDialog = () => {
           this.form = response.data;
           this.mapEntryData(response.data);
-          this.open = true;
+          this.showEditDialog();
           this.action = false;
           if (this.form.goodsType == null) {
             this.form.goodsType = '301';
@@ -1265,7 +1319,7 @@ export default {
     /** 新增按钮操作 */
     handleAdd() {
       this.reset();
-      this.open = true;
+      this.showEditDialog();
       this.title = "添加高值退货";
       this.form.goodsStatus = '1';
       this.form.goodsType = '301';
@@ -1284,7 +1338,7 @@ export default {
       getGoods(id).then(response => {
         this.form = response.data;
         this.mapEntryData(response.data);
-        this.open = true;
+        this.showEditDialog();
         this.title = "修改高值退货";
         if (this.form.goodsType == null) {
           this.form.goodsType = '301';
@@ -1653,7 +1707,9 @@ export default {
 }
 
 ::v-deep .close-btn:hover{
-  background: rgba(0, 0, 0, 0.1);
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 
 /* 弹窗动画 */
@@ -2505,6 +2561,16 @@ html body .app-container.gzOrder-goodsApply-page .apply-pagination-wrap .paginat
   padding: 0 !important;
   line-height: 28px !important;
   flex: 1 1 auto !important;
+  color: #606266;
+}
+html body .app-container.gzOrder-goodsApply-page .apply-pagination-wrap .pagination-summary .summary-label,
+html body .app-container.gzOrder-goodsApply-page .apply-pagination-wrap .pagination-summary .summary-text {
+  font-weight: 600;
+  color: #606266 !important;
+}
+html body .app-container.gzOrder-goodsApply-page .apply-pagination-wrap .pagination-summary .summary-amt {
+  color: #f56c6c !important;
+  font-weight: 600;
 }
 html body .app-container.gzOrder-goodsApply-page .apply-pagination-wrap .pagination-container {
   position: relative !important;
@@ -2603,5 +2669,22 @@ html body .app-container.gzOrder-goodsApply-page .apply-main-table .el-table__bo
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   position: relative !important;
+}
+
+/* 明细框「仓库 / 供应商 / 总金额」表头色（非 scoped，压过共享 #334155） */
+html body .app-container.gzOrder-goodsApply-page .apply-main-table.el-table th.list-th-accent,
+html body .app-container.gzOrder-goodsApply-page .apply-main-table.el-table th.list-th-accent.el-table__cell,
+html body .app-container.gzOrder-goodsApply-page .apply-main-table.el-table th.list-th-accent > .cell,
+html body .app-container.gzOrder-goodsApply-page .apply-main-table .el-table__header-wrapper th.list-th-accent,
+html body .app-container.gzOrder-goodsApply-page .apply-main-table .el-table__header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.gzOrder-goodsApply-page .apply-main-table .el-table__header-wrapper th.list-th-accent > .cell,
+html body .app-container.gzOrder-goodsApply-page .apply-main-table .el-table__header-wrapper th.list-th-accent .cell,
+html body .app-container.gzOrder-goodsApply-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent,
+html body .app-container.gzOrder-goodsApply-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent > .cell,
+html body .app-container.gzOrder-goodsApply-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent .cell,
+html body .app-container.gzOrder-goodsApply-page .apply-main-table .el-table__fixed-right-header-wrapper th.list-th-accent,
+html body .app-container.gzOrder-goodsApply-page .apply-main-table .el-table__fixed-right-header-wrapper th.list-th-accent > .cell,
+html body .app-container.gzOrder-goodsApply-page .apply-main-table .el-table__fixed-right-header-wrapper th.list-th-accent .cell {
+  color: #513AEF !important;
 }
 </style>

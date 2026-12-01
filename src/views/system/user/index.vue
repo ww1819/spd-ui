@@ -153,12 +153,17 @@
           </el-table-column>
           <el-table-column label="工作组" align="center" key="deptName" prop="postName" v-if="columns[4].visible" min-width="130" sortable :show-overflow-tooltip="true" />
           <el-table-column label="手机号码" align="center" key="phonenumber" prop="phonenumber" v-if="columns[5].visible" width="120" />
-          <el-table-column label="科室" align="center" key="departmentNames" v-if="columns[6].visible" min-width="120" :show-overflow-tooltip="true">
+          <el-table-column label="仓库" align="center" key="warehouseName" v-if="columns[6].visible" min-width="120" :show-overflow-tooltip="true">
+            <template slot-scope="scope">
+              <span>{{ scope.row.warehouseName || '--' }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="科室" align="center" key="departmentNames" v-if="columns[7].visible" min-width="120" :show-overflow-tooltip="true">
             <template slot-scope="scope">
               <span>{{ scope.row.departmentNames || (scope.row.dept && scope.row.dept.deptName) || '--' }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="状态" align="center" key="status" v-if="columns[7].visible">
+          <el-table-column label="状态" align="center" key="status" v-if="columns[8].visible">
             <template slot-scope="scope">
               <el-switch
                 v-if="canChangeUserStatus"
@@ -170,12 +175,12 @@
               <dict-tag v-else :options="dict.type.sys_normal_disable" :value="scope.row.status"/>
             </template>
           </el-table-column>
-          <el-table-column label="邮箱" align="center" key="email" prop="email" v-if="columns[8].visible" min-width="160" :show-overflow-tooltip="true">
+          <el-table-column label="邮箱" align="center" key="email" prop="email" v-if="columns[9].visible" min-width="160" :show-overflow-tooltip="true">
             <template slot-scope="scope">
               <span>{{ scope.row.email || '--' }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="解锁时间" align="center" key="pwdUnlockTime" v-if="columns[9].visible" width="160">
+          <el-table-column label="解锁时间" align="center" key="pwdUnlockTime" v-if="columns[10].visible" width="160">
             <template slot-scope="scope">
               <span v-if="scope.row.pwdLocked" class="pwd-lock-text">
                 {{ scope.row.pwdUnlockTime ? parseTime(scope.row.pwdUnlockTime) : '已锁定' }}
@@ -183,7 +188,7 @@
               <span v-else>--</span>
             </template>
           </el-table-column>
-          <el-table-column label="创建时间" align="center" prop="createTime" v-if="columns[10].visible" width="160">
+          <el-table-column label="创建时间" align="center" prop="createTime" v-if="columns[11].visible" width="160">
             <template slot-scope="scope">
               <span>{{ parseTime(scope.row.createTime) }}</span>
             </template>
@@ -239,7 +244,10 @@
       </el-col>
     </el-row>
 
-    <UserEditDrawer v-if="open" />
+    <UserEditDrawer
+      v-if="editDialogMounted"
+      v-show="open"
+    />
     <UserImportDialog v-if="upload.open" />
     <UserImportPreviewDialog v-if="importPreview.visible" />
     <UserAuthDialog v-if="authOpen" />
@@ -364,7 +372,7 @@ export default {
   data() {
     return {
       // 遮罩层
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       // 选中数组（当前页同步；跨页完整集合见 selectedRowMap）
       ids: [],
       /** 跨页勾选缓存：key 为 userId */
@@ -397,6 +405,8 @@ export default {
       rowHighlightTick: 0,
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       // 部门名称
       deptName: undefined,
       // 默认密码
@@ -481,11 +491,12 @@ export default {
         { key: 3, label: `性别`, visible: true },
         { key: 4, label: `工作组`, visible: true },
         { key: 5, label: `手机号码`, visible: true },
-        { key: 6, label: `科室`, visible: true },
-        { key: 7, label: `状态`, visible: true },
-        { key: 8, label: `邮箱`, visible: true },
-        { key: 9, label: `解锁时间`, visible: true },
-        { key: 10, label: `创建时间`, visible: true }
+        { key: 6, label: `仓库`, visible: true },
+        { key: 7, label: `科室`, visible: true },
+        { key: 8, label: `状态`, visible: true },
+        { key: 9, label: `邮箱`, visible: true },
+        { key: 10, label: `解锁时间`, visible: true },
+        { key: 11, label: `创建时间`, visible: true }
       ],
       // 表单校验
       rules: {
@@ -564,23 +575,58 @@ export default {
     }
   },
   created() {
-    this.getList();
-    this.getWorkgroupTree();
-    this.getWorkgroupList();
     this.getConfigKey("sys.user.initPassword").then(response => {
       this.initPassword = response.msg;
     });
     this.resolveOrganizationUnit();
-
   },
   mounted() {
+    this.$nextTick(() => {
+      this.prefetchEditDialog();
+    });
     this.scheduleMainTableLayout();
     window.addEventListener('resize', this.onUserPageResize);
+    // A2：先画壳再拉列表/工作组
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList();
+        this.getWorkgroupTree();
+        this.getWorkgroupList();
+      });
+    });
   },
   beforeDestroy() {
     window.removeEventListener('resize', this.onUserPageResize);
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/UserEditDrawer').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     onUserPageResize() {
       this.updateMainTableHeight();
     },
@@ -1322,7 +1368,11 @@ export default {
     // 取消按钮
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -1341,6 +1391,8 @@ export default {
         roleIds: [],
         warehouseIds: [],
         departmentIds: [],
+        defaultWarehouseId: undefined,
+        defaultDepartmentId: undefined,
         menuIds: []
       };
       this.resetForm("form");
@@ -1430,7 +1482,7 @@ export default {
         // 获取菜单树
         this.getMenuTree();
 
-        this.open = true;
+        this.showEditDialog();
         this.title = "添加用户";
         this.form.password = this.initPassword;
       });
@@ -1456,6 +1508,8 @@ export default {
         this.$set(this.form, "roleIds", response.roleIds);
         this.$set(this.form, "warehouseIds", response.warehouseIds);
         this.$set(this.form, "departmentIds", response.departmentIds);
+        this.$set(this.form, "defaultWarehouseId", response.data && response.data.defaultWarehouseId != null ? response.data.defaultWarehouseId : undefined);
+        this.$set(this.form, "defaultDepartmentId", response.data && response.data.defaultDepartmentId != null ? response.data.defaultDepartmentId : undefined);
         this.$set(this.form, "menuIds", response.menuIds || []);
 
         // 获取菜单树并设置选中状态
@@ -1475,7 +1529,7 @@ export default {
           }
         });
 
-        this.open = true;
+        this.showEditDialog();
         this.title = "修改用户";
         this.form.password = "";
       });
@@ -1567,6 +1621,13 @@ export default {
             delete payload.menuIds;
             delete payload.departmentIds;
             delete payload.warehouseIds;
+            payload.params = Object.assign({}, payload.params || {}, { updateDefaults: true });
+            if (payload.defaultWarehouseId === '' || payload.defaultWarehouseId === undefined) {
+              payload.defaultWarehouseId = null;
+            }
+            if (payload.defaultDepartmentId === '' || payload.defaultDepartmentId === undefined) {
+              payload.defaultDepartmentId = null;
+            }
             updateUser(payload).then(() => {
               const grantCalls = [];
               if (menuIdsForGrant.length > 0) {
@@ -1713,7 +1774,7 @@ export default {
 }
 
 ::v-deep .page-drawer-panel{
-  width: 480px;
+  width: 720px;
   max-width: 100%;
   height: 100%;
   background: #fff;
@@ -1738,24 +1799,26 @@ export default {
   align-items: center;
   justify-content: space-between;
   padding: 14px 16px;
-  border-bottom: 1px solid #ebeef5;
-  background: #F5F7FA;
+  background: var(--spd-side-theme, #2C569A);
+  border-bottom: 1px solid var(--spd-side-theme, #2C569A);
 }
 
 ::v-deep .page-drawer-title{
   font-size: 16px;
   font-weight: 600;
-  color: #303133;
+  color: var(--spd-side-theme-on, #fff);
 }
 
 ::v-deep .page-drawer-close{
   font-size: 16px;
-  color: #909399;
+  color: var(--spd-side-theme-on, #fff);
+  opacity: 0.85;
   cursor: pointer;
 }
 
 ::v-deep .page-drawer-close:hover{
-  color: #409EFF;
+  opacity: 1;
+  color: var(--spd-side-theme-on, #fff);
 }
 
 ::v-deep .page-drawer-body{
@@ -2367,6 +2430,69 @@ export default {
 </style>
 
 <style lang="scss">
+/* 主列表表头/行高对齐到货验收 apply-main-table（42px） */
+html body .app-container.system-user-page .apply-main-table .el-table__header-wrapper th,
+html body .app-container.system-user-page .apply-main-table .el-table__header-wrapper th.el-table__cell,
+html body .app-container.system-user-page .apply-main-table .el-table__fixed-header-wrapper th,
+html body .app-container.system-user-page .apply-main-table .el-table__fixed-header-wrapper th.el-table__cell,
+html body .app-container.system-user-page .apply-main-table .el-table__fixed-right-header-wrapper th,
+html body .app-container.system-user-page .apply-main-table .el-table__fixed-right-header-wrapper th.el-table__cell {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  vertical-align: middle !important;
+  background-color: #f1f5f9 !important;
+  color: #334155 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  box-sizing: border-box !important;
+}
+
+html body .app-container.system-user-page .apply-main-table .el-table__header-wrapper th .cell,
+html body .app-container.system-user-page .apply-main-table .el-table__fixed-header-wrapper th .cell,
+html body .app-container.system-user-page .apply-main-table .el-table__fixed-right-header-wrapper th .cell {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 42px !important;
+  line-height: 20px !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+  box-sizing: border-box !important;
+  vertical-align: middle !important;
+  white-space: nowrap !important;
+}
+
+html body .app-container.system-user-page .apply-main-table .caret-wrapper {
+  height: 34px !important;
+  width: 24px !important;
+  flex-shrink: 0;
+  vertical-align: middle !important;
+}
+
+html body .app-container.system-user-page .apply-main-table .el-table__body td.el-table__cell,
+html body .app-container.system-user-page .apply-main-table .el-table__fixed-body-wrapper td.el-table__cell,
+html body .app-container.system-user-page .apply-main-table .el-table__fixed-right .el-table__body td.el-table__cell {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  box-sizing: border-box !important;
+  vertical-align: middle !important;
+}
+
+html body .app-container.system-user-page .apply-main-table .el-table__body td.el-table__cell > .cell,
+html body .app-container.system-user-page .apply-main-table .el-table__fixed-body-wrapper td.el-table__cell > .cell,
+html body .app-container.system-user-page .apply-main-table .el-table__fixed-right .el-table__body td.el-table__cell > .cell {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 42px !important;
+  line-height: 22px !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+  box-sizing: border-box !important;
+}
+
 /* 授权弹窗挂到 body：须非 scoped，固定尺寸 + 拖动标题栏 */
 .user-auth-dialog.el-dialog {
   width: 900px !important;

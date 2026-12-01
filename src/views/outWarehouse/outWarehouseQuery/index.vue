@@ -8,96 +8,179 @@
       <el-tab-pane label="采购汇总报表" name="purchaseSummary"></el-tab-pane>
       <el-tab-pane label="耗材使用排名" name="materialUsageRank"></el-tab-pane>
     </el-tabs>
-    <!-- 使用 v-show 替代 v-if，切换时只切换显示不销毁组件，避免重复创建和请求 -->
-    <FirstOutQuery v-show="activeName === 'first'" ref="firstQuery"/>
-    <SecondOutQuery v-show="activeName === 'second'" ref="secondQuery"/>
-    <ThirdSupplierOutQuery v-show="activeName === 'thirdSupplier'" ref="thirdSupplierQuery"/>
-    <FourthDepartmentOutQuery v-show="activeName === 'fourthDepartment'" ref="fourthDepartmentQuery"/>
-    <PurchaseSummaryReport v-show="activeName === 'purchaseSummary'" ref="purchaseSummaryReport" :inline="true" />
-    <MaterialUsageRankReport v-show="activeName === 'materialUsageRank'" ref="materialUsageRankReport" :inline="true" />
+    <!-- 首开只挂当前页签；访问过的页签用 v-show 常驻，避免重复创建 -->
+    <FirstOutQuery v-if="visitedTabs.first" v-show="activeName === 'first'" ref="firstQuery"/>
+    <SecondOutQuery v-if="visitedTabs.second" v-show="activeName === 'second'" ref="secondQuery"/>
+    <ThirdSupplierOutQuery v-if="visitedTabs.thirdSupplier" v-show="activeName === 'thirdSupplier'" ref="thirdSupplierQuery"/>
+    <FourthDepartmentOutQuery v-if="visitedTabs.fourthDepartment" v-show="activeName === 'fourthDepartment'" ref="fourthDepartmentQuery"/>
+    <PurchaseSummaryReport v-if="visitedTabs.purchaseSummary" v-show="activeName === 'purchaseSummary'" ref="purchaseSummaryReport" :inline="true" />
+    <MaterialUsageRankReport v-if="visitedTabs.materialUsageRank" v-show="activeName === 'materialUsageRank'" ref="materialUsageRankReport" :inline="true" />
   </div>
 </template>
 
 <script>
-
-import FirstOutQuery from "@/views/outWarehouse/outWarehouseQuery/firstOutQuery";
-import SecondOutQuery from "@/views/outWarehouse/outWarehouseQuery/secondOutQuery";
-import ThirdSupplierOutQuery from "@/views/outWarehouse/outWarehouseQuery/thirdSupplierOutQuery";
-import FourthDepartmentOutQuery from "@/views/outWarehouse/outWarehouseQuery/fourthDepartmentOutQuery";
-import PurchaseSummaryReport from "@/views/shared/PurchaseSummaryReport";
-import MaterialUsageRankReport from "@/views/shared/MaterialUsageRankReport";
-
+/** 子页签 name → 顶部 tags / 浏览器标题 */
+const OUT_QUERY_TAB_TITLES = {
+  first: '出/退库明细表',
+  second: '出/退库汇总表',
+  thirdSupplier: '出/退库汇总(供应商)',
+  fourthDepartment: '出/退库汇总(科室)',
+  purchaseSummary: '采购汇总报表',
+  materialUsageRank: '耗材使用排名'
+};
 
 export default {
   name: "OutWarehouseQuery",
-  components: {FirstOutQuery, SecondOutQuery, ThirdSupplierOutQuery, FourthDepartmentOutQuery, PurchaseSummaryReport, MaterialUsageRankReport},
+  components: {
+    // 异步分包：首开只画页签壳，各明细/汇总随用加载（对齐到货验收瞬开）
+    FirstOutQuery: () => import('@/views/outWarehouse/outWarehouseQuery/firstOutQuery'),
+    SecondOutQuery: () => import('@/views/outWarehouse/outWarehouseQuery/secondOutQuery'),
+    ThirdSupplierOutQuery: () => import('@/views/outWarehouse/outWarehouseQuery/thirdSupplierOutQuery'),
+    FourthDepartmentOutQuery: () => import('@/views/outWarehouse/outWarehouseQuery/fourthDepartmentOutQuery'),
+    PurchaseSummaryReport: () => import('@/views/shared/PurchaseSummaryReport'),
+    MaterialUsageRankReport: () => import('@/views/shared/MaterialUsageRankReport')
+  },
   data() {
     return {
       activeName: 'first',
+      /** 避免 replace query 触发 $route 时重复回写 */
+      syncingTabFromRoute: false,
+      visitedTabs: {
+        first: true,
+        second: false,
+        thirdSupplier: false,
+        fourthDepartment: false,
+        purchaseSummary: false,
+        materialUsageRank: false
+      }
     };
+  },
+  created() {
+    this.applyOutQueryTabFromRoute(this.$route);
+    this.markTabVisited(this.activeName);
+  },
+  watch: {
+    $route(to) {
+      this.applyOutQueryTabFromRoute(to);
+    },
+    activeName(val) {
+      this.markTabVisited(val);
+      if (this.syncingTabFromRoute) return;
+      this.syncTopTabWithSubMenu(val);
+    }
   },
   activated() {
     document.body.classList.add('inventory-query-fixed');
+    this.updateTopTagTitle(this.activeName);
   },
   deactivated() {
     document.body.classList.remove('inventory-query-fixed');
   },
   mounted() {
     document.body.classList.add('inventory-query-fixed');
+    this.$nextTick(() => this.syncTopTabWithSubMenu(this.activeName));
   },
   beforeDestroy() {
     document.body.classList.remove('inventory-query-fixed');
   },
   methods: {
+    tabTitle(name) {
+      return OUT_QUERY_TAB_TITLES[name] || '出/退库查询';
+    },
+    markTabVisited(name) {
+      if (name && this.visitedTabs && this.visitedTabs[name] === false) {
+        this.$set(this.visitedTabs, name, true);
+      }
+    },
+    /** 支持深链 ?tab=first|second|thirdSupplier|... */
+    applyOutQueryTabFromRoute(route) {
+      const q = (route && route.query) || {};
+      const tab = q.tab || q.activeTab;
+      if (tab && OUT_QUERY_TAB_TITLES[tab] && tab !== this.activeName) {
+        this.syncingTabFromRoute = true;
+        this.activeName = tab;
+        this.markTabVisited(tab);
+        this.$nextTick(() => {
+          this.syncingTabFromRoute = false;
+          this.updateTopTagTitle(tab);
+        });
+        return;
+      }
+      // 无 tab 或已对齐：仍刷新顶部标题，保证与当前子页签一致
+      this.updateTopTagTitle(this.activeName);
+    },
+    /** 子页签 ↔ 顶部 tags：写 query.tab + 更新 tags 标题 */
+    syncTopTabWithSubMenu(name) {
+      const title = this.tabTitle(name);
+      const q = { ...(this.$route.query || {}) };
+      if (q.tab !== name) {
+        q.tab = name;
+        this.$router.replace({ path: this.$route.path, query: q }).catch(() => {});
+      }
+      this.updateTopTagTitle(name, title);
+    },
+    updateTopTagTitle(name, title) {
+      const t = title || this.tabTitle(name);
+      const route = this.$route;
+      const view = {
+        ...route,
+        path: route.path,
+        fullPath: route.fullPath,
+        title: t,
+        meta: { ...(route.meta || {}), title: t }
+      };
+      if (this.$tab && typeof this.$tab.updatePage === 'function') {
+        this.$tab.updatePage(view);
+      } else {
+        this.$store.dispatch('tagsView/updateVisitedView', view);
+      }
+      this.$store.dispatch('settings/setTitle', t);
+    },
     /** 切换到汇总表时再加载数据，避免首屏同时请求明细+汇总 */
     handleTabClick(tab) {
-      if (tab.name === 'second' && this.$refs.secondQuery) {
-        this.$nextTick(() => {
+      this.markTabVisited(tab.name);
+      // 首次点开时 v-if 刚挂载，需等下一拍再拿 ref
+      this.$nextTick(() => {
+        if (tab.name === 'second' && this.$refs.secondQuery) {
           if (typeof this.$refs.secondQuery.getList === 'function') {
             this.$refs.secondQuery.getList();
           }
           if (typeof this.$refs.secondQuery.updateTableHeight === 'function') {
             this.$refs.secondQuery.updateTableHeight();
-            setTimeout(() => this.$refs.secondQuery.updateTableHeight(), 80);
+            setTimeout(() => this.$refs.secondQuery && this.$refs.secondQuery.updateTableHeight(), 80);
           }
-        });
-      }
-      if (tab.name === 'thirdSupplier' && this.$refs.thirdSupplierQuery) {
-        this.$nextTick(() => {
+        }
+        if (tab.name === 'thirdSupplier' && this.$refs.thirdSupplierQuery) {
           if (typeof this.$refs.thirdSupplierQuery.getList === 'function') {
             this.$refs.thirdSupplierQuery.getList();
           }
           if (typeof this.$refs.thirdSupplierQuery.updateTableHeight === 'function') {
             this.$refs.thirdSupplierQuery.updateTableHeight();
-            setTimeout(() => this.$refs.thirdSupplierQuery.updateTableHeight(), 80);
+            setTimeout(() => this.$refs.thirdSupplierQuery && this.$refs.thirdSupplierQuery.updateTableHeight(), 80);
           }
-        });
-      }
-      if (tab.name === 'fourthDepartment' && this.$refs.fourthDepartmentQuery) {
-        this.$nextTick(() => {
+        }
+        if (tab.name === 'fourthDepartment' && this.$refs.fourthDepartmentQuery) {
           if (typeof this.$refs.fourthDepartmentQuery.getList === 'function') {
             this.$refs.fourthDepartmentQuery.getList();
           }
           if (typeof this.$refs.fourthDepartmentQuery.updateTableHeight === 'function') {
             this.$refs.fourthDepartmentQuery.updateTableHeight();
-            setTimeout(() => this.$refs.fourthDepartmentQuery.updateTableHeight(), 80);
+            setTimeout(() => this.$refs.fourthDepartmentQuery && this.$refs.fourthDepartmentQuery.updateTableHeight(), 80);
           }
-        });
-      }
-      if (tab.name === 'purchaseSummary' && this.$refs.purchaseSummaryReport && typeof this.$refs.purchaseSummaryReport.loadReport === 'function') {
-        this.$nextTick(() => this.$refs.purchaseSummaryReport.loadReport());
-      }
-      if (tab.name === 'materialUsageRank' && this.$refs.materialUsageRankReport) {
-        this.$nextTick(() => {
+        }
+        if (tab.name === 'purchaseSummary' && this.$refs.purchaseSummaryReport && typeof this.$refs.purchaseSummaryReport.loadReport === 'function') {
+          this.$refs.purchaseSummaryReport.loadReport();
+        }
+        if (tab.name === 'materialUsageRank' && this.$refs.materialUsageRankReport) {
           if (typeof this.$refs.materialUsageRankReport.loadReport === 'function') {
             this.$refs.materialUsageRankReport.loadReport();
           }
           if (typeof this.$refs.materialUsageRankReport.updateTableHeight === 'function') {
             this.$refs.materialUsageRankReport.updateTableHeight();
-            setTimeout(() => this.$refs.materialUsageRankReport.updateTableHeight(), 80);
+            setTimeout(() => this.$refs.materialUsageRankReport && this.$refs.materialUsageRankReport.updateTableHeight(), 80);
           }
-        });
-      }
+        }
+      });
     },
   },
 };

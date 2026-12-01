@@ -510,7 +510,7 @@
 
     <div class="pagination-wrapper">
       <div class="pagination-summary">
-        <span class="summary-label">合计：</span>总数量: {{ totalInfo.totalQty != null ? totalInfo.totalQty : 0 }}，总金额: {{ (totalInfo.totalAmt != null ? totalInfo.totalAmt : 0) | formatCurrency }}，当前页数量: {{ pageTotalQty }}，当前页金额: {{ pageTotalAmtFormatted }}
+        <span class="summary-label">合计：</span>总数量: <span class="summary-num">{{ totalInfo.totalQty != null ? totalInfo.totalQty : 0 }}</span>，总金额: <span class="summary-num">{{ (totalInfo.totalAmt != null ? totalInfo.totalAmt : 0) | formatCurrency }}</span>，当前页数量: <span class="summary-num">{{ pageTotalQty }}</span>，当前页金额: <span class="summary-num">{{ pageTotalAmtFormatted }}</span>
       </div>
       <div class="pagination-container">
         <el-pagination
@@ -1610,13 +1610,13 @@ export default {
   transition: none !important;
 }
 
-/* 优化表格列间距（略加大横向空隙，便于阅读） */
+/* 列间距与库存明细一致：左右 6px，上下 0 */
 .table-container ::v-deep .el-table th.el-table__cell {
-  padding: 4px 10px !important;
+  padding: 0 6px !important;
 }
 
 .table-container ::v-deep .el-table td.el-table__cell {
-  padding: 10px 10px !important;
+  padding: 0 6px !important;
 }
 
 .table-container ::v-deep .el-table thead th.el-table__cell > .cell,
@@ -1624,12 +1624,13 @@ export default {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  line-height: 23px;
+  line-height: 20px;
   word-break: normal;
 }
 
 .table-container ::v-deep .el-table .cell {
-  padding: 0 8px;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
 }
 
 /* 指定列：表头居中，明细靠左 */
@@ -1746,15 +1747,21 @@ export default {
 .first-inventory-page .pagination-wrapper .pagination-summary {
   flex: 0 1 auto;
   min-width: 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 32px;
-  color: #606266;
+  /* 文字与明细表头同色 */
+  color: #404854 !important;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .first-inventory-page .pagination-wrapper .pagination-summary .summary-label {
   font-weight: 700;
+  color: #404854 !important;
+}
+.first-inventory-page .pagination-wrapper .pagination-summary .summary-num {
+  color: #f56c6c !important;
+  font-weight: 600;
 }
 .first-inventory-page .pagination-wrapper .pagination-container {
   position: relative !important;
@@ -1799,19 +1806,49 @@ export default {
   background-color: #909399;
 }
 
-/* 出/退库汇总表：表头/悬停/勾选/选中，对齐明细表 */
+/* 出/退库汇总表：表头/行高/列间距对齐库存明细 */
 .first-inventory-page .ctk-summary-main-table .el-table__header-wrapper th,
 .first-inventory-page .ctk-summary-main-table .el-table__header-wrapper th.el-table__cell {
   background-color: #f1f5f9 !important;
   color: #334155 !important;
   font-size: 13px !important;
   font-weight: 600 !important;
+  letter-spacing: 0.02em;
   border-right-color: #e2e8f0 !important;
   border-bottom-color: #e2e8f0 !important;
-  height: 34px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  vertical-align: middle !important;
 }
 .first-inventory-page .ctk-summary-main-table .el-table__header th.gutter {
   background-color: #f1f5f9 !important;
+}
+.first-inventory-page .ctk-summary-main-table .el-table__header-wrapper th .cell {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 42px !important;
+  line-height: 20px !important;
+  box-sizing: border-box !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+}
+/* 明细行高与表头一致（42px） */
+.first-inventory-page .ctk-summary-main-table .el-table__body td.el-table__cell {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  box-sizing: border-box !important;
+}
+.first-inventory-page .ctk-summary-main-table .el-table__body td.el-table__cell > .cell {
+  height: 42px !important;
+  line-height: 20px !important;
+  display: flex !important;
+  align-items: center !important;
+  box-sizing: border-box !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
 }
 .first-inventory-page .ctk-summary-main-table th.ctk-col-left .cell {
   text-align: center !important;

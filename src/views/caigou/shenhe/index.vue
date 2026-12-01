@@ -93,6 +93,7 @@
               class="table-compact apply-main-table"
               row-key="id"
               :row-class-name="applyMainRowClassName"
+              :header-cell-class-name="shenheHeaderCellClassName"
               @selection-change="handleSelectionChange"
               @row-dblclick="handleMainRowDblclick"
               @sort-change="handleSortChange"
@@ -107,7 +108,7 @@
           </el-button>
         </template>
       </el-table-column>
-      <el-table-column label="供应商" align="center" prop="supplier.name" width="180" show-overflow-tooltip resizable sortable="custom" :sort-orders="['ascending', 'descending']">
+      <el-table-column label="供应商" align="center" prop="supplier.name" width="180" show-overflow-tooltip resizable sortable="custom" :sort-orders="['ascending', 'descending']" label-class-name="list-th-accent">
         <template slot-scope="scope">
           <span>{{ (scope.row.supplier && scope.row.supplier.name) || '--' }}</span>
         </template>
@@ -124,12 +125,12 @@
           <span v-else>--</span>
         </template>
       </el-table-column>
-      <el-table-column label="仓库" align="center" prop="warehouse.name" width="200" show-overflow-tooltip resizable sortable="custom" :sort-orders="['ascending', 'descending']">
+      <el-table-column label="仓库" align="center" prop="warehouse.name" width="200" show-overflow-tooltip resizable sortable="custom" :sort-orders="['ascending', 'descending']" label-class-name="list-th-accent">
         <template slot-scope="scope">
           <span>{{ (scope.row.warehouse && scope.row.warehouse.name) || '--' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="金额" align="center" prop="totalAmount" width="150" show-overflow-tooltip resizable>
+      <el-table-column label="金额" align="center" prop="totalAmount" width="150" show-overflow-tooltip resizable label-class-name="list-th-accent">
         <template slot-scope="scope">
           <span v-if="scope.row.totalAmount != null && scope.row.totalAmount !== ''">{{ formatPrice4(scope.row.totalAmount) }}</span>
           <span v-else>--</span>
@@ -171,7 +172,11 @@
       style="padding: 8px 14px; margin: 0; box-sizing: border-box;"
     >
       <div class="pagination-summary">
-        <span class="summary-label">合计：</span>总金额: {{ listTotalAmtFormatted }}，当前页金额: {{ pageTotalAmtFormatted }}
+        <span class="summary-label">合计：</span>
+        <span class="summary-text">总金额: </span>
+        <span class="summary-amt">{{ listTotalAmtFormatted }}</span>
+        <span class="summary-text">，当前页金额: </span>
+        <span class="summary-amt">{{ pageTotalAmtFormatted }}</span>
       </div>
       <pagination
         :total="total"
@@ -183,7 +188,11 @@
     </div>
     </div>
 
-    <PurchaseShenheEditDialog v-if="open" />
+    <!-- 方案 A：常驻挂载 + v-show -->
+    <PurchaseShenheEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
     <PurchaseShenheApplyBillDialog v-if="applyBillNoDialogVisible" />
     <PurchaseShenheApplyDetailDialog v-if="applyDetailDialogVisible" />
     <PurchaseShenhePlanViewDialog v-if="planViewDialogVisible" />
@@ -229,6 +238,8 @@ export default {
       userOptions: [],
       title: "",
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       queryParams: {
         pageNum: 1,
         pageSize: 10,
@@ -297,12 +308,18 @@ export default {
     }
   },
   created() {
-    this.getList();
-    this.getUserList();
+    // A2：与到货验收一致，不在 created 同步拉数
   },
   mounted() {
     window.addEventListener('resize', this.onApplyWindowResize);
     this.scheduleApplyLayoutRefresh();
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList();
+          this.prefetchEditDialog();
+        this.getUserList();
+      });
+    });
   },
   activated() {
     this.$nextTick(() => this.scheduleApplyLayoutRefresh());
@@ -322,6 +339,21 @@ export default {
     }
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/PurchaseShenheEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     onApplyWindowResize() {
       this.updateMainTableHeight();
     },
@@ -393,6 +425,10 @@ export default {
         const key = this.getApplyMainRowKey(row);
         if (key && keys[key]) table.toggleRowSelection(row, true);
       });
+    },
+    shenheHeaderCellClassName({ column }) {
+      const accentLabels = ['供应商', '仓库', '金额'];
+      return column && accentLabels.indexOf(column.label) !== -1 ? 'list-th-accent' : '';
     },
     applyMainRowClassName({ row, rowIndex }) {
       void this.mainListSelectionTick;
@@ -524,9 +560,28 @@ export default {
       let dayEnd = new Date(myDate.getFullYear(), month, 0).getDate();
       return myDate.getFullYear().toString() + "-" + month + "-" + dayEnd + " 23:59:59";
     },
+    // 取消按钮：v-show 瞬时隐藏，再异步清空
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     handleViewApplyDetails(row) {
       if (!row || !row.planEntryId) return;
@@ -693,7 +748,7 @@ export default {
       getDingdan(id).then(response => {
         this.form = response.data;
         this.purchaseOrderEntryList = response.data.purchaseOrderEntryList;
-        this.open = true;
+        this.showEditDialog();
         this.form.orderStatus = row.orderStatus;
         this.form.orderType = '1';
         this.title = "查看订单";
@@ -1040,7 +1095,9 @@ export default {
 }
 
 .app-container.caigou-shenhe-page .local-modal-content .close-btn:hover {
-  background: rgba(0, 0, 0, 0.1);
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 
 .app-container.caigou-shenhe-page .local-modal-content.apply-modal-root-content {
@@ -1439,9 +1496,14 @@ html body .app-container.caigou-shenhe-page .apply-pagination-wrap .pagination-s
   flex: 1 1 auto !important;
 }
 
-html body .app-container.caigou-shenhe-page .apply-pagination-wrap .pagination-summary .summary-label {
+html body .app-container.caigou-shenhe-page .apply-pagination-wrap .pagination-summary .summary-label,
+html body .app-container.caigou-shenhe-page .apply-pagination-wrap .pagination-summary .summary-text {
   font-weight: 600;
-  color: #303133 !important;
+  color: #606266 !important;
+}
+html body .app-container.caigou-shenhe-page .apply-pagination-wrap .pagination-summary .summary-amt {
+  color: #f56c6c !important;
+  font-weight: 600;
 }
 
 html body .app-container.caigou-shenhe-page .apply-pagination-wrap .pagination-container {
@@ -2068,5 +2130,22 @@ html body .app-container.caigou-shenhe-page .apply-main-table .el-table__body-wr
   font-weight: 600 !important;
   line-height: 24px !important;
   text-align: center !important;
+}
+
+/* 明细框「供应商 / 仓库 / 金额」表头色（非 scoped，压过 #334155） */
+html body .app-container.caigou-shenhe-page .apply-main-table.el-table th.list-th-accent,
+html body .app-container.caigou-shenhe-page .apply-main-table.el-table th.list-th-accent.el-table__cell,
+html body .app-container.caigou-shenhe-page .apply-main-table.el-table th.list-th-accent > .cell,
+html body .app-container.caigou-shenhe-page .apply-main-table .el-table__header-wrapper th.list-th-accent,
+html body .app-container.caigou-shenhe-page .apply-main-table .el-table__header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.caigou-shenhe-page .apply-main-table .el-table__header-wrapper th.list-th-accent > .cell,
+html body .app-container.caigou-shenhe-page .apply-main-table .el-table__header-wrapper th.list-th-accent .cell,
+html body .app-container.caigou-shenhe-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent,
+html body .app-container.caigou-shenhe-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent > .cell,
+html body .app-container.caigou-shenhe-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent .cell,
+html body .app-container.caigou-shenhe-page .apply-main-table .el-table__fixed-right-header-wrapper th.list-th-accent,
+html body .app-container.caigou-shenhe-page .apply-main-table .el-table__fixed-right-header-wrapper th.list-th-accent > .cell,
+html body .app-container.caigou-shenhe-page .apply-main-table .el-table__fixed-right-header-wrapper th.list-th-accent .cell {
+  color: #513AEF !important;
 }
 </style>

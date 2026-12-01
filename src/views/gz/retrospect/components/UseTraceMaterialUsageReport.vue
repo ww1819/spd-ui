@@ -104,13 +104,15 @@ export default {
   created() {
     this.pageQuery.pageNum = this.queryParams.pageNum || 1;
     this.pageQuery.pageSize = this.queryParams.pageSize || 10;
-    this.getList();
   },
   mounted() {
     this.$nextTick(() => {
       this.syncTableScroll();
       this.updateTableHeight();
       setTimeout(() => this.updateTableHeight(), 80);
+      requestAnimationFrame(() => {
+        this.getList();
+      });
     });
     window.addEventListener('resize', this.updateTableHeight);
   },

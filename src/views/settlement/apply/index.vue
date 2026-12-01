@@ -159,8 +159,14 @@
     </div>
 
     <!-- 添加或修改结算对话框 -->
-    <SettlementApplyEditDialog v-if="open" />
-    <SettlementApplyViewDialog v-if="viewOpen" />
+    <SettlementApplyEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
+    <SettlementApplyViewDialog
+      v-if="viewDialogMounted"
+      v-show="viewOpen"
+    />
 
     <!-- 3、使用组件 -->
     <SelectMaterialFilter
@@ -196,7 +202,7 @@ export default {
   data() {
     return {
       // 遮罩层
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       DialogComponentShow: false,
       supplierValue: "",
       isShow: true,
@@ -237,10 +243,13 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       //是否显示
       action: true,
       // 查看弹窗相关
       viewOpen: false,
+      viewDialogMounted: false,
       viewForm: {},
       viewStkIoBillEntryList: [],
       // 查询参数
@@ -277,11 +286,20 @@ export default {
     };
   },
   created() {
-    this.getList();
+    // A2：与到货验收一致，不在 created 同步拉数
   },
   mounted() {
+    this.$nextTick(() => {
+      this.prefetchEditDialog();
+    });
     window.addEventListener('resize', this.onApplyWindowResize);
     this.scheduleApplyLayoutRefresh();
+    // A2：先画壳再拉列表
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList();
+      });
+    });
   },
   beforeDestroy() {
     window.removeEventListener('resize', this.onApplyWindowResize);
@@ -295,6 +313,38 @@ export default {
     }
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/SettlementApplyEditDialog').catch(() => {});
+        import('./components/SettlementApplyViewDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+        if (!this.viewDialogMounted) {
+          this.viewDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     onApplyWindowResize() {
       this.updateMainTableHeight();
     },
@@ -660,7 +710,11 @@ export default {
     // 取消按钮
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -744,20 +798,36 @@ export default {
       this.single = selection.length!==1
       this.multiple = !selection.length
     },
+    showViewDialog() {
+      if (!this.viewDialogMounted) {
+        this.viewDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.viewOpen = true;
+          });
+        });
+        return;
+      }
+      this.viewOpen = true;
+    },
     /** 查看按钮操作 */
     handleView(row){
       const id = row.id
       getSettlement(id).then(response => {
         this.viewForm = response.data;
         this.viewStkIoBillEntryList = response.data.stkIoBillEntryList || [];
-        this.viewOpen = true;
+        this.showViewDialog();
       });
     },
     /** 取消查看弹窗 */
     cancelView() {
       this.viewOpen = false;
-      this.viewForm = {};
-      this.viewStkIoBillEntryList = [];
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.viewForm = {};
+          this.viewStkIoBillEntryList = [];
+        });
+      });
     },
     /** 查看弹窗汇总方法 */
     getViewSummaries(param) {
@@ -788,7 +858,7 @@ export default {
     /** 新增按钮操作 */
     handleAdd() {
       this.reset();
-      this.open = true;
+      this.showEditDialog();
       this.form.billStatus = '1';
       this.form.billType = '501';
       //操作人
@@ -958,7 +1028,7 @@ export default {
         this.form.billStatus = '1';
         this.form.billType = '501';
         this.stkIoBillEntryList = response.data.stkIoBillEntryList;
-        this.open = true;
+        this.showEditDialog();
         this.title = "修改结算";
         this.action = true;
         // 加载供应商列表
@@ -1145,7 +1215,9 @@ export default {
 }
 
 ::v-deep .close-btn:hover{
-  background: rgba(0, 0, 0, 0.1);
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 
 ::v-deep .modal-footer{

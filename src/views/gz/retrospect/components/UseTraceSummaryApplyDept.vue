@@ -297,7 +297,7 @@ export default {
   },
   data() {
     return {
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       summaryList: [],
       total: 0,
       totalInfo: {
@@ -328,15 +328,18 @@ export default {
     }
   },
   created() {
-    this.loadUserColumnConfig().finally(() => {
-      this.getList();
-    });
+    // A2：与到货验收一致，不在 created 同步拉数
   },
   mounted() {
     this.$nextTick(() => {
       this.syncTableScroll();
       this.updateTableHeight();
       setTimeout(() => this.updateTableHeight(), 80);
+      requestAnimationFrame(() => {
+        this.loadUserColumnConfig().finally(() => {
+          this.getList();
+        });
+      });
     });
     window.addEventListener('resize', this.updateTableHeight);
   },

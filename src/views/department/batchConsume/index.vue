@@ -104,6 +104,7 @@
     <el-table ref="applyMainTable" v-loading="loading" :data="consumeList" class="table-compact apply-main-table"
               row-key="id"
               :row-class-name="applyMainRowClassName"
+              :header-cell-class-name="batchConsumeHeaderCellClassName"
               @selection-change="handleSelectionChange"
               @row-dblclick="handleMainRowDblclick"
               :height="mainTableHeight" border stripe>
@@ -121,7 +122,7 @@
           <span>{{ parseTime(scope.row.createTime, '{y}-{m}-{d} {h}:{i}:{s}') }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="科室" align="center" prop="department.name" width="120" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'department.name')" />
+      <el-table-column label="科室" align="center" prop="department.name" width="120" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="(a,b)=>sortByNested(a,b,'department.name')" />
       <el-table-column label="检验小组" align="center" prop="inspectTeamDeptName" width="120" show-overflow-tooltip resizable sortable>
         <template slot-scope="scope">
           <span>{{ scope.row.inspectTeamDeptName || '--' }}</span>
@@ -133,7 +134,7 @@
           <el-tag v-else type="success" size="mini">正向消耗</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="金额" align="center" prop="totalAmount" width="120" show-overflow-tooltip resizable sortable>
+      <el-table-column label="金额" align="center" prop="totalAmount" width="120" show-overflow-tooltip resizable sortable label-class-name="list-th-accent">
         <template slot-scope="scope">
           <span v-if="scope.row.totalAmount !== null && scope.row.totalAmount !== undefined && scope.row.totalAmount !== ''">¥{{ scope.row.totalAmount | formatCurrency }}</span>
           <span v-else>--</span>
@@ -212,7 +213,11 @@
 
     <div class="apply-pagination-wrap apply-pager-bar" ref="paginationWrap">
       <div class="pagination-summary">
-        <span class="summary-label">合计：</span>总金额: {{ listTotalAmtFormatted }}，当前页金额: {{ pageTotalAmtFormatted }}
+        <span class="summary-label">合计：</span>
+        <span class="summary-text">总金额: </span>
+        <span class="summary-amt">{{ listTotalAmtFormatted }}</span>
+        <span class="summary-text">，当前页金额: </span>
+        <span class="summary-amt">{{ pageTotalAmtFormatted }}</span>
       </div>
       <pagination
         :total="total"
@@ -224,7 +229,11 @@
     </div>
 
     <!-- 添加或修改科室批量消耗对话框（布局与到货验收 inWarehouse/apply 弹窗一致） -->
-    <BatchConsumeEditDialog v-if="open" />
+    <!-- 方案 A：常驻挂载 + v-show，关窗先藏再异步 reset -->
+    <BatchConsumeEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
     <BatchConsumeReverseDialog v-if="reverseDialogOpen" />
 
   </div>
@@ -257,7 +266,7 @@ export default {
   data() {
     return {
       // 遮罩层
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       DialogComponentShow: false,
       departmentValue: "",
       reverseDialogOpen: false,
@@ -295,6 +304,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       //是否显示
       action: true,
       // 查询参数
@@ -377,12 +388,18 @@ export default {
     }
   },
   created() {
-    this.loadTenantDepartments();
-    this.getList();
+    // A2：与到货验收一致，不在 created 同步拉数
   },
   mounted() {
     window.addEventListener('resize', this.onApplyWindowResize);
     this.scheduleApplyLayoutRefresh();
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.loadTenantDepartments();
+        this.getList();
+          this.prefetchEditDialog();
+      });
+    });
   },
   beforeDestroy() {
     window.removeEventListener('resize', this.onApplyWindowResize);
@@ -420,6 +437,21 @@ export default {
     }
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/BatchConsumeEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     findTenantDept(id) {
       if (id == null || id === '') {
         return null;
@@ -520,6 +552,10 @@ export default {
           table.toggleRowSelection(row, true);
         }
       });
+    },
+    batchConsumeHeaderCellClassName({ column }) {
+      const accentLabels = ['科室', '金额'];
+      return column && accentLabels.indexOf(column.label) !== -1 ? 'list-th-accent' : '';
     },
     applyMainRowClassName({ row, rowIndex }) {
       row.index = (this.queryParams.pageNum - 1) * this.queryParams.pageSize + rowIndex + 1;
@@ -771,10 +807,28 @@ export default {
       let day = now.getDate();
       return year + "-" + (month < 10 ? "0" + month : month) + "-" + (day < 10 ? "0" + day : day);
     },
-    // 取消按钮
+    // 取消按钮：v-show 瞬时隐藏，再异步清空
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -883,7 +937,7 @@ export default {
         this.form = response.data;
         this.deptBatchConsumeEntryList = response.data.deptBatchConsumeEntryList || [];
         this.originalEntryCount = this.deptBatchConsumeEntryList.length;
-        this.open = true;
+        this.showEditDialog();
         this.calculateTotals();
         this.action = false;
 
@@ -903,7 +957,7 @@ export default {
     /** 新增按钮操作 */
     handleAdd() {
       this.reset();
-      this.open = true;
+      this.showEditDialog();
       this.form.consumeBillStatus = '1';
       this.form.consumeBillDate = this.getBillDate();
       this.title = "添加科室批量消耗";
@@ -919,7 +973,7 @@ export default {
         this.form = response.data;
         this.deptBatchConsumeEntryList = response.data.deptBatchConsumeEntryList || [];
         this.originalEntryCount = this.deptBatchConsumeEntryList.length;
-        this.open = true;
+        this.showEditDialog();
         this.calculateTotals();
         this.action = true;
         this.form.consumeBillStatus = '1';
@@ -1262,7 +1316,9 @@ export default {
 }
 
 ::v-deep .close-btn:hover{
-  background: rgba(0, 0, 0, 0.1);
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 
 ::v-deep .local-modal-content .el-form{
@@ -2000,5 +2056,33 @@ html body .app-container.batch-consume-page .apply-inbound-nested-modal .apply-t
 
 .app-container.batch-consume-page .local-modal-content .modal-detail-section .el-table .el-table__fixed-footer-wrapper {
   z-index: 31 !important;
+}
+
+/* 底部合计：标签灰，金额数字红 */
+html body .app-container.batch-consume-page .apply-pagination-wrap .pagination-summary {
+  color: #606266;
+}
+html body .app-container.batch-consume-page .apply-pagination-wrap .pagination-summary .summary-label,
+html body .app-container.batch-consume-page .apply-pagination-wrap .pagination-summary .summary-text {
+  font-weight: 600;
+  color: #606266 !important;
+}
+html body .app-container.batch-consume-page .apply-pagination-wrap .pagination-summary .summary-amt {
+  color: #f56c6c !important;
+  font-weight: 600;
+}
+
+/* 明细框「科室 / 金额」表头色（须压过共享表头 #334155 与 th > .cell） */
+html body .app-container.batch-consume-page .apply-main-table.el-table th.list-th-accent,
+html body .app-container.batch-consume-page .apply-main-table.el-table th.list-th-accent.el-table__cell,
+html body .app-container.batch-consume-page .apply-main-table.el-table th.list-th-accent > .cell,
+html body .app-container.batch-consume-page .apply-main-table .el-table__header-wrapper th.list-th-accent,
+html body .app-container.batch-consume-page .apply-main-table .el-table__header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.batch-consume-page .apply-main-table .el-table__header-wrapper th.list-th-accent > .cell,
+html body .app-container.batch-consume-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent,
+html body .app-container.batch-consume-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent > .cell,
+html body .app-container.batch-consume-page .apply-main-table .el-table__fixed-right-header-wrapper th.list-th-accent,
+html body .app-container.batch-consume-page .apply-main-table .el-table__fixed-right-header-wrapper th.list-th-accent > .cell {
+  color: #513AEF !important;
 }
 </style>

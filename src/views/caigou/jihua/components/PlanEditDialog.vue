@@ -1,8 +1,7 @@
 <template>
-  <transition name="modal-fade">
-    <div v-if="innerVisible" class="local-modal-mask plan-edit-modal-root">
-      <transition name="modal-zoom">
-        <div v-if="innerVisible" class="local-modal-content apply-modal-root-content plan-edit-dialog">
+  <!-- 方案 A：v-show 关窗瞬时隐藏，不拆 DOM -->
+    <div v-show="innerVisible" class="local-modal-mask plan-edit-modal-root">
+        <div class="local-modal-content apply-modal-root-content plan-edit-dialog">
           <div class="modal-header">
             <div class="modal-title">{{ title }}</div>
             <el-button size="small" @click="$emit('cancel')" class="close-btn">关闭</el-button>
@@ -127,9 +126,7 @@
             @selectData="$emit('material-picker-select', $event)"
           />
         </div>
-      </transition>
     </div>
-  </transition>
 </template>
 
 <script>

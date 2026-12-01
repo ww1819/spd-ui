@@ -70,10 +70,26 @@ export default {
         this.panelHeading = ''
         return
       }
-      const host = this.$el
-      this.anchorRect = host && host.getBoundingClientRect
-        ? host.getBoundingClientRect()
-        : (evt && evt.currentTarget ? evt.currentTarget.getBoundingClientRect() : null)
+      // 纵向对齐当前悬停菜单项；横向贴侧栏右缘（参考图效果）
+      const itemEl = evt && evt.currentTarget
+      const itemRect = itemEl && itemEl.getBoundingClientRect
+        ? itemEl.getBoundingClientRect()
+        : null
+      const hostRect = this.$el && this.$el.getBoundingClientRect
+        ? this.$el.getBoundingClientRect()
+        : null
+      if (itemRect && hostRect) {
+        this.anchorRect = {
+          top: itemRect.top,
+          bottom: itemRect.bottom,
+          left: hostRect.left,
+          right: hostRect.right,
+          width: hostRect.width,
+          height: itemRect.height
+        }
+      } else {
+        this.anchorRect = itemRect || hostRect
+      }
       this.panelHeading = menuTitle(item)
       this.panelGroups = mega.groups
       this.panelVisible = true

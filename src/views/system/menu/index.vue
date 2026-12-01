@@ -113,7 +113,10 @@
     </el-table>
 
     <!-- 添加或修改菜单对话框 -->
-    <MenuEditDialog v-if="open" />
+    <MenuEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
 
     <MenuDefaultOpenDialog v-if="defaultOpenOpen" />
 
@@ -135,7 +138,7 @@ export default {
   data() {
     return {
       // 遮罩层
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       // 显示搜索条件
       showSearch: true,
       // 菜单表格树数据
@@ -146,6 +149,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       // 是否展开，默认全部折叠
       isExpandAll: false,
       // 重新渲染表格状态
@@ -194,7 +199,17 @@ export default {
     };
   },
   created() {
-    this.getList();
+    // A2：与到货验收一致，不在 created 同步拉数
+  },
+  mounted() {
+    this.$nextTick(() => {
+      this.prefetchEditDialog();
+    });
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList();
+      });
+    });
   },
   computed: {
     /** 回显库中每条勾选态时强制父子不关联，避免仅父级勾选掩盖子级/按钮实际状态 */
@@ -204,6 +219,34 @@ export default {
     }
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/MenuEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     // 选择图标
     selected(name) {
       this.form.icon = name;
@@ -239,7 +282,11 @@ export default {
     // 取消按钮
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -377,7 +424,7 @@ export default {
       } else {
         this.form.parentId = 0;
       }
-      this.open = true;
+      this.showEditDialog();
       this.title = "添加菜单";
     },
     /** 展开/折叠操作 */
@@ -403,7 +450,7 @@ export default {
         if (this.form.isPlatform === "1") {
           this.form.defaultOpenToCustomer = "0";
         }
-        this.open = true;
+        this.showEditDialog();
         this.title = "修改菜单";
       });
     },

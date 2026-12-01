@@ -155,9 +155,14 @@ export default {
     }
   },
   mounted() {
+    // A2：与到货验收一致，先露页面壳再拉分布数据
     this.initChart()
     window.addEventListener('resize', this.resizeChart, { passive: true })
-    this.handleQuery()
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.handleQuery()
+      })
+    })
   },
   beforeDestroy() {
     window.removeEventListener('resize', this.resizeChart)

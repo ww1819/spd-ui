@@ -209,7 +209,10 @@
     />
 
     <!-- 添加或修改订单对话框 -->
-    <PurchaseOrderEditDialog v-if="open" />
+    <PurchaseOrderEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
     <PurchaseOrderPlanViewDialog v-if="planViewDialogVisible" />
     <PurchaseOrderApplyDetailsDialog v-if="applyDetailsDialogVisible" />
 
@@ -292,6 +295,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       //是否显示
       action: true,
       // 查询参数
@@ -357,12 +362,50 @@ export default {
     }
   },
   created() {
+    // A2：与到货验收一致，先画查询壳再拉列表
     this.moreSearchTypes = this.loadMoreSearchDefaults();
     this.onMoreSearchTypesChange();
-    this.getList();
-    this.getUserList();
+  },
+  mounted() {
+    this.$nextTick(() => {
+      this.prefetchEditDialog();
+    });
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList();
+        this.getUserList();
+      });
+    });
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/PurchaseOrderEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     formatIsGzLabel,
     /** 单价/金额：最多三位小数，末尾 0 不补齐 */
     formatPrice4(value) {
@@ -495,7 +538,11 @@ export default {
     // 取消按钮
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 从备注中提取计划单号
     extractPlanNoFromRemark(remark) {
@@ -673,7 +720,7 @@ export default {
       getDingdan(id).then(response => {
         this.form = response.data;
         this.purchaseOrderEntryList = response.data.purchaseOrderEntryList;
-        this.open = true;
+        this.showEditDialog();
         this.action = false;
         this.form.orderStatus = '0';
         this.form.orderType = '1';
@@ -683,7 +730,7 @@ export default {
     /** 新增按钮操作 */
     handleAdd() {
       this.reset();
-      this.open = true;
+      this.showEditDialog();
       this.form.orderStatus = '0';
       this.form.orderType = '1';
       this.form.urgencyLevel = '2';
@@ -704,7 +751,7 @@ export default {
         this.form.orderStatus = '0';
         this.form.orderType = '1';
         this.purchaseOrderEntryList = response.data.purchaseOrderEntryList;
-        this.open = true;
+        this.showEditDialog();
         this.title = "修改订单";
         this.action = true;
       });

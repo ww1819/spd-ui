@@ -186,7 +186,11 @@
       </div>
     </div>
 
-    <PrintSettingEditDialog v-if="open" />
+    <!-- 方案 A：常驻挂载 + v-show -->
+    <PrintSettingEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
   </div>
 </template>
 
@@ -225,6 +229,8 @@ export default {
       printSettingList: [],
       title: "",
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       queryParams: {
         pageNum: 1,
         pageSize: 10,
@@ -251,16 +257,37 @@ export default {
     }
   },
   created() {
-    this.getList();
+    // A2：与到货验收一致，不在 created 同步拉数
   },
   mounted() {
     window.addEventListener('resize', this.onWindowResize);
     this.scheduleLayoutRefresh();
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList();
+          this.prefetchEditDialog();
+      });
+    });
   },
   beforeDestroy() {
     window.removeEventListener('resize', this.onWindowResize);
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/PrintSettingEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     billTypeLabel(type) {
       return BILL_TYPE_MAP[type] || '—';
     },
@@ -353,7 +380,7 @@ export default {
     },
     handleAdd() {
       this.form = {};
-      this.open = true;
+      this.showEditDialog();
       this.title = "添加打印设置";
       this.$nextTick(() => {
         if (this.$refs.form) {
@@ -365,7 +392,7 @@ export default {
       const id = (row && row.id) || this.ids[0];
       getPrintSetting(id).then(response => {
         this.form = response.data;
-        this.open = true;
+        this.showEditDialog();
         this.title = "修改打印设置";
         this.$nextTick(() => {
           if (this.$refs.form) {
@@ -379,9 +406,26 @@ export default {
         this.$refs.form.submitForm();
       }
     },
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+    // 取消/关闭：先藏再异步清空
     cancel() {
       this.open = false;
-      this.form = {};
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.form = {};
+        });
+      });
     },
     handleSetDefault(row) {
       this.$modal.confirm('是否确认将"' + row.templateName + '"设置为默认模板？').then(() => {

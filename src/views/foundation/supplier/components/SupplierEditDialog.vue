@@ -1,5 +1,6 @@
 <template>
-    <div v-if="open" class="local-modal-mask">
+    <!-- 方案 A：v-show 关窗瞬时隐藏，不拆 DOM -->
+    <div v-show="open" class="local-modal-mask">
       <div class="local-modal-content">
         <div style="font-size:18px;font-weight:bold;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;">
           <span>{{ title }}</span>

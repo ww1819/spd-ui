@@ -246,10 +246,15 @@ export default {
     }
   },
   mounted() {
+    // A2：先画表格壳再拉数
     this.moreSearchTypes = this.loadMoreSearchDefaults();
     this.onMoreSearchTypesChange();
-    this.getList();
     this.initConsumeDetailLayout();
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList();
+      });
+    });
   },
   methods: {
     stampRowKeys(rows) {

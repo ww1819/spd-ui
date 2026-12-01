@@ -202,7 +202,10 @@
     </div>
 
     <!-- 添加或修改科室申领对话框 -->
-    <DAuditEditDialog v-if="open" />
+    <DAuditEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
 
     </template>
     <SelectInventory
@@ -283,6 +286,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       //是否显示
       action: true,
       // 查询参数
@@ -347,6 +352,9 @@ export default {
     this.getList();
   },
   mounted() {
+    this.$nextTick(() => {
+      this.prefetchEditDialog();
+    });
     window.addEventListener('resize', this.onApplyWindowResize);
     this.scheduleApplyLayoutRefresh();
   },
@@ -354,6 +362,34 @@ export default {
     window.removeEventListener('resize', this.onApplyWindowResize);
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/DAuditEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     onApplyWindowResize() {
       this.updateMainTableHeight();
     },
@@ -739,7 +775,11 @@ export default {
     // 取消按钮
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -882,7 +922,7 @@ export default {
         getApply(id).then(response => {
           this.form = response.data;
           this.basApplyEntryList = response.data.basApplyEntryList || [];
-          this.open = true;
+          this.showEditDialog();
           this.action = false;
           this.$nextTick(() => {
             this.calculateTotals();
@@ -901,7 +941,7 @@ export default {
         getPurchase(id).then(response => {
           this.form = response.data;
           this.basApplyEntryList = response.data.depPurchaseApplyEntryList || [];
-          this.open = true;
+          this.showEditDialog();
           this.action = false;
           this.$nextTick(() => {
             this.calculateTotals();
@@ -921,7 +961,7 @@ export default {
             applyBillDate: response.data.transferBillDate || response.data.applyBillDate
           };
           this.basApplyEntryList = response.data.basApplyEntryList || response.data.transferEntryList || [];
-          this.open = true;
+          this.showEditDialog();
           this.action = false;
           this.$nextTick(() => {
             this.calculateTotals();
@@ -1028,7 +1068,7 @@ export default {
     /** 新增按钮操作 */
     handleAdd() {
       this.reset();
-      this.open = true;
+      this.showEditDialog();
       this.form.applyBillStatus = '1';
       this.form.applyBillDate = this.getBillDate();
       this.title = "添加科室申领";
@@ -1042,7 +1082,7 @@ export default {
         getApply(id).then(response => {
           this.form = response.data;
           this.basApplyEntryList = response.data.basApplyEntryList || [];
-          this.open = true;
+          this.showEditDialog();
           this.action = true;
           this.$nextTick(() => {
             this.calculateTotals();
@@ -1055,7 +1095,7 @@ export default {
         getPurchase(id).then(response => {
           this.form = response.data;
           this.basApplyEntryList = response.data.depPurchaseApplyEntryList || [];
-          this.open = true;
+          this.showEditDialog();
           this.action = true;
           this.$nextTick(() => {
             this.calculateTotals();
@@ -1075,7 +1115,7 @@ export default {
             applyBillDate: response.data.transferBillDate || response.data.applyBillDate
           };
           this.basApplyEntryList = response.data.basApplyEntryList || response.data.transferEntryList || [];
-          this.open = true;
+          this.showEditDialog();
           this.action = true;
           this.$nextTick(() => {
             this.calculateTotals();
@@ -1333,8 +1373,9 @@ export default {
 }
 
 ::v-deep .close-btn:hover{
-  background: #F5F7FA;
-  border-color: #C0C4CC;
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 
 ::v-deep .modal-footer{

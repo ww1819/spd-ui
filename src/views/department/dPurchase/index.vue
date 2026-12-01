@@ -133,7 +133,7 @@
           <span>{{ formatIsGzLabel(scope.row.isGz) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="科室" align="center" prop="department.name" width="120" show-overflow-tooltip resizable />
+      <el-table-column label="科室" align="center" prop="department.name" width="120" show-overflow-tooltip resizable label-class-name="list-th-accent" />
       <el-table-column label="制单人" align="center" width="100" show-overflow-tooltip resizable>
         <template slot-scope="scope">
           <span>{{ formatCreatorName(scope.row) }}</span>
@@ -164,7 +164,7 @@
           <dict-tag :options="dict.type.urgency_level" :value="scope.row.urgencyLevel"/>
         </template>
       </el-table-column>
-      <el-table-column label="总金额" align="center" prop="totalAmount" width="120" show-overflow-tooltip resizable>
+      <el-table-column label="总金额" align="center" prop="totalAmount" width="120" show-overflow-tooltip resizable label-class-name="list-th-accent">
         <template slot-scope="scope">
           <span v-if="scope.row.totalAmount">{{ scope.row.totalAmount | formatCurrency }}</span>
           <span v-else>--</span>
@@ -234,7 +234,11 @@
       style="padding: 8px 14px; margin: 0; box-sizing: border-box;"
     >
       <div class="pagination-summary">
-        <span class="summary-label">合计：</span>总金额: {{ listTotalAmtFormatted }}，当前页金额: {{ pageTotalAmtFormatted }}
+        <span class="summary-label">合计：</span>
+        <span class="summary-text">总金额:</span>
+        <span class="summary-amt">{{ listTotalAmtFormatted }}</span>
+        <span class="summary-text">，当前页金额:</span>
+        <span class="summary-amt">{{ pageTotalAmtFormatted }}</span>
       </div>
       <pagination
         :total="total"
@@ -247,7 +251,10 @@
     </div>
 
     <!-- 添加或修改科室申购对话框 -->
-    <DPurchaseEditDialog v-if="open" />
+    <DPurchaseEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
 
     <!-- 耗材选择组件 -->
     <SelectMaterialForPurchase
@@ -318,6 +325,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       //是否显示
       action: true,
       // 新增明细后静默自动保存
@@ -414,6 +423,9 @@ export default {
     this.getList();
   },
   mounted() {
+    this.$nextTick(() => {
+      this.prefetchEditDialog();
+    });
     window.addEventListener('resize', this.onApplyWindowResize);
     this.scheduleApplyLayoutRefresh();
   },
@@ -424,6 +436,34 @@ export default {
     window.removeEventListener('resize', this.onApplyWindowResize);
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/DPurchaseEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     onApplyWindowResize() {
       this.updateMainTableHeight();
     },
@@ -720,7 +760,7 @@ export default {
         this.form = response.data;
         this.syncCreatorAndAuditDisplay(response.data);
         this.depPurchaseApplyEntryList = response.data.depPurchaseApplyEntryList || [];
-        this.open = true;
+        this.showEditDialog();
         this.action = false;
 
         if (response.data.purchaseBillStatus == 1) {
@@ -748,7 +788,7 @@ export default {
         // 优先显示中文姓名（nickName），避免显示登录名 admin
         this.form.userName = currentUser.nickName || currentUser.name || currentUser.userName || '';
       }
-      this.open = true;
+      this.showEditDialog();
       this.form.purchaseBillStatus = '1';
       this.form.purchaseBillDate = this.getBillDate();
       this.form.urgencyLevel = '1';
@@ -768,7 +808,7 @@ export default {
         // 确保紧急程度下拉框使用字符串值，避免显示纯数字
         this.form.urgencyLevel = response.data.urgencyLevel != null ? String(response.data.urgencyLevel) : '';
 
-        this.open = true;
+        this.showEditDialog();
         this.action = true;
         this.form.purchaseBillStatus = '1';
         this.title = "修改科室申购";
@@ -1244,7 +1284,9 @@ export default {
 }
 
 ::v-deep .close-btn:hover{
-  background: rgba(0, 0, 0, 0.1);
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 
 ::v-deep .modal-footer{
@@ -1570,6 +1612,15 @@ export default {
   font-size: 13px;
   color: #606266;
 }
+.apply-pager-bar .pagination-summary .summary-label,
+.apply-pager-bar .pagination-summary .summary-text {
+  font-weight: 600;
+  color: #606266;
+}
+.apply-pager-bar .pagination-summary .summary-amt {
+  color: #f56c6c;
+  font-weight: 600;
+}
 
 .mb8 {
   margin-top: 0 !important;
@@ -1619,6 +1670,15 @@ html body .app-container.d-purchase-page .apply-main-table .el-table__fixed-righ
   box-sizing: border-box !important;
   vertical-align: middle !important;
   white-space: nowrap !important;
+}
+/* 明细框「科室 / 总金额」表头色（须在通用表头色之后） */
+html body .app-container.d-purchase-page .apply-main-table .el-table__header-wrapper th.list-th-accent,
+html body .app-container.d-purchase-page .apply-main-table .el-table__header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.d-purchase-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent,
+html body .app-container.d-purchase-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.d-purchase-page .apply-main-table .el-table__header-wrapper th.list-th-accent .cell,
+html body .app-container.d-purchase-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent .cell {
+  color: #513AEF !important;
 }
 html body .app-container.d-purchase-page .apply-main-table .caret-wrapper {
   height: 34px !important;
@@ -1748,6 +1808,16 @@ html body .app-container.d-purchase-page .apply-pagination-wrap .pagination-summ
   padding: 0 !important;
   line-height: 28px !important;
   flex: 1 1 auto !important;
+  color: #606266;
+}
+html body .app-container.d-purchase-page .apply-pagination-wrap .pagination-summary .summary-label,
+html body .app-container.d-purchase-page .apply-pagination-wrap .pagination-summary .summary-text {
+  font-weight: 600;
+  color: #606266 !important;
+}
+html body .app-container.d-purchase-page .apply-pagination-wrap .pagination-summary .summary-amt {
+  color: #f56c6c !important;
+  font-weight: 600;
 }
 html body .app-container.d-purchase-page .apply-pagination-wrap .pagination-container {
   position: relative !important;

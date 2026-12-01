@@ -1,5 +1,5 @@
 <template>
-    <div v-if="open" class="local-modal-mask">
+    <div v-show="open" class="local-modal-mask">
       <div class="local-modal-content">
         <div style="font-size:18px;font-weight:bold;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;">
           <span>添加耗材</span>

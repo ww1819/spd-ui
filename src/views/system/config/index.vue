@@ -139,7 +139,10 @@
     </div>
 
     <!-- 添加或修改参数配置对话框 -->
-    <ConfigEditDialog v-if="open" />
+    <ConfigEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
   </div>
 </template>
 
@@ -158,7 +161,7 @@ export default {
       /** 参数 hc.login.defaultCustomerId 下拉：耗材启用客户 */
       customerHcOptions: [],
       // 遮罩层
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       // 选中数组
       ids: [],
       // 非单个禁用
@@ -175,6 +178,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       beginDate: undefined,
       endDate: undefined,
       mainTableHeight: 400,
@@ -226,14 +231,19 @@ export default {
     };
   },
   created() {
-    this.getList();
     this.loadHcCustomerOptions();
   },
   mounted() {
     this.$nextTick(() => {
+      this.prefetchEditDialog();
+    });
+    this.$nextTick(() => {
       this.updateMainTableHeight();
       requestAnimationFrame(() => this.updateMainTableHeight());
       [50, 120, 300].forEach((ms) => setTimeout(() => this.updateMainTableHeight(), ms));
+      requestAnimationFrame(() => {
+        this.getList();
+      });
     });
     window.addEventListener("resize", this.updateMainTableHeight);
   },
@@ -249,6 +259,34 @@ export default {
     }
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/ConfigEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     applyMainRowClassName({ row }) {
       return this.ids.indexOf(row.configId) !== -1 ? "apply-row-selected" : "";
     },
@@ -298,7 +336,11 @@ export default {
     // 取消按钮
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -347,7 +389,7 @@ export default {
     /** 新增按钮操作 */
     handleAdd() {
       this.reset();
-      this.open = true;
+      this.showEditDialog();
       this.title = "添加参数";
     },
     // 多选框选中数据
@@ -362,7 +404,7 @@ export default {
       const configId = row.configId || this.ids
       getConfig(configId).then(response => {
         this.form = response.data;
-        this.open = true;
+        this.showEditDialog();
         this.title = "修改参数";
       });
     },

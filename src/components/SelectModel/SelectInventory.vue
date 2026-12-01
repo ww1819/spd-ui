@@ -111,7 +111,12 @@
               icon="el-icon-refresh"
               @click="resetQuery"
             >重置</el-button>
-            <el-button size="small" @click="handleClose">取 消</el-button>
+            <el-button
+              size="small"
+              class="spd-btn spd-btn--secondary"
+              icon="el-icon-close"
+              @click="handleClose"
+            >取消</el-button>
             <el-button
               type="primary"
               size="small"
@@ -1009,6 +1014,36 @@ export default {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
+}
+
+/* 重置/取消：与搜索/确定同高，浅底背景 + 图标 */
+.inventory-select-mask .local-modal-content .apply-modal-toolbar .spd-btn.el-button {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 14px !important;
+  font-size: 13px !important;
+  line-height: 30px !important;
+  border-radius: 6px !important;
+  vertical-align: middle;
+}
+
+.inventory-select-mask .local-modal-content .apply-modal-toolbar .spd-btn.el-button [class*="el-icon-"] {
+  font-size: 13px !important;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.inventory-select-mask .local-modal-content .apply-modal-toolbar .spd-btn--secondary.el-button {
+  background: #f1f5f9 !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+}
+
+.inventory-select-mask .local-modal-content .apply-modal-toolbar .spd-btn--secondary.el-button:hover,
+.inventory-select-mask .local-modal-content .apply-modal-toolbar .spd-btn--secondary.el-button:focus {
+  background: #e2e8f0 !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
 }
 
 .inventory-select-mask .apply-modal-detail-title {

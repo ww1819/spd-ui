@@ -1,9 +1,8 @@
 <template>
     <!-- 添加或修改调拨申请对话框（布局对齐到货验收） -->
-    <transition name="modal-fade">
-      <div v-if="dialogVisible" class="local-modal-mask">
-        <transition name="modal-zoom">
-          <div v-if="dialogVisible" class="local-modal-content apply-modal-root-content">
+    <!-- 方案 A：v-show 关窗瞬时隐藏，不拆 DOM -->
+      <div v-show="dialogVisible" class="local-modal-mask">
+          <div class="local-modal-content apply-modal-root-content">
             <div class="modal-header">
               <div class="modal-title">{{ dialogType === 'add' ? '新增调拨申请' : dialogType === 'edit' ? '修改调拨申请' : '调拨申请详情' }}</div>
               <el-button size="small" @click="closeDialog" class="close-btn">关闭</el-button>
@@ -195,9 +194,7 @@
               </div>
             </el-form>
           </div>
-        </transition>
       </div>
-    </transition>
 </template>
 
 <script>

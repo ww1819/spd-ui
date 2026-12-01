@@ -107,8 +107,8 @@
           <span>{{ parseTime(scope.row.createTime, '{y}-{m}-{d} {h}:{i}:{s}') }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="科室" align="center" prop="department.name" width="120" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'department.name')" />
-      <el-table-column label="金额" align="center" prop="totalAmount" width="120" show-overflow-tooltip resizable sortable>
+      <el-table-column label="科室" align="center" prop="department.name" width="120" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="(a,b)=>sortByNested(a,b,'department.name')" />
+      <el-table-column label="金额" align="center" prop="totalAmount" width="120" show-overflow-tooltip resizable sortable label-class-name="list-th-accent">
         <template slot-scope="scope">
           <span v-if="scope.row.totalAmount && parseFloat(scope.row.totalAmount) > 0">¥{{ scope.row.totalAmount | formatCurrency }}</span>
           <span v-else>--</span>
@@ -190,7 +190,11 @@
       style="padding: 6px 14px; margin: 0; box-sizing: border-box;"
     >
       <div class="pagination-summary">
-        <span class="summary-label">合计：</span>总金额: {{ listTotalAmtFormatted }}，当前页金额: {{ pageTotalAmtFormatted }}
+        <span class="summary-label">合计：</span>
+        <span class="summary-text">总金额:</span>
+        <span class="summary-amt">{{ listTotalAmtFormatted }}</span>
+        <span class="summary-text">，当前页金额:</span>
+        <span class="summary-amt">{{ pageTotalAmtFormatted }}</span>
       </div>
       <pagination
         :total="total"
@@ -202,7 +206,11 @@
     </div>
 
     <!-- 查看/审核科室申领对话框（布局对齐到货验收 apply-modal） -->
-    <DApplyAuditEditDialog v-if="open" />
+    <!-- 方案 A：常驻挂载 + v-show，关窗先藏再异步 reset -->
+    <DApplyAuditEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
     <DApplyAuditRejectDialog v-if="rejectDialogVisible" />
 
 
@@ -237,7 +245,7 @@ export default {
   data() {
     return {
       // 遮罩层
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       // 选中数组
       ids: [],
       selectedRows: [],
@@ -267,6 +275,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       // 审核弹窗模式：'view' 查看，'audit' 审核
       dialogMode: 'view',
       /** 列表页驳回原因小窗 */
@@ -386,11 +396,17 @@ export default {
     }
   },
   created() {
-    this.getList();
+    // A2：与到货验收一致，不在 created 同步拉数
   },
   mounted() {
     window.addEventListener('resize', this.onApplyWindowResize);
     this.scheduleApplyLayoutRefresh();
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList();
+          this.prefetchEditDialog();
+      });
+    });
   },
   activated() {
     this.scheduleApplyLayoutRefresh();
@@ -420,6 +436,21 @@ export default {
     },
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/DApplyAuditEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     onApplyWindowResize() {
       this.updateMainTableHeight();
       if (this.open) {
@@ -618,11 +649,29 @@ export default {
         }
       }).catch(() => {});
     },
-    // 取消按钮
+    // 取消按钮：v-show 瞬时隐藏，再异步清空
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     cancel() {
       this.open = false;
-      this.detailSelectedRowMap = {};
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.detailSelectedRowMap = {};
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -797,7 +846,7 @@ export default {
         this.form = response.data;
         this.basApplyEntryList = response.data.basApplyEntryList || [];
         this.basApplyEntrySelection = [];
-        this.open = true;
+        this.showEditDialog();
         this.calculateTotals();
         this.$nextTick(() => {
           if (this.$refs.basApplyEntry) {
@@ -1048,7 +1097,9 @@ export default {
 }
 
 ::v-deep .close-btn:hover{
-  background: rgba(0, 0, 0, 0.1);
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 
 ::v-deep .modal-footer{
@@ -2126,6 +2177,16 @@ html body .app-container.d-apply-audit-page .apply-pagination-wrap .pagination-s
   padding: 0 !important;
   line-height: 28px !important;
   flex: 1 1 auto !important;
+  color: #606266;
+}
+html body .app-container.d-apply-audit-page .apply-pagination-wrap .pagination-summary .summary-label,
+html body .app-container.d-apply-audit-page .apply-pagination-wrap .pagination-summary .summary-text {
+  font-weight: 600;
+  color: #606266 !important;
+}
+html body .app-container.d-apply-audit-page .apply-pagination-wrap .pagination-summary .summary-amt {
+  color: #f56c6c !important;
+  font-weight: 600;
 }
 html body .app-container.d-apply-audit-page .apply-pagination-wrap .pagination-container {
   position: relative !important;
@@ -2196,6 +2257,15 @@ html body .app-container.d-apply-audit-page .apply-main-table .el-table__fixed-r
   vertical-align: middle !important;
   white-space: nowrap !important;
   font-family: inherit !important;
+}
+/* 明细框「科室 / 金额」表头色（须在通用表头色之后） */
+html body .app-container.d-apply-audit-page .apply-main-table .el-table__header-wrapper th.list-th-accent,
+html body .app-container.d-apply-audit-page .apply-main-table .el-table__header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.d-apply-audit-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent,
+html body .app-container.d-apply-audit-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.d-apply-audit-page .apply-main-table .el-table__header-wrapper th.list-th-accent .cell,
+html body .app-container.d-apply-audit-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent .cell {
+  color: #513AEF !important;
 }
 html body .app-container.d-apply-audit-page .apply-main-table .caret-wrapper {
   height: 34px !important;

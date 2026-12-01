@@ -9,6 +9,7 @@
         :height="tableHeight"
         :row-key="getRowKey"
         :row-class-name="gzStockRowClassName"
+        :header-cell-class-name="gzStockHeaderCellClassName"
         border
         stripe
         @selection-change="handleSelectionChange"
@@ -35,22 +36,22 @@
             <span>{{ (scope.row.supplier && scope.row.supplier.name) || '--' }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="院内码" align="left" header-align="center" class-name="ctk-col-left" width="140" show-overflow-tooltip resizable sortable :sort-method="sortByInHospitalCode">
+        <el-table-column label="院内码" align="left" header-align="center" class-name="ctk-col-left" width="140" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="sortByInHospitalCode">
           <template slot-scope="scope">
             <span>{{ scope.row.inHospitalCode || '--' }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="产品编码" align="left" header-align="center" class-name="ctk-col-left" width="120" show-overflow-tooltip resizable sortable :sort-method="sortByMaterialCode">
+        <el-table-column label="产品编码" align="left" header-align="center" class-name="ctk-col-left" width="120" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="sortByMaterialCode">
           <template slot-scope="scope">
             <span>{{ scope.row.materialCode || (scope.row.material && scope.row.material.code) || '--' }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="产品名称" align="left" header-align="center" class-name="ctk-col-left" width="150" show-overflow-tooltip resizable sortable :sort-method="sortByMaterialName">
+        <el-table-column label="产品名称" align="left" header-align="center" class-name="ctk-col-left" width="150" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="sortByMaterialName">
           <template slot-scope="scope">
             <span>{{ scope.row.materialName || (scope.row.material && scope.row.material.name) || '--' }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="规格" align="left" header-align="center" class-name="ctk-col-left" width="100" show-overflow-tooltip resizable>
+        <el-table-column label="规格" align="left" header-align="center" class-name="ctk-col-left" width="100" show-overflow-tooltip resizable label-class-name="list-th-accent">
           <template slot-scope="scope">
             <span>{{ (scope.row.material && scope.row.material.speci) || scope.row.specification || '--' }}</span>
           </template>
@@ -74,37 +75,37 @@
             <span v-else>--</span>
           </template>
         </el-table-column>
-        <el-table-column label="单价" align="center" width="90" show-overflow-tooltip resizable>
+        <el-table-column label="单价" align="center" width="90" show-overflow-tooltip resizable label-class-name="list-th-accent">
           <template slot-scope="scope">
             <span v-if="scope.row.price != null && scope.row.price !== undefined">{{ scope.row.price | formatPrice }}</span>
             <span v-else>--</span>
           </template>
         </el-table-column>
-        <el-table-column label="数量" align="center" width="64" show-overflow-tooltip resizable>
+        <el-table-column label="数量" align="center" width="64" show-overflow-tooltip resizable label-class-name="list-th-accent">
           <template slot-scope="scope">
             <span v-if="scope.row.qty != null && scope.row.qty !== undefined">{{ scope.row.qty }}</span>
             <span v-else>--</span>
           </template>
         </el-table-column>
-        <el-table-column label="金额" align="center" width="100" show-overflow-tooltip resizable>
+        <el-table-column label="金额" align="center" width="100" show-overflow-tooltip resizable label-class-name="list-th-accent">
           <template slot-scope="scope">
             <span v-if="scope.row.amt != null && scope.row.amt !== undefined">{{ scope.row.amt | formatCurrency }}</span>
             <span v-else>--</span>
           </template>
         </el-table-column>
-        <el-table-column label="生产日期" align="left" header-align="center" class-name="ctk-col-left" width="108" show-overflow-tooltip resizable>
+        <el-table-column label="生产日期" align="left" header-align="center" class-name="ctk-col-left" width="108" show-overflow-tooltip resizable label-class-name="list-th-accent">
           <template slot-scope="scope">
             <span v-if="scope.row.beginTime">{{ parseTime(scope.row.beginTime, '{y}-{m}-{d}') }}</span>
             <span v-else>--</span>
           </template>
         </el-table-column>
-        <el-table-column label="有效期" align="left" header-align="center" class-name="ctk-col-left" width="108" show-overflow-tooltip resizable>
+        <el-table-column label="有效期" align="left" header-align="center" class-name="ctk-col-left" width="108" show-overflow-tooltip resizable label-class-name="list-th-accent">
           <template slot-scope="scope">
             <span v-if="scope.row.endTime">{{ parseTime(scope.row.endTime, '{y}-{m}-{d}') }}</span>
             <span v-else>--</span>
           </template>
         </el-table-column>
-        <el-table-column label="批号" align="left" header-align="center" class-name="ctk-col-left" width="100" show-overflow-tooltip resizable>
+        <el-table-column label="批号" align="left" header-align="center" class-name="ctk-col-left" width="100" show-overflow-tooltip resizable label-class-name="list-th-accent">
           <template slot-scope="scope">
             <span>{{ scope.row.batchNumber || '--' }}</span>
           </template>
@@ -174,9 +175,15 @@
 
     <div class="pagination-wrapper">
       <div class="pagination-summary">
-        <span class="summary-label">合计：</span>总数量: {{ totalInfo.totalQty != null ? totalInfo.totalQty : 0 }}，总金额:
-        {{ (totalInfo.totalAmt != null ? totalInfo.totalAmt : 0) | formatCurrency }}，当前页数量: {{ pageTotalQty }}，当前页金额:
-        {{ pageTotalAmtFormatted }}
+        <span class="summary-label">合计：</span>
+        <span class="summary-text">总数量: </span>
+        <span class="summary-amt">{{ totalInfo.totalQty != null ? totalInfo.totalQty : 0 }}</span>
+        <span class="summary-text">，总金额: </span>
+        <span class="summary-amt">{{ (totalInfo.totalAmt != null ? totalInfo.totalAmt : 0) | formatCurrency }}</span>
+        <span class="summary-text">，当前页数量: </span>
+        <span class="summary-amt">{{ pageTotalQty }}</span>
+        <span class="summary-text">，当前页金额: </span>
+        <span class="summary-amt">{{ pageTotalAmtFormatted }}</span>
       </div>
       <div class="pagination-container" v-show="total > 0">
         <el-pagination
@@ -207,7 +214,7 @@ export default {
   },
   data() {
     return {
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       tableList: [],
       total: 0,
       ids: [],
@@ -228,14 +235,14 @@ export default {
         : String(amt)
     }
   },
-  created() {
-    this.getList()
-  },
-  mounted() {
+    mounted() {
     this.$nextTick(() => {
       this.syncTableScroll()
       this.updateTableHeight()
       setTimeout(() => this.updateTableHeight(), 80)
+      requestAnimationFrame(() => {
+        this.getList()
+      })
     })
     window.addEventListener('resize', this.updateTableHeight)
   },
@@ -265,6 +272,10 @@ export default {
       if (row && row._rowKey) return row._rowKey
       if (!row) return ''
       return [row.entryId || row.id || '', row.orderNo || '', row.inHospitalCode || ''].join('-')
+    },
+    gzStockHeaderCellClassName({ column }) {
+      const accentLabels = ['院内码', '产品编码', '产品名称', '规格', '单价', '数量', '金额', '有效期', '生产日期', '批号'];
+      return column && accentLabels.indexOf(column.label) !== -1 ? 'list-th-accent' : '';
     },
     gzStockRowClassName({ row }) {
       const key = this.getRowKey(row)

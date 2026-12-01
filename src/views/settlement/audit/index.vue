@@ -210,7 +210,10 @@
     </div>
 
     <!-- 添加或修改结算对话框 -->
-    <SettlementAuditEditDialog v-if="open" />
+    <SettlementAuditEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
     <SettlementAuditPrintDialog v-if="modalObj.show" />
     <!-- 3、使用组件 -->
     <SelectMaterialFilter
@@ -252,7 +255,7 @@ export default {
   data() {
     return {
       // 遮罩层
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       DialogComponentShow: false,
       supplierValue: "",
       isShow: true,
@@ -298,6 +301,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       //是否显示
       action: true,
       // 查询参数
@@ -394,16 +399,52 @@ export default {
   created() {
     this.moreSearchTypes = this.loadMoreSearchDefaults();
     this.onMoreSearchTypesChange();
-    this.getList();
   },
   mounted() {
+    this.$nextTick(() => {
+      this.prefetchEditDialog();
+    });
     window.addEventListener('resize', this.onApplyWindowResize);
     this.scheduleApplyLayoutRefresh();
+    // A2：先画壳再拉列表
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList();
+      });
+    });
   },
   beforeDestroy() {
     window.removeEventListener('resize', this.onApplyWindowResize);
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/SettlementAuditEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     onApplyWindowResize() {
       this.updateMainTableHeight();
     },
@@ -601,7 +642,11 @@ export default {
     // 取消按钮
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -803,7 +848,7 @@ export default {
       getSettlement(id).then(response => {
         this.form = response.data;
         this.stkIoBillEntryList = response.data.stkIoBillEntryList;
-        this.open = true;
+        this.showEditDialog();
         this.action = false;
         this.form.billStatus = '2';
         this.form.billType = '501';
@@ -838,7 +883,7 @@ export default {
         }
         this.form.billType = this.form.billType != null ? this.form.billType : '501';
         this.stkIoBillEntryList = response.data.stkIoBillEntryList;
-        this.open = true;
+        this.showEditDialog();
         this.action = true;
         this.title = "修改结算";
       });
@@ -1100,7 +1145,9 @@ export default {
 }
 
 ::v-deep .close-btn:hover{
-  background: rgba(0, 0, 0, 0.1);
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 
 ::v-deep .modal-footer{

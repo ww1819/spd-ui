@@ -143,11 +143,16 @@ export default {
   created() {
     this.moreSearchTypes = this.loadMoreSearchDefaults()
     this.onMoreSearchTypesChange()
-    this.getList()
   },
   mounted() {
     window.addEventListener('resize', this.onApplyWindowResize)
     this.scheduleApplyLayoutRefresh()
+    // A2：先画壳再拉列表
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList()
+      })
+    })
   },
   beforeDestroy() {
     window.removeEventListener('resize', this.onApplyWindowResize)

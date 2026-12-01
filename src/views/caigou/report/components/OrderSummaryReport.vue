@@ -232,16 +232,19 @@ export default {
     }
   },
   created() {
+    // A2：与到货验收一致，先画查询壳再拉列表
     this.moreSearchTypes = this.loadMoreSearchDefaults();
     this.queryParams.beginDate = this.getStatDate();
     this.queryParams.endDate = this.getEndDate();
     this.onMoreSearchTypesChange();
-    this.getList();
   },
   mounted() {
     this.$nextTick(() => {
       this.updateTableHeight();
       setTimeout(() => this.updateTableHeight(), 80);
+      requestAnimationFrame(() => {
+        this.getList();
+      });
     });
     window.addEventListener('resize', this.updateTableHeight);
   },

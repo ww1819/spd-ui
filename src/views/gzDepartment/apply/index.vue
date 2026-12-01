@@ -121,7 +121,10 @@
     />
 
     <!-- 添加或修改高值科室申领对话框 -->
-    <GzDepartmentApplyEditDialog v-if="open" />
+    <GzDepartmentApplyEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
 
     <!-- 3、使用组件 -->
     <SelectGzDepotInventory
@@ -179,6 +182,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       //是否显示
       action: true,
       // 查询参数
@@ -210,11 +215,42 @@ export default {
     }
   },
   created() {
+    this.$nextTick(() => {
+      this.prefetchEditDialog();
+    });
     this.moreSearchTypes = this.loadMoreSearchDefaults();
     this.onMoreSearchTypesChange();
     this.getList();
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/GzDepartmentApplyEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     /** 查询高值科室申领列表 */
     getList() {
       this.loading = true;
@@ -262,7 +298,11 @@ export default {
     // 取消按钮
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -367,7 +407,7 @@ export default {
       getApply(id).then(response => {
         this.form = response.data;
         this.gzDepApplyEntryList = response.data.gzDepApplyEntryList;
-        this.open = true;
+        this.showEditDialog();
         this.action = false;
 
         if(response.data.applyBillStatus == 1){
@@ -382,7 +422,7 @@ export default {
     /** 新增按钮操作 */
     handleAdd() {
       this.reset();
-      this.open = true;
+      this.showEditDialog();
       this.action = true;
       this.title = "添加高值科室申领";
       this.form.applyBillStatus = '1';
@@ -395,7 +435,7 @@ export default {
       getApply(id).then(response => {
         this.form = response.data;
         this.gzDepApplyEntryList = response.data.gzDepApplyEntryList;
-        this.open = true;
+        this.showEditDialog();
         this.action = true;
         this.form.applyBillStatus = '1';
         this.title = "修改高值科室申领";
@@ -541,7 +581,9 @@ export default {
 }
 
 ::v-deep .close-btn:hover{
-  background: rgba(0, 0, 0, 0.1);
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 
 ::v-deep .modal-footer{

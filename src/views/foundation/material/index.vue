@@ -869,7 +869,8 @@
     </div>
       </div>
 
-    <MaterialEditDialog v-if="materialDialogReady" />
+    <!-- 方案 A：常驻挂载 + v-show（materialDialogReady 首次打开后保持） -->
+    <MaterialEditDialog v-if="materialDialogReady" v-show="open" />
     <MaterialImagePreviewDialog v-if="imagePreviewVisible" />
     <MaterialZoomEditorDialog v-if="zoomEditor.visible" />
     <MaterialImportDialog v-if="upload.open" />
@@ -1263,20 +1264,25 @@ export default {
     };
   },
   created() {
-    // 每页超过 200 条时 Element 表格渲染会严重卡顿，统一回落
+    // A2：与到货验收一致，先画查询壳，再延后拉列配置与列表
     if (Number(this.queryParams.pageSize || 0) > 200) {
       this.queryParams.pageSize = 200;
     }
     this.moreSearchTypes = this.loadMoreSearchDefaults();
     this.onMoreSearchTypesChange(this.moreSearchTypes);
-    this.loadUserColumnConfig().finally(() => {
-      this.getList();
-    });
   },
   mounted() {
     this._materialJustMounted = true;
     this.bindMaterialLayoutObservers();
     this.scheduleMaterialLayoutRefresh();
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.loadUserColumnConfig().finally(() => {
+          this.getList();
+          this.prefetchEditDialog();
+        });
+      });
+    });
   },
   /**
    * keep-alive 切回（方案甲）：保留筛选/勾选缓存。
@@ -1318,6 +1324,21 @@ export default {
     }
   },
   methods: {
+    /** 预热耗材编辑弹窗，避免首开卡住 */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/MaterialEditDialog').catch(() => {});
+        if (!this.materialDialogReady) {
+          this.materialDialogReady = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 2000 });
+      } else {
+        setTimeout(run, 400);
+      }
+    },
+
     materialColClassName(col, base) {
       const parts = (base || "").split(" ").filter(Boolean);
       if (col && col.align === "left") {
@@ -1671,12 +1692,14 @@ export default {
       this.single = ids.length !== 1;
       this.multiple = !ids.length;
     },
-    // 取消/关闭/右上角 X：先关弹窗再清表单，避免关窗前整表重渲染卡顿
+    // 取消/关闭/右上角 X：先藏再异步 reset（方案 A）
     cancel() {
       if (!this.open) return;
       this.open = false;
       this.$nextTick(() => {
-        this.reset();
+        requestAnimationFrame(() => {
+          this.reset();
+        });
       });
     },
     createDefaultForm() {
@@ -3861,7 +3884,9 @@ export default {
 }
 
 ::v-deep .close-btn:hover{
-  background: rgba(0, 0, 0, 0.1);
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 .app-container > .el-form .el-row {
   margin-bottom: 0px;

@@ -215,11 +215,13 @@
       </div>
     </div>
 
-    <!-- 新增/编辑报废弹窗（布局对齐到货验收 apply-modal） -->
-    <transition name="modal-fade">
-      <div v-if="open" class="local-modal-mask">
-        <transition name="modal-zoom">
-          <div v-if="open" class="local-modal-content apply-modal-root-content">
+    <!-- 方案 A：常驻挂载 + v-show，关窗瞬时隐藏 -->
+    <div
+      v-if="editDialogMounted"
+      v-show="open"
+      class="local-modal-mask"
+    >
+          <div class="local-modal-content apply-modal-root-content">
             <div class="modal-header">
               <div class="modal-title">{{ title }}</div>
               <el-button size="small" @click="cancel" class="close-btn">关闭</el-button>
@@ -443,9 +445,7 @@
               </div>
             </el-form>
           </div>
-        </transition>
-      </div>
-    </transition>
+    </div>
   </div>
 </template>
 
@@ -467,6 +467,8 @@ export default {
       single: true,
       multiple: true,
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       title: "",
       formReadonly: true,
       dialogMaterialShow: false,
@@ -511,6 +513,7 @@ export default {
   },
   mounted() {
     this.getList();
+          this.prefetchEditDialog();
     this.$nextTick(() => this.updateMainTableHeight());
     window.addEventListener("resize", this.onWindowResize);
   },
@@ -531,6 +534,21 @@ export default {
     }
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     billStatusLabel(status) {
       const hit = (this.billStatusOptions || []).find((item) => String(item.value) === String(status));
       return (hit && hit.label) || "--";
@@ -723,7 +741,7 @@ export default {
     handleAdd() {
       this.resetForm();
       this.title = "添加报损";
-      this.open = true;
+      this.showEditDialog();
     },
     clearSelection() {
       this.selectedRowMap = {};
@@ -822,12 +840,28 @@ export default {
       }));
       this.detailSelection = [];
       this.title = this.isAuditableStatus(data.billStatus) ? "报损审批" : "报损详情";
+      this.showEditDialog();
+    },
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
       this.open = true;
     },
     cancel() {
       this.open = false;
       this.dialogMaterialShow = false;
-      this.resetForm();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.resetForm();
+        });
+      });
     },
     handleExport() {
       this.$modal.msg("导出功能开发中");
@@ -1079,7 +1113,9 @@ export default {
   background: transparent;
 }
 .close-btn:hover {
-  background: rgba(0, 0, 0, 0.1);
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 .local-modal-content .el-form {
   flex: 1;

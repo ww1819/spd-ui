@@ -385,7 +385,14 @@ export default {
     },
   },
   created() {
-    this.loadData()
+    // A2：与到货验收一致，不在 created 同步拉数
+  },
+  mounted() {
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.loadData()
+      })
+    })
   },
   activated() {
     // keep-alive 切回：不重新拉数，保留查询条件与当前结果

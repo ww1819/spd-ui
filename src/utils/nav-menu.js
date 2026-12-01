@@ -204,7 +204,7 @@ export function buildMegaGroups(item) {
       })
     })
   })
-  const groups = folders.slice()
+  let groups = folders.slice()
   // 目录分组在前、叶子分组在后：库房为「入库 | 出库 / 盘点 | 库房」
   if (leafLinks.length) {
     groups.push({
@@ -214,5 +214,41 @@ export function buildMegaGroups(item) {
       children: leafLinks
     })
   }
+  // 科室管理：一行三列时首行「领用 | 采购 | 收货」，收货紧随采购
+  if (menuTitle(item) === '科室管理') {
+    groups = sortGroupsByPreferred(groups, [
+      '科室领用',
+      '科室采购',
+      '科室收货',
+      '科室消耗',
+      '科室盘点',
+      '新品申购',
+      '科室管理'
+    ])
+  }
   return { groups, leafTo: null }
+}
+
+/** 按 preferred 标题顺序重排分组，未列出的保持原相对顺序追加到末尾 */
+function sortGroupsByPreferred(groups, preferred) {
+  if (!Array.isArray(groups) || !groups.length || !Array.isArray(preferred)) return groups
+  const map = new Map()
+  groups.forEach((g) => {
+    if (g && g.title && !map.has(g.title)) map.set(g.title, g)
+  })
+  const used = new Set()
+  const result = []
+  preferred.forEach((title) => {
+    if (map.has(title)) {
+      result.push(map.get(title))
+      used.add(title)
+    }
+  })
+  groups.forEach((g) => {
+    if (g && g.title && !used.has(g.title)) {
+      result.push(g)
+      used.add(g.title)
+    }
+  })
+  return result
 }

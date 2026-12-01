@@ -136,7 +136,11 @@
     </div>
 
     <!-- 新增/修改/查看 弹窗（布局对齐到货验收） -->
-    <ProfitLossEditDialog v-if="open" />
+    <!-- 方案 A：常驻挂载 + v-show，关窗先藏再异步 reset -->
+    <ProfitLossEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
     <ProfitLossStocktakingPickDialog v-if="stocktakingPickVisible" />
   </div>
 </template>
@@ -164,6 +168,8 @@ export default {
       dataList: [],
       title: '',
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       dialogReadOnly: false,
       queryParams: {
         pageNum: 1,
@@ -233,6 +239,7 @@ export default {
   mounted() {
     window.addEventListener('resize', this.onApplyWindowResize)
     this.scheduleApplyLayoutRefresh()
+    this.$nextTick(() => this.prefetchEditDialog());
   },
   beforeDestroy() {
     window.removeEventListener('resize', this.onApplyWindowResize)
@@ -249,6 +256,21 @@ export default {
     }
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/ProfitLossEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     onApplyWindowResize() {
       this.updateMainTableHeight()
     },
@@ -466,9 +488,27 @@ export default {
         this.$message.success('已引入盘点单并加载盈亏明细')
       }).catch(() => { this.loadDraftLoading = false })
     },
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+    // 取消按钮：v-show 瞬时隐藏，再异步清空表单
     cancel() {
-      this.open = false
-      this.reset()
+      this.open = false;
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     reset() {
       this.form = {}
@@ -520,7 +560,7 @@ export default {
       this.reset()
       this.title = '新增盈亏单'
       this.dialogReadOnly = false
-      this.open = true
+      this.showEditDialog();
     },
     handleView(row) {
       this.reset()
@@ -530,7 +570,7 @@ export default {
         this.entryList = (response.data && response.data.entryList) ? response.data.entryList : []
         this.title = '查看盈亏单'
         this.dialogReadOnly = true
-        this.open = true
+        this.showEditDialog();
       })
     },
     handleUpdate(row) {
@@ -541,7 +581,7 @@ export default {
         this.form.entryList = response.data.entryList || []
         this.title = '修改盈亏单'
         this.dialogReadOnly = false
-        this.open = true
+        this.showEditDialog();
       })
     },
     submitForm() {
@@ -642,7 +682,9 @@ export default {
 }
 
 ::v-deep .close-btn:hover{
-  background: rgba(0, 0, 0, 0.1);
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 
 ::v-deep .modal-footer{

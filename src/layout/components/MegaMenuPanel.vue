@@ -159,12 +159,31 @@ export default {
         }
         return
       }
+      // 悬停项对齐弹窗标题区（略上浮），避免顶边与菜单齐平显得生硬
+      const itemMid = rect.top + (rect.height || 0) / 2
+      const headerAlign = 36
+      const preferTop = Math.round(itemMid - headerAlign)
       this.pos = {
-        top: 0,
+        top: Math.max(pad, preferTop),
         left: Math.round(rect.right),
         width: null,
-        height: vh
+        height: null
       }
+      this.$nextTick(() => {
+        const el = this.$refs.panel
+        if (!el) return
+        const h = el.offsetHeight
+        const maxBottom = vh - pad
+        // 优先：悬停项落在标题附近；空间不够时再整体上移/下压
+        let nextTop = Math.round(itemMid - headerAlign)
+        if (nextTop + h > maxBottom) {
+          nextTop = maxBottom - h
+        }
+        nextTop = Math.min(Math.max(pad, nextTop), Math.max(pad, maxBottom - h))
+        if (nextTop !== this.pos.top) {
+          this.pos = { ...this.pos, top: nextTop }
+        }
+      })
     }
   }
 }
@@ -179,8 +198,10 @@ $text: #3a4350;
 .mega-menu-panel {
   position: fixed;
   z-index: 2000;
-  min-width: 460px;
-  max-width: min(760px, calc(100vw - 220px));
+  min-width: 560px;
+  max-width: min(900px, calc(100vw - 220px));
+  height: auto;
+  max-height: calc(100vh - 24px);
   overflow: auto;
   background: $paper;
   color: $text;
@@ -239,7 +260,9 @@ $text: #3a4350;
 
 .mega-menu-inner {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  /* 一行三列；分组顶对齐，避免短列被撑出大块空白 */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
   gap: 22px 28px;
   padding: 8px 28px 28px;
 }

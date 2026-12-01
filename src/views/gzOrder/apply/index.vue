@@ -108,6 +108,7 @@
               class="table-compact apply-main-table"
               row-key="id"
               :row-class-name="applyMainRowClassName"
+              :header-cell-class-name="gzApplyHeaderCellClassName"
               @selection-change="handleSelectionChange"
               @row-dblclick="handleMainRowDblclick"
               :height="mainTableHeight" border stripe>
@@ -120,8 +121,8 @@
           </el-button>
         </template>
       </el-table-column>
-      <el-table-column label="仓库" align="center" prop="warehouse.name" width="180" min-width="120" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')" />
-      <el-table-column label="供应商" align="center" prop="supplier.name" width="220" min-width="180" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'supplier.name')" />
+      <el-table-column label="仓库" align="center" prop="warehouse.name" width="180" min-width="120" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')" />
+      <el-table-column label="供应商" align="center" prop="supplier.name" width="220" min-width="180" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="(a,b)=>sortByNested(a,b,'supplier.name')" />
       <el-table-column label="制单人" align="center" width="120" min-width="100" show-overflow-tooltip resizable sortable :sort-method="sortByCreatorName">
         <template slot-scope="scope">
           <span>{{ getCreatorName(scope.row) }}</span>
@@ -132,7 +133,7 @@
           <span>{{ formatOrderDate(scope.row.orderDate, scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="总金额" align="center" prop="totalAmt" width="150" min-width="120" show-overflow-tooltip resizable sortable :sort-method="sortByTotalAmt">
+      <el-table-column label="总金额" align="center" prop="totalAmt" width="150" min-width="120" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="sortByTotalAmt">
         <template slot-scope="scope">
           <span>{{ formatTotalAmt(scope.row) }}</span>
         </template>
@@ -196,7 +197,11 @@
       style="padding: 8px 14px; margin: 0; box-sizing: border-box;"
     >
       <div class="pagination-summary">
-        <span class="summary-label">合计：</span>总金额: {{ listTotalAmtFormatted }}，当前页金额: {{ pageTotalAmtFormatted }}
+        <span class="summary-label">合计：</span>
+        <span class="summary-text">总金额: </span>
+        <span class="summary-amt">{{ listTotalAmtFormatted }}</span>
+        <span class="summary-text">，当前页金额: </span>
+        <span class="summary-amt">{{ pageTotalAmtFormatted }}</span>
       </div>
       <pagination
         :total="total"
@@ -208,7 +213,11 @@
     </div>
     </div>
 
-    <GzOrderApplyEditDialog v-if="open" />
+    <!-- 方案 A：常驻挂载 + v-show，关窗先藏再异步 reset -->
+    <GzOrderApplyEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
     <GzOrderApplyPrintDialog v-if="modalObj.show || printRowData" />
 
     <SelectGZMaterialFilter
@@ -267,7 +276,7 @@ export default {
   data() {
     return {
       // 遮罩层
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       DialogComponentShow: false,
       supplierValue: "",
       isShow: true,
@@ -308,6 +317,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       //是否显示
       action: true,
       // 是否为出库
@@ -443,13 +454,19 @@ export default {
   },
   created() {
     this.setOrderTypeByRoute();
-    this.getList();
     this.getUserList();
     window.addEventListener('beforeunload', this.handleBeforeUnload);
   },
   mounted() {
     window.addEventListener('resize', this.onApplyWindowResize);
     this.scheduleApplyLayoutRefresh();
+    // A2：先画壳再拉列表
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList();
+          this.prefetchEditDialog();
+      });
+    });
   },
   activated() {
     // keep-alive 切回：重算列表高度，避免表格布局错乱
@@ -471,6 +488,21 @@ export default {
     next();
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/GzOrderApplyEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     onApplyWindowResize() {
       this.updateMainTableHeight();
     },
@@ -542,6 +574,10 @@ export default {
         const key = this.getApplyMainRowKey(row);
         if (key && keys[key]) table.toggleRowSelection(row, true);
       });
+    },
+    gzApplyHeaderCellClassName({ column }) {
+      const accentLabels = ['仓库', '供应商', '总金额'];
+      return column && accentLabels.indexOf(column.label) !== -1 ? 'list-th-accent' : '';
     },
     applyMainRowClassName({ row, rowIndex }) {
       void this.mainListSelectionTick;
@@ -1583,16 +1619,34 @@ export default {
       let day = now.getDate();
       return year + "-" + month + "-" + day;
     },
-    // 取消按钮
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
+    // 取消按钮：v-show 瞬时隐藏，再异步清空
     cancel() {
       if (this.guardUnsavedThenStop()) {
         return;
       }
       this.open = false;
-      this.reset();
-      // 重置仓库自动填充状态
-      this.warehouseAutoFilled = false;
-      this.pendingMaterialData = null;
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+          // 重置仓库自动填充状态
+          this.warehouseAutoFilled = false;
+          this.pendingMaterialData = null;
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -1771,7 +1825,7 @@ export default {
         this.gzOrderEntryList = response.data.gzOrderEntryList || [];
         this.applyMaterialListToGzOrderEntries(response.data);
         this.markSnapshotSaved();
-        this.open = true;
+        this.showEditDialog();
         this.action = false;
         this.form.orderStatus = '1';
         this.form.orderType = '101';
@@ -2170,7 +2224,7 @@ export default {
     /** 新增按钮操作 */
     handleAdd() {
       this.reset();
-      this.open = true;
+      this.showEditDialog();
       this.title = "添加高值备货入库";
       this.form.orderStatus = '1';
       this.form.orderType = '101';
@@ -2202,7 +2256,7 @@ export default {
         this.gzOrderEntryList = response.data.gzOrderEntryList || [];
         this.applyMaterialListToGzOrderEntries(response.data);
         this.markSnapshotSaved();
-        this.open = true;
+        this.showEditDialog();
         this.title = "修改高值入库";
         this.action = true;
       });
@@ -2601,7 +2655,9 @@ export default {
 }
 
 ::v-deep .close-btn:hover{
-  background: rgba(0, 0, 0, 0.1);
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 
 ::v-deep .local-modal-content .el-form{
@@ -3674,9 +3730,14 @@ html body .app-container.gz-order-apply-page .apply-pagination-wrap .pagination-
   flex: 1 1 auto !important;
 }
 
-html body .app-container.gz-order-apply-page .apply-pagination-wrap .pagination-summary .summary-label {
+html body .app-container.gz-order-apply-page .apply-pagination-wrap .pagination-summary .summary-label,
+html body .app-container.gz-order-apply-page .apply-pagination-wrap .pagination-summary .summary-text {
   font-weight: 600;
-  color: #303133 !important;
+  color: #606266 !important;
+}
+html body .app-container.gz-order-apply-page .apply-pagination-wrap .pagination-summary .summary-amt {
+  color: #f56c6c !important;
+  font-weight: 600;
 }
 
 html body .app-container.gz-order-apply-page .apply-pagination-wrap .pagination-container {
@@ -4576,6 +4637,20 @@ html body .app-container.gz-order-apply-page .apply-main-table .el-table__body-w
   height: 28px !important;
   line-height: 28px !important;
   min-height: 28px !important;
+}
+
+/* 明细框「仓库 / 供应商 / 总金额」表头色（须压过共享表头 #334155 与 th > .cell） */
+html body .app-container.gz-order-apply-page .apply-main-table.el-table th.list-th-accent,
+html body .app-container.gz-order-apply-page .apply-main-table.el-table th.list-th-accent.el-table__cell,
+html body .app-container.gz-order-apply-page .apply-main-table.el-table th.list-th-accent > .cell,
+html body .app-container.gz-order-apply-page .apply-main-table .el-table__header-wrapper th.list-th-accent,
+html body .app-container.gz-order-apply-page .apply-main-table .el-table__header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.gz-order-apply-page .apply-main-table .el-table__header-wrapper th.list-th-accent > .cell,
+html body .app-container.gz-order-apply-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent,
+html body .app-container.gz-order-apply-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent > .cell,
+html body .app-container.gz-order-apply-page .apply-main-table .el-table__fixed-right-header-wrapper th.list-th-accent,
+html body .app-container.gz-order-apply-page .apply-main-table .el-table__fixed-right-header-wrapper th.list-th-accent > .cell {
+  color: #513AEF !important;
 }
 
 </style>

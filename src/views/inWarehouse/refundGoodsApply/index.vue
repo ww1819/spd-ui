@@ -117,9 +117,9 @@
           </el-button>
         </template>
       </el-table-column>
-      <el-table-column label="供应商" align="left" header-align="center" prop="supplier.name" width="200" show-overflow-tooltip resizable sortable class-name="apply-col-supplier" label-class-name="apply-col-supplier" :sort-method="(a,b)=>sortByNested(a,b,'supplier.name')"/>
-      <el-table-column label="仓库" align="left" header-align="center" prop="warehouse.name" width="120" show-overflow-tooltip resizable sortable class-name="apply-col-warehouse" label-class-name="apply-col-warehouse" :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')"/>
-      <el-table-column label="金额" align="center" prop="totalAmount" width="110" show-overflow-tooltip resizable sortable>
+      <el-table-column label="供应商" align="left" header-align="center" prop="supplier.name" width="200" show-overflow-tooltip resizable sortable class-name="apply-col-supplier" label-class-name="apply-col-supplier list-th-accent" :sort-method="(a,b)=>sortByNested(a,b,'supplier.name')"/>
+      <el-table-column label="仓库" align="left" header-align="center" prop="warehouse.name" width="120" show-overflow-tooltip resizable sortable class-name="apply-col-warehouse" label-class-name="apply-col-warehouse list-th-accent" :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')"/>
+      <el-table-column label="金额" align="center" prop="totalAmount" width="110" show-overflow-tooltip resizable sortable label-class-name="list-th-accent">
         <template slot-scope="scope">
           <span v-if="scope.row.totalAmount">{{ scope.row.totalAmount | formatCurrency}}</span>
           <span v-else>--</span>
@@ -221,7 +221,11 @@
       style="padding: 8px 14px; margin: 0; box-sizing: border-box;"
     >
       <div class="pagination-summary">
-        <span class="summary-label">合计：</span>总金额: {{ listTotalAmtFormatted }}，当前页金额: {{ pageTotalAmtFormatted }}
+        <span class="summary-label">合计：</span>
+        <span class="summary-text">总金额:</span>
+        <span class="summary-amt">{{ listTotalAmtFormatted }}</span>
+        <span class="summary-text">，当前页金额:</span>
+        <span class="summary-amt">{{ pageTotalAmtFormatted }}</span>
       </div>
       <pagination
         :total="total"
@@ -233,7 +237,11 @@
     </div>
     </div>
 
-    <RefundGoodsApplyEditDialog v-if="open" />
+    <!-- 方案 A：常驻挂载 + v-show，关窗先藏再异步 reset -->
+    <RefundGoodsApplyEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
     <RefundGoodsApplySupplierDialog v-if="thRefSupplierDialogVisible" />
     <RefundGoodsApplyChangeLogDialog v-if="entryChangeLogDialog.visible" />
     <RefundGoodsApplyJsonDialog v-if="jsonViewer.visible" />
@@ -313,6 +321,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       //是否显示
       action: true,
       entryChangeLogDialog: {
@@ -402,11 +412,16 @@ export default {
     }
   },
   created() {
-    this.getList(true);
+    // A2：与到货验收一致，不在 created 同步拉数，先让查询区/工具栏/表格壳完成首屏绘制
   },
   mounted() {
     window.addEventListener('resize', this.onApplyWindowResize);
     this.scheduleApplyLayoutRefresh();
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.getList(true);
+      });
+    });
   },
   beforeDestroy() {
     window.removeEventListener('resize', this.onApplyWindowResize);
@@ -434,6 +449,21 @@ export default {
     }
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/RefundGoodsApplyEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     onApplyWindowResize() {
       this.updateMainTableHeight();
     },
@@ -744,10 +774,27 @@ export default {
       let day = now.getDate();
       return year + "-" + month + "-" + day;
     },
-    // 取消按钮
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+    // 取消按钮：v-show 瞬时隐藏，再异步清空表单（不销毁弹窗实例）
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -820,6 +867,7 @@ export default {
     handleQuery() {
       this.queryParams.pageNum = 1;
       this.getList();
+          this.prefetchEditDialog();
     },
     /** 重置按钮操作 */
     resetQuery() {
@@ -900,7 +948,7 @@ export default {
       getThInventory(id).then(response => {
         this.form = response.data;
         this.stkIoBillEntryList = response.data.stkIoBillEntryList;
-        this.open = true;
+        this.showEditDialog();
         this.action = false;
         this.form.billStatus = '1';
         this.form.billType = '301';
@@ -910,7 +958,7 @@ export default {
     /** 新增按钮操作 */
     handleAdd() {
       this.reset();
-      this.open = true;
+      this.showEditDialog();
       this.form.billStatus = '1';
       this.form.billType = '301';
       //操作人
@@ -918,6 +966,11 @@ export default {
       var userId = this.$store.state.user.userId;
       this.form.createBy = userId;
       this.form.createrName = userName;
+      // 默认仓库：取用户管理中维护的默认值
+      const defaultWarehouseId = this.$store.getters.defaultWarehouseId || this.$store.state.user.defaultWarehouseId;
+      if (defaultWarehouseId != null && defaultWarehouseId !== '') {
+        this.form.warehouseId = defaultWarehouseId;
+      }
       // 退货日期由后端自动设置为保存时间，无需前端设置
       this.title = "添加退货申请";
       this.action = true;
@@ -931,7 +984,7 @@ export default {
         this.form.billStatus = '1';
         this.form.billType = '301';
         this.stkIoBillEntryList = response.data.stkIoBillEntryList;
-        this.open = true;
+        this.showEditDialog();
         this.title = "修改退货申请";
         this.action = true;
       });
@@ -1394,7 +1447,9 @@ export default {
 }
 
 ::v-deep .close-btn:hover{
-  background: rgba(0, 0, 0, 0.1);
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 
 ::v-deep .modal-footer{
@@ -3127,6 +3182,16 @@ html body .app-container.inWarehouse-refundGoodsApply-page .apply-pagination-wra
   padding: 0 !important;
   line-height: 28px !important;
   flex: 1 1 auto !important;
+  color: #606266;
+}
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-pagination-wrap .pagination-summary .summary-label,
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-pagination-wrap .pagination-summary .summary-text {
+  font-weight: 600;
+  color: #606266 !important;
+}
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-pagination-wrap .pagination-summary .summary-amt {
+  color: #f56c6c !important;
+  font-weight: 600;
 }
 html body .app-container.inWarehouse-refundGoodsApply-page .apply-pagination-wrap .pagination-container {
   position: relative !important;
@@ -3184,6 +3249,15 @@ html body .app-container.inWarehouse-refundGoodsApply-page .apply-main-table .el
   padding-left: 6px !important;
   padding-right: 6px !important;
   box-sizing: border-box !important;
+}
+/* 明细框「供应商 / 仓库 / 金额」表头色（须在通用表头色之后） */
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-main-table .el-table__header-wrapper th.list-th-accent,
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-main-table .el-table__header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent,
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-main-table .el-table__header-wrapper th.list-th-accent .cell,
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent .cell {
+  color: #513AEF !important;
 }
 html body .app-container.inWarehouse-refundGoodsApply-page .apply-main-table .el-table__body td.el-table__cell,
 html body .app-container.inWarehouse-refundGoodsApply-page .apply-main-table .el-table__fixed-body-wrapper td.el-table__cell,

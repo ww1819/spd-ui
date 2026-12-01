@@ -169,7 +169,11 @@
     </div>
 
     <!-- 添加或修改新品申购申请对话框 -->
-    <NewProductApplyEditDialog v-if="open" />
+    <!-- 方案 A：常驻挂载 + v-show，关窗先藏再异步 reset -->
+    <NewProductApplyEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
 
     <!-- 选择耗材对话框 -->
     <SelectMaterial
@@ -197,7 +201,7 @@ export default {
   data() {
     return {
       // 遮罩层
-      loading: true,
+      loading: false, // A2：延后拉数前勿卡住转圈
       materialDialogVisible: false,
       // 选中数组
       ids: [],
@@ -231,6 +235,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       //是否显示
       action: true,
       // 查询参数
@@ -289,13 +295,17 @@ export default {
     }
   },
   created() {
-    this.getList();
+    // A2：与到货验收一致，不在 created 同步拉数
   },
   mounted() {
     window.addEventListener('resize', this.onApplyWindowResize);
     this.scheduleApplyLayoutRefresh();
     this.$nextTick(() => {
       this.setTableHeight();
+      requestAnimationFrame(() => {
+        this.getList();
+          this.prefetchEditDialog();
+      });
     });
   },
   beforeDestroy() {
@@ -317,6 +327,21 @@ export default {
     }
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/NewProductApplyEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     onApplyWindowResize() {
       this.updateMainTableHeight();
     },
@@ -529,10 +554,28 @@ export default {
       let day = String(now.getDate()).padStart(2, '0');
       return year + "-" + month + "-" + day;
     },
-    // 取消按钮
+    // 取消按钮：v-show 瞬时隐藏，再异步清空
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -699,7 +742,7 @@ export default {
           this.applyDetailList = [{}, {}, {}];
         }
         console.log('[查看] 处理后的院内同类产品信息:', this.applyDetailList);
-        this.open = true;
+        this.showEditDialog();
         this.action = false;
         this.form.applyStatus = this.form.applyStatus || '1';
         this.title = "查看新品申购申请";
@@ -713,7 +756,7 @@ export default {
     /** 新增按钮操作 */
     handleAdd() {
       this.reset();
-      this.open = true;
+      this.showEditDialog();
       this.title = "添加新品申购申请";
       this.form.applyStatus = '1';
       //申请人 - 优先显示汉字姓名
@@ -795,7 +838,7 @@ export default {
           this.applyDetailList = [{}, {}, {}];
         }
         console.log('[修改] 处理后的院内同类产品信息:', this.applyDetailList);
-        this.open = true;
+        this.showEditDialog();
         this.title = "修改新品申购申请";
         this.form.applyStatus = this.form.applyStatus || '1';
         this.$nextTick(() => {
@@ -1017,8 +1060,9 @@ export default {
 }
 
 ::v-deep .close-btn:hover{
-  background: #F5F7FA;
-  border-color: #C0C4CC;
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
 }
 
 ::v-deep .modal-footer{

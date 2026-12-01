@@ -208,9 +208,16 @@ export default {
     }
   },
   created() {
+    // A2：与到货验收一致，先画查询壳再拉绑定数据
     this.moreSearchTypes = this.loadMoreSearchDefaults()
     this.onMoreSearchTypesChange()
-    this.loadAll()
+  },
+  mounted() {
+    this.$nextTick(() => {
+      requestAnimationFrame(() => {
+        this.loadAll()
+      })
+    })
   },
   methods: {
     loadAll() {
