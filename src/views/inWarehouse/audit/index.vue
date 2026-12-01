@@ -1855,15 +1855,11 @@ export default {
       });
     },
     refDingdan() {
-      if(!this.form.warehouseId) {
-        this.$message({ message: '请先选择仓库', type: 'warning' })
-        return
-      }
-      this.DialogDingdanComponentShow = true
       this.warehouseValue = this.form.warehouseId;
       this.departmentValue = this.form.departmentId;
       this.supplierValue = this.form.supplerId;
       this.materialValue = null;
+      this.DialogDingdanComponentShow = true
     },
     selectDingdanData(val) {
       const dingdanId = Array.isArray(val) ? val[0].id : val.id;

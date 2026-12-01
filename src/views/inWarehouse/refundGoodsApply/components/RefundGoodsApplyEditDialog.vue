@@ -375,7 +375,10 @@
           v-show="DialogRkApplyComponentShow"
           :DialogComponentShow="DialogRkApplyComponentShow"
           :warehouseValue="warehouseValue"
+          :supplierValue="supplierValue"
+          :uniform-entry-supplier-only="true"
           modal-title="采购入库单"
+          doc-ref-type="RK_TO_TH"
           @closeDialog="closeRkApplyDialog"
           @selectData="selectRkApplyData"
         />
@@ -384,7 +387,10 @@
           v-show="DialogTkApplyComponentShow"
           :DialogComponentShow="DialogTkApplyComponentShow"
           :warehouseValue="warehouseValue"
+          :supplierValue="supplierValue"
+          :uniform-entry-supplier-only="true"
           modal-title="科室退库单"
+          doc-ref-type="TK_TO_TH"
           @closeDialog="closeTkApplyDialog"
           @selectData="selectTkApplyData"
         />

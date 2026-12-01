@@ -258,6 +258,7 @@
       :DialogComponentShow="DialogCkApplyComponentShow"
       :departmentValue="departmentValue"
       :warehouseValue="warehouseValue"
+      doc-ref-type="CK_TO_TK"
       @closeDialog="closeCkApplyDialog"
       @selectData="selectCkApplyData"
         />

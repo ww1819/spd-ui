@@ -266,6 +266,7 @@
       :DialogComponentShow="DialogRkApplyComponentShow"
       :departmentValue="departmentValue"
       :warehouseValue="warehouseValue"
+      doc-ref-type="RK_TO_CK"
       @closeDialog="closeRkApplyDialog"
       @selectData="selectRkApplyData"
     >
@@ -982,27 +983,27 @@ export default {
         this.$message({ message: '已有出库明细时不能引用单据', type: 'warning' });
         return;
       }
-      this.DialogDApplyComponentShow = true;
       this.warehouseValue = this.form.warehouseId;
       this.departmentValue = this.form.departmentId;
+      this.DialogDApplyComponentShow = true;
     },
     refDepPurchaseApply() {
       if (this.stkIoBillEntryList.length > 0) {
         this.$message({ message: '已有出库明细时不能引用单据', type: 'warning' });
         return;
       }
-      this.DialogDepPurchaseApplyComponentShow = true;
       this.warehouseValue = this.form.warehouseId;
       this.departmentValue = this.form.departmentId;
+      this.DialogDepPurchaseApplyComponentShow = true;
     },
     refRkApply() {
       if (this.stkIoBillEntryList.length > 0) {
         this.$message({ message: '已有出库明细时不能引用单据', type: 'warning' });
         return;
       }
-      this.DialogRkApplyComponentShow = true;
       this.warehouseValue = this.form.warehouseId;
       this.departmentValue = this.form.departmentId;
+      this.DialogRkApplyComponentShow = true;
     },
     /** 出库科室是否未填（入库申请科室为空时需弹窗选择） */
     isOutboundDeptEmpty(deptId) {
@@ -1502,6 +1503,15 @@ export default {
     /** 仓库申请单（科室申领按仓拆分）：带出 wh_warehouse_apply_id、明细 wh_apply_entry_id，保存后写入 wh_wh_apply_ck_entry_ref */
     selectWhApplyData(row) {
       if (!row || !row.id) return;
+      if (!this.isOutboundDeptEmpty(this.form.warehouseId) && String(this.form.warehouseId) !== String(row.warehouseId)) {
+        this.$modal.msgError('所选仓库申请单仓库与表头仓库不一致，不能带入');
+        return;
+      }
+      if (!this.isOutboundDeptEmpty(this.form.departmentId) && !this.isOutboundDeptEmpty(row.departmentId)
+        && String(this.form.departmentId) !== String(row.departmentId)) {
+        this.$modal.msgError('所选仓库申请单科室与表头科室不一致，不能带入');
+        return;
+      }
       const keepCreater = this.form.createrName;
       const keepCreateBy = this.form.createBy;
       createCkEntriesByWhApply({ whWarehouseApplyId: String(row.id) }).then(response => {
@@ -1530,6 +1540,15 @@ export default {
     /** 科室申购单：带出 dep_purchase_apply_id、明细 dep_pur_apply_entry_id，保存后写入 dep_pur_apply_ck_entry_ref */
     selectDepPurchaseApplyData(row) {
       if (!row || !row.id) return;
+      if (!this.isOutboundDeptEmpty(this.form.warehouseId) && String(this.form.warehouseId) !== String(row.warehouseId)) {
+        this.$modal.msgError('所选科室申购单仓库与表头仓库不一致，不能带入');
+        return;
+      }
+      if (!this.isOutboundDeptEmpty(this.form.departmentId) && !this.isOutboundDeptEmpty(row.departmentId)
+        && String(this.form.departmentId) !== String(row.departmentId)) {
+        this.$modal.msgError('所选科室申购单科室与表头科室不一致，不能带入');
+        return;
+      }
       const keepCreater = this.form.createrName;
       const keepCreateBy = this.form.createBy;
       createCkEntriesByDepPurchaseApply({ depPurchaseApplyId: row.id }).then(response => {
@@ -1556,12 +1575,35 @@ export default {
       const rkApplyId = Array.isArray(val) ? val[0].id : val.id;
       if (!rkApplyId) return;
       this.DialogRkApplyComponentShow = false;
+      const presetWh = this.form.warehouseId;
+      const presetDept = this.form.departmentId;
 
       try {
         const headRes = await getInWarehouse(rkApplyId);
         const rkBill = headRes && headRes.data;
-        const deptId = rkBill ? rkBill.departmentId : null;
+        if (!rkBill) {
+          this.$message.error('获取入库单信息失败');
+          return;
+        }
+        if (rkBill.warehouseId == null || rkBill.warehouseId === '') {
+          this.$message.error('所选入库单无仓库信息，无法引用生成出库单');
+          return;
+        }
+        if (!this.isOutboundDeptEmpty(presetWh) && String(presetWh) !== String(rkBill.warehouseId)) {
+          this.$message.error('所选入库单仓库与表头仓库不一致，不能带入');
+          return;
+        }
+        const deptId = rkBill.departmentId;
+        if (!this.isOutboundDeptEmpty(presetDept) && !this.isOutboundDeptEmpty(deptId)
+          && String(presetDept) !== String(deptId)) {
+          this.$message.error('所选入库单科室与表头科室不一致，不能带入');
+          return;
+        }
         if (this.isOutboundDeptEmpty(deptId)) {
+          if (!this.isOutboundDeptEmpty(presetDept)) {
+            await this.loadCkEntriesByRkApply(rkApplyId, presetDept);
+            return;
+          }
           this.pendingRkApplyIdForCk = rkApplyId;
           this.rkOutDeptTempId = null;
           this.rkOutDeptMissingHint = true;

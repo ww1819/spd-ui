@@ -2054,17 +2054,11 @@ export default {
       this.download('warehouse/warehouse/export', params, `warehouse_${new Date().getTime()}.xlsx`)
     },
     refDingdan() {
-      if(!this.form.warehouseId) {
-        this.$message({ message: '请先选择仓库', type: 'warning' })
-        return
-      }
-
-      //打开"弹窗组件"
-      this.DialogDingdanComponentShow = true
       this.warehouseValue = this.form.warehouseId;
       this.departmentValue = this.form.departmentId;
       this.supplierValue = this.form.supplerId;
       this.materialValue = null; // 耗材筛选初始为空
+      this.DialogDingdanComponentShow = true
     },
     selectDingdanData(val) {
       // 假设 val 是科室申请单对象或数组，取 id

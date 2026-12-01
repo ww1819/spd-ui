@@ -225,6 +225,7 @@
     ></SelectMaterialFilter>
 
     <GzOrderRefundRefShipDialog v-if="refShipOpen" />
+    <GzOrderRefundDeptDialog v-if="refDeptPickOpen" />
   </div>
 </template>
 
@@ -252,7 +253,8 @@ export default {
     SelectMaterialFilter,
     GzOrderRefundEditDialog: () => import('./components/GzOrderRefundEditDialog'),
     GzOrderRefundPrintDialog: () => import('./components/GzOrderRefundPrintDialog'),
-    GzOrderRefundRefShipDialog: () => import('./components/GzOrderRefundRefShipDialog')
+    GzOrderRefundRefShipDialog: () => import('./components/GzOrderRefundRefShipDialog'),
+    GzOrderRefundDeptDialog: () => import('./components/GzOrderRefundDeptDialog')
   },
   data() {
     return {
@@ -334,10 +336,16 @@ export default {
       // 表单参数
       form: {},
       refShipOpen: false,
+      refShipTabStatus: '0',
+
       refShipList: [],
       refShipLoading: false,
       refPickShipmentId: null,
       refPickShipmentNo: null,
+      refPickShipment: null,
+      refDeptPickOpen: false,
+      refPendingDepartmentId: null,
+      refDeptPickLocked: false,
       // 表单校验
       rules: {
         goodsDate: [
@@ -1154,33 +1162,99 @@ export default {
       });
     },
     openRefShipment() {
-      if (!this.form.warehouseId || !this.form.departmentId) {
-        this.$message.warning('请先选择仓库与科室');
-        return;
-      }
       if (this.gzRefundGoodsEntryList && this.gzRefundGoodsEntryList.length > 0) {
         this.$message.warning('已有明细时请先清空再引用');
         return;
       }
       this.refPickShipmentId = null;
       this.refPickShipmentNo = null;
+      this.refPickShipment = null;
+      this.refDeptPickOpen = false;
+      this.refShipTabStatus = '0';
       this.refShipOpen = true;
+      this.loadRefShipList();
+    },
+    onRefShipRowClick(row) {
+      if (!row) return;
+      this.refPickShipmentId = row.id;
+      this.refPickShipmentNo = row.shipmentNo;
+      this.refPickShipment = row;
+    },
+    onRefTkDeptClosed() {
+      if (!this.refDeptPickOpen) {
+        this.refPendingDepartmentId = null;
+      }
+    },
+    loadRefShipList() {
       this.refShipLoading = true;
-      listAuditedShipment({ pageNum: 1, pageSize: 100 }).then(res => {
+      const q = { pageNum: 1, pageSize: 100 };
+      if (this.form.warehouseId) {
+        q.warehouseId = this.form.warehouseId;
+      }
+      if (this.form.departmentId) {
+        q.departmentId = this.form.departmentId;
+      }
+      if (this.refShipTabStatus !== 'all') {
+        q.tkRefStatus = parseInt(this.refShipTabStatus, 10);
+      }
+      listAuditedShipment(q).then(res => {
         this.refShipList = res.data || res.rows || [];
         this.refShipLoading = false;
       }).catch(() => { this.refShipLoading = false; });
     },
     confirmRefShipment() {
-      if (!this.refPickShipmentId) {
+      if (this.refShipTabStatus === '2') {
+        this.$message.warning('当前页签仅供查阅，不能带入');
+        return;
+      }
+      const ship = this.refPickShipment;
+      if (!ship || !ship.id) {
         this.$message.warning('请单击表格选择出库单');
         return;
       }
-      listShipmentLinesForTk(this.refPickShipmentId, this.form.departmentId).then(res => {
+      if (!ship.warehouseId) {
+        this.$message.warning('出库单缺少仓库，无法引用');
+        return;
+      }
+      if (this.form.warehouseId && String(this.form.warehouseId) !== String(ship.warehouseId)) {
+        this.$message.warning('出库仓库与表头仓库不一致');
+        return;
+      }
+      if (this.form.departmentId) {
+        if (ship.departmentId && String(this.form.departmentId) !== String(ship.departmentId)) {
+          this.$message.warning('出库科室与表头科室不一致');
+          return;
+        }
+        this.applyRefShipmentLines(this.form.departmentId);
+        return;
+      }
+      this.refPendingDepartmentId = ship.departmentId || null;
+      this.refDeptPickLocked = !!ship.departmentId;
+      this.refDeptPickOpen = true;
+    },
+    confirmRefTkDeptPick() {
+      if (this.refPendingDepartmentId === null || this.refPendingDepartmentId === undefined || this.refPendingDepartmentId === '') {
+        this.$message.warning('请选择科室');
+        return;
+      }
+      const deptId = this.refPendingDepartmentId;
+      this.refDeptPickOpen = false;
+      this.applyRefShipmentLines(deptId);
+    },
+    applyRefShipmentLines(departmentId) {
+      const ship = this.refPickShipment || {};
+      if (!ship.id || departmentId === null || departmentId === undefined || departmentId === '') return;
+      listShipmentLinesForTk(ship.id, departmentId).then(res => {
         const rows = res.data || [];
         if (!rows.length) {
-          this.$message.warning('该出库单在当前科室无可用院内码库存');
+          this.$message.warning('该出库单在所选科室无可用院内码库存');
           return;
+        }
+        if (!this.form.warehouseId) {
+          this.form.warehouseId = ship.warehouseId;
+        }
+        if (!this.form.departmentId) {
+          this.form.departmentId = departmentId;
         }
         rows.forEach(e => this.gzRefundGoodsEntryList.push(this.mapShEntryToTk(e)));
         this.refShipOpen = false;

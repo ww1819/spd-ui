@@ -43,19 +43,19 @@
             </el-col>
             <el-col class="apply-modal-field apply-modal-field--standard">
               <el-form-item label="仓库" prop="warehouseId">
-                <SelectWarehouse v-model="queryParams.warehouseId" :value2="isShow" />
+                <SelectWarehouse v-model="queryParams.warehouseId" :value2="warehouseLocked" />
               </el-form-item>
             </el-col>
             <el-col class="apply-modal-field apply-modal-field--standard">
               <el-form-item label="供应商" prop="supplierId">
-                <SelectSupplier v-model="queryParams.supplierId" :value2="isShow" />
+                <SelectSupplier v-model="queryParams.supplierId" :value2="supplierLocked" />
               </el-form-item>
             </el-col>
           </el-row>
           <el-row :gutter="0" class="apply-modal-form-row apply-modal-row-second" type="flex">
             <el-col class="apply-modal-field apply-modal-field--standard">
               <el-form-item label="科室" prop="departmentId">
-                <SelectDepartment v-model="queryParams.departmentId" :value2="isShow" />
+                <SelectDepartment v-model="queryParams.departmentId" :value2="departmentLocked" />
               </el-form-item>
             </el-col>
             <el-col class="apply-modal-field apply-modal-field--standard">
@@ -63,13 +63,7 @@
                 <SelectMaterial v-model="queryParams.materialId" />
               </el-form-item>
             </el-col>
-            <el-col class="apply-modal-field apply-modal-field--standard">
-              <el-form-item label="引用状态" prop="docRefStatus">
-                <el-select v-model="queryParams.params.docRefStatus" clearable placeholder="全部" size="small">
-                  <el-option v-for="o in docRefStatusOptions" :key="o.value" :label="o.label" :value="o.value" />
-                </el-select>
-              </el-form-item>
-            </el-col>
+
           </el-row>
         </div>
 
@@ -95,10 +89,23 @@
               size="small"
               class="spd-btn spd-btn--primary"
               icon="el-icon-check"
+              :disabled="refSheetConfirmDisabled"
+              :title="refSheetConfirmDisabled ? '当前页签仅供查阅，不能带入' : ''"
               @click="checkBtn"
             >确 定</el-button>
           </div>
         </el-row>
+
+        <el-tabs v-model="queryParams.params.docRefSheet" class="wh-apply-ck-tabs" @tab-click="onDocRefSheetTabClick">
+          <el-tab-pane label="未引用" name="none" />
+          <el-tab-pane label="部分引用" name="partial" />
+          <el-tab-pane label="全部引用" name="full" />
+          <el-tab-pane name="lineVoid">
+            <span slot="label" title="已引用一部分后，对剩余未引用数量做明细作废">部分作废</span>
+          </el-tab-pane>
+          <el-tab-pane label="全部作废" name="wholeVoid" />
+          <el-tab-pane label="全部单据" name="all" />
+        </el-tabs>
 
         <div
           v-if="nested"
@@ -317,7 +324,7 @@ import SelectWarehouse from '@/components/SelectModel/SelectWarehouse'
 import SelectDepartment from '@/components/SelectModel/SelectDepartment'
 import SelectSupplier from '@/components/SelectModel/SelectSupplier'
 import { listWarehouse, getInWarehouse } from '@/api/warehouse/warehouse'
-import { DOC_REF_STATUS_OPTIONS } from '@/utils/docRefStatus'
+import { DOC_REF_STATUS_OPTIONS, DOC_REF_SHEET_DEFAULT, isDocRefSheetViewOnly } from '@/utils/docRefStatus'
 
 export default {
   name: 'SelectRkApply',
@@ -336,6 +343,17 @@ export default {
     modalTitle: {
       type: String,
       default: '采购入库单'
+    },
+
+    /** 引用通道：RK_TO_CK / RK_TO_TH / CK_TO_TK / TK_TO_TH 等，写入 params.docRefType */
+    docRefType: {
+      type: String,
+      default: null
+    },
+    /** 仅列出明细供应商唯一的入库单（退货引用用，避免表头/明细供应商不一致） */
+    uniformEntrySupplierOnly: {
+      type: Boolean,
+      default: false
     }
   },
   data() {
@@ -344,7 +362,6 @@ export default {
       show: false,
       loading: false,
       selectRow: [],
-      isShow: true,
       showSearch: true,
       total: 0,
       warehouseList: [],
@@ -361,9 +378,24 @@ export default {
         departmentId: null,
         supplierId: null,
         materialId: null,
-        params: {}
+        params: { docRefSheet: DOC_REF_SHEET_DEFAULT }
       },
       form: {}
+    }
+  },
+  computed: {
+    refSheetConfirmDisabled() {
+      const sheet = this.queryParams.params && this.queryParams.params.docRefSheet
+      return isDocRefSheetViewOnly(sheet)
+    },
+    warehouseLocked() {
+      return this.hasDimValue(this.warehouseValue)
+    },
+    supplierLocked() {
+      return this.hasDimValue(this.supplierValue)
+    },
+    departmentLocked() {
+      return this.hasDimValue(this.departmentValue)
     }
   },
   mounted() {
@@ -387,6 +419,13 @@ export default {
     }
   },
   methods: {
+    hasDimValue(v) {
+      return v != null && v !== '' && !(typeof v === 'string' && String(v).trim() === '')
+    },
+    onDocRefSheetTabClick() {
+      this.queryParams.pageNum = 1
+      this.getList()
+    },
     syncOpenFromProp() {
       this.show = !!this.DialogComponentShow
       this.queryParams.warehouseId = this.warehouseValue
@@ -395,6 +434,9 @@ export default {
       this.queryParams.materialId = this.materialValue
       if (this.show) {
         this.selectRow = []
+        this.queryParams.params = this.queryParams.params || {}
+        this.queryParams.params.docRefSheet = DOC_REF_SHEET_DEFAULT
+        this.queryParams.params.docRefType = this.docRefType || null
         this.getList()
         if (this.nested) {
           this.$nextTick(() => this.updateFilterTableHeight())
@@ -402,6 +444,13 @@ export default {
       }
     },
     getList() {
+      this.queryParams.params = this.queryParams.params || {}
+      this.queryParams.params.docRefType = this.docRefType || null
+      this.queryParams.params.uniformEntrySupplierOnly = this.uniformEntrySupplierOnly ? '1' : null
+      const sid = this.queryParams.supplierId != null && this.queryParams.supplierId !== ''
+        ? this.queryParams.supplierId
+        : this.supplierValue
+      this.queryParams.supplerId = sid != null && sid !== '' ? sid : null
       this.queryParams.billType = '101'
       this.queryParams.billStatus = '2'
       this.loading = true
@@ -432,7 +481,8 @@ export default {
       this.queryParams.pageNum = 1
       this.queryParams.pageSize = 10
       this.queryParams.params = this.queryParams.params || {}
-      this.queryParams.params.docRefStatus = null
+      this.queryParams.params.docRefSheet = DOC_REF_SHEET_DEFAULT
+      this.queryParams.params.docRefType = this.docRefType || null
       this.queryParams.warehouseId = this.warehouseValue
       this.queryParams.supplierId = this.supplierValue
       this.queryParams.departmentId = this.departmentValue
@@ -446,10 +496,41 @@ export default {
       this.show = false
       this.$emit('closeDialog')
     },
-    checkBtn() {
+    async checkBtn() {
+      if (this.refSheetConfirmDisabled) {
+        this.$message({ message: '当前页签仅供查阅，不能带入', type: 'warning' })
+        return
+      }
       if (!this.selectRow || !this.selectRow.length) {
         this.$message({ message: '请先选择数据', type: 'warning' })
         return
+      }
+      const row = this.selectRow[0]
+      if (!row || !row.id) {
+        this.$message({ message: '请先选择数据', type: 'warning' })
+        return
+      }
+      if (this.uniformEntrySupplierOnly) {
+        try {
+          const res = await getInWarehouse(row.id)
+          const entries = (res.data && res.data.stkIoBillEntryList) || []
+          const sidSet = new Set()
+          for (const e of entries) {
+            if (!e) continue
+            const sid = e.supplerId != null ? e.supplerId : e.supplierId
+            if (sid != null && String(sid).trim() !== '') {
+              sidSet.add(String(sid).trim())
+            }
+          }
+          if (sidSet.size > 1) {
+            this.$message.error('该入库单明细存在多个不同供应商，不能引用生成退货单')
+            return
+          }
+        } catch (err) {
+          const msg = (err && err.response && err.response.data && err.response.data.msg) || (err && err.message) || ''
+          this.$message.error(msg ? `校验入库单失败：${msg}` : '校验入库单失败')
+          return
+        }
       }
       this.$emit('selectData', this.selectRow)
       this.handleClose()

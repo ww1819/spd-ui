@@ -44,3 +44,30 @@ export function listShipmentLinesForTk(shipmentId, departmentId) {
     params: { departmentId }
   })
 }
+
+/** 已审核备货退库单 */
+export function listAuditedRefundStock(query) {
+  return request({
+    url: '/gz/refDoc/refundStock/audited',
+    method: 'get',
+    params: query
+  })
+}
+
+/** 退库单在指定仓库可再次出库的明细 */
+export function listRefundStockLinesForShip(refundStockId, warehouseId, excludeShipmentId) {
+  return request({
+    url: '/gz/refDoc/refundStock/' + refundStockId + '/linesForShip',
+    method: 'get',
+    params: { warehouseId, excludeShipmentId }
+  })
+}
+
+/** 退库单在指定仓库、供应商下可退货的明细 */
+export function listRefundStockLinesForTh(refundStockId, warehouseId, supplierId, excludeRefundGoodsId) {
+  return request({
+    url: '/gz/refDoc/refundStock/' + refundStockId + '/linesForTh',
+    method: 'get',
+    params: { warehouseId, supplierId, excludeRefundGoodsId }
+  })
+}
