@@ -1,9 +1,7 @@
 <template>
-    <!-- 添加或修改入库对话框 -->
-    <transition name="modal-fade" :duration="{ enter: 150, leave: 0 }">
-      <div v-if="open" class="local-modal-mask" :class="{ 'is-nested-material-open': DialogDingdanComponentShow }">
-        <transition name="modal-zoom" :duration="{ enter: 150, leave: 0 }">
-          <div v-if="open" class="local-modal-content apply-modal-root-content" :class="{ 'is-nested-open': DialogDingdanComponentShow }">
+    <!-- 添加或修改入库对话框：v-show 关窗瞬时隐藏，不拆 DOM（方案 A，仅到货验收） -->
+      <div v-show="open" class="local-modal-mask" :class="{ 'is-nested-material-open': DialogDingdanComponentShow }">
+          <div class="local-modal-content apply-modal-root-content" :class="{ 'is-nested-open': DialogDingdanComponentShow }">
         <div class="modal-header">
           <div class="modal-title">{{ title }}</div>
           <el-button size="small" @click="cancel" class="close-btn">关闭</el-button>
@@ -566,9 +564,7 @@
           @selectData="selectDingdanData"
         />
           </div>
-        </transition>
       </div>
-    </transition>
 </template>
 
 <script>

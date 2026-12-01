@@ -265,7 +265,14 @@
     </div>
     </div>
 
-    <InWarehouseApplyEditDialog v-if="open" :key="editDialogKey" :title="title" :action="action" />
+    <!-- 方案 A：常驻挂载 + v-show，关窗先藏再异步 reset，避免 v-if 同步拆大树卡顿 -->
+    <InWarehouseApplyEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+      :key="editDialogKey"
+      :title="title"
+      :action="action"
+    />
 
     <!-- 与出库申请 CK-添加明细 一致：页面级弹窗，标题贴顶 -->
     <SelectMaterialFilter
@@ -433,6 +440,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载，关闭只用 open/v-show 隐藏
+      editDialogMounted: false,
       // 弹窗实例 key：新增单据时原地重挂，避免 open=false 后关死
       editDialogKey: 0,
       //是否显示
@@ -1062,7 +1071,14 @@ export default {
       let day = now.getDate();
       return year + "-" + month + "-" + day;
     },
-    // 取消按钮：先瞬时收起弹窗，再异步清空表单（避免关窗卡顿）
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+      }
+      this.open = true;
+    },
+    // 取消按钮：v-show 瞬时隐藏，再异步清空表单（不销毁弹窗实例）
     cancel() {
       this.open = false;
       this.$nextTick(() => {
@@ -1407,7 +1423,7 @@ export default {
         console.log('处理后的明细列表:', this.stkIoBillEntryList);
         console.log('处理后的明细列表长度:', this.stkIoBillEntryList.length);
 
-        this.open = true;
+        this.showEditDialog();
         this.action = false;
         this.form.billStatus = '2';
         this.form.billType = '101';
@@ -1533,7 +1549,7 @@ export default {
     /** 新增按钮操作 */
     handleAdd() {
       this.reset();
-      this.open = true;
+      this.showEditDialog();
       this.form.billStatus = '1';
       this.form.billType = '101';
       //操作人
@@ -1565,7 +1581,7 @@ export default {
         const entries = response.data.stkIoBillEntryList || [];
         entries.forEach(r => this.initRowLongTermFlag(r));
         this.stkIoBillEntryList = entries;
-        this.open = true;
+        this.showEditDialog();
         this.title = "修改入库";
         this.action = true;
         this.$nextTick(() => this.refreshDetailSummary());
