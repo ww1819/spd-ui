@@ -5,24 +5,30 @@
       <el-tab-pane label="入/退货汇总表" name="second"></el-tab-pane>
       <el-tab-pane label="采购汇总报表" name="purchaseSummary"></el-tab-pane>
     </el-tabs>
-    <!-- 使用 v-show 替代 v-if，切换时只切换显示不销毁组件，避免重复创建和请求 -->
-    <FirstQuery v-show="activeName === 'first'" ref="firstQuery"/>
-    <SecondQuery v-show="activeName === 'second'" ref="secondQuery"/>
-    <PurchaseSummaryReport v-show="activeName === 'purchaseSummary'" ref="purchaseSummaryReport" :inline="true" />
+    <!-- 首开只挂当前页签；访问过的页签用 v-show 常驻，避免重复创建 -->
+    <FirstQuery v-if="visitedTabs.first" v-show="activeName === 'first'" ref="firstQuery"/>
+    <SecondQuery v-if="visitedTabs.second" v-show="activeName === 'second'" ref="secondQuery"/>
+    <PurchaseSummaryReport v-if="visitedTabs.purchaseSummary" v-show="activeName === 'purchaseSummary'" ref="purchaseSummaryReport" :inline="true" />
   </div>
 </template>
 
 <script>
-import FirstQuery from '@/views/inWarehouse/inWarehouseQuery/firstQuery';
-import SecondQuery from '@/views/inWarehouse/inWarehouseQuery/secondQuery';
-import PurchaseSummaryReport from '@/views/shared/PurchaseSummaryReport';
-
 export default {
   name: "InWarehouseQuery",
-  components: {FirstQuery, SecondQuery, PurchaseSummaryReport},
+  components: {
+    // 异步分包：首开只画页签壳，明细/汇总随用加载（对齐到货验收瞬开）
+    FirstQuery: () => import('@/views/inWarehouse/inWarehouseQuery/firstQuery'),
+    SecondQuery: () => import('@/views/inWarehouse/inWarehouseQuery/secondQuery'),
+    PurchaseSummaryReport: () => import('@/views/shared/PurchaseSummaryReport')
+  },
   data() {
     return {
       activeName: 'first',
+      visitedTabs: {
+        first: true,
+        second: false,
+        purchaseSummary: false
+      }
     };
   },
   activated() {
@@ -38,30 +44,35 @@ export default {
     document.body.classList.remove('inventory-query-fixed');
   },
   methods: {
+    markTabVisited(name) {
+      if (name && this.visitedTabs && this.visitedTabs[name] === false) {
+        this.$set(this.visitedTabs, name, true);
+      }
+    },
     /** 切换到汇总表时再加载数据，避免首屏同时请求明细+汇总 */
     handleTabClick(tab) {
-      if (tab.name === 'first' && this.$refs.firstQuery) {
-        this.$nextTick(() => {
+      this.markTabVisited(tab.name);
+      // 首次点开时 v-if 刚挂载，需等下一拍再拿 ref
+      this.$nextTick(() => {
+        if (tab.name === 'first' && this.$refs.firstQuery) {
           if (typeof this.$refs.firstQuery.updateTableHeight === 'function') {
             this.$refs.firstQuery.updateTableHeight();
-            setTimeout(() => this.$refs.firstQuery.updateTableHeight(), 80);
+            setTimeout(() => this.$refs.firstQuery && this.$refs.firstQuery.updateTableHeight(), 80);
           }
-        });
-      }
-      if (tab.name === 'second' && this.$refs.secondQuery) {
-        this.$nextTick(() => {
+        }
+        if (tab.name === 'second' && this.$refs.secondQuery) {
           if (typeof this.$refs.secondQuery.getList === 'function') {
             this.$refs.secondQuery.getList();
           }
           if (typeof this.$refs.secondQuery.updateTableHeight === 'function') {
             this.$refs.secondQuery.updateTableHeight();
-            setTimeout(() => this.$refs.secondQuery.updateTableHeight(), 80);
+            setTimeout(() => this.$refs.secondQuery && this.$refs.secondQuery.updateTableHeight(), 80);
           }
-        });
-      }
-      if (tab.name === 'purchaseSummary' && this.$refs.purchaseSummaryReport && typeof this.$refs.purchaseSummaryReport.loadReport === 'function') {
-        this.$nextTick(() => this.$refs.purchaseSummaryReport.loadReport());
-      }
+        }
+        if (tab.name === 'purchaseSummary' && this.$refs.purchaseSummaryReport && typeof this.$refs.purchaseSummaryReport.loadReport === 'function') {
+          this.$refs.purchaseSummaryReport.loadReport();
+        }
+      });
     },
   },
 };

@@ -793,8 +793,8 @@ export default {
   ],
   data() {
     return {
-      // 遮罩层
-      loading: true,
+      // 遮罩层（A2：延后拉数前勿卡住转圈）
+      loading: false,
       DialogComponentShow: false,
       isShow: true,
       // 选中数组
@@ -918,19 +918,24 @@ export default {
     }
   },
   created() {
+    // A2：与到货验收一致，不在 created 同步拉数，先让查询壳完成首屏绘制
     this.moreSearchTypes = this.loadMoreSearchDefaults();
     this.onMoreSearchTypesChange(this.moreSearchTypes);
-    this.loadUserColumnConfig().finally(() => {
-      this.getList();
-    });
+    this._columnConfigReady = this.loadUserColumnConfig();
   },
   mounted() {
+    window.addEventListener('resize', this.updateTableHeight);
     this.$nextTick(() => {
       this.updateTableHeight();
       // 二次测量：等页签/搜索区完成布局后再算表高，避免翻页被挤出视口
       setTimeout(() => this.updateTableHeight(), 80);
+      // 下一帧再请求列表，保证页面壳先可见
+      requestAnimationFrame(() => {
+        Promise.resolve(this._columnConfigReady).finally(() => {
+          this.getList();
+        });
+      });
     });
-    window.addEventListener('resize', this.updateTableHeight);
   },
   activated() {
     this.$nextTick(() => this.updateTableHeight());
