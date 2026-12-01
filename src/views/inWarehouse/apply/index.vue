@@ -1584,14 +1584,10 @@ export default {
       var userId = this.$store.state.user.userId;
       this.form.createBy = userId;
       this.form.createrName = userName;
-      // 默认仓库/科室：取用户管理中维护的默认值
+      // 默认仓库：取用户管理中维护的默认值；科室不自动带默认值，由用户自选
       const defaultWarehouseId = this.$store.getters.defaultWarehouseId || this.$store.state.user.defaultWarehouseId;
-      const defaultDepartmentId = this.$store.getters.defaultDepartmentId || this.$store.state.user.defaultDepartmentId;
       if (defaultWarehouseId != null && defaultWarehouseId !== '') {
         this.form.warehouseId = defaultWarehouseId;
-      }
-      if (defaultDepartmentId != null && defaultDepartmentId !== '') {
-        this.form.departmentId = defaultDepartmentId;
       }
       // 制单日期由后端自动设置为保存时间，无需前端设置
       this.title = "添加入库";
