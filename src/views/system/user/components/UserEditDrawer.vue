@@ -1,6 +1,6 @@
 <template>
     <!-- 新增/修改：内容区内右侧抽屉 -->
-    <div v-if="open" class="page-drawer-mask" @click.self="cancel">
+    <div v-show="open" class="page-drawer-mask" @click.self="cancel">
       <div class="page-drawer-panel" @click.stop>
         <div class="page-drawer-header">
           <span class="page-drawer-title">{{ title }}</span>

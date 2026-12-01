@@ -176,7 +176,10 @@
       </div>
     </div>
 
-    <HcCustomerEditDialog v-if="open" />
+    <HcCustomerEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
     <HcCustomerStatusDialog v-if="openStatus" />
     <HcCustomerLogDialog v-if="openLog" />
     <HcCustomerFullInitDialog v-if="openFullInit" />
@@ -212,6 +215,8 @@ export default {
       customerList: [],
       title: '',
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       openMenu: false,
       openStatus: false,
       openLog: false,
@@ -274,6 +279,9 @@ export default {
     getTenantEnumList().then(res => { this.tenantEnumList = res.data || [] }).catch(() => { this.tenantEnumList = [] })
   },
   mounted() {
+    this.$nextTick(() => {
+      this.prefetchEditDialog();
+    });
     this.scheduleLayoutRefresh()
     window.addEventListener('resize', this.onWindowResize)
   },
@@ -281,6 +289,34 @@ export default {
     window.removeEventListener('resize', this.onWindowResize)
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/HcCustomerEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     onWindowResize() {
       this.updateMainTableHeight()
     },
@@ -339,7 +375,7 @@ export default {
       this.resetForm('form')
     },
     onTenantKeyChange(val) { const item = this.tenantEnumList.find(t => t.name === val); if (item) this.form.customerCode = item.customerCode },
-    handleAdd() { this.reset(); this.open = true; this.title = '新增机构' },
+    handleAdd() { this.reset(); this.showEditDialog(); this.title = '新增机构' },
     handleUpdate(row) {
       this.reset()
       const id = (row && row.customerId) || this.ids[0]
@@ -349,7 +385,7 @@ export default {
           ...data,
           hcStatus: data.hcStatus != null && data.hcStatus !== '' ? String(data.hcStatus) : '0'
         }
-        this.open = true
+        this.showEditDialog()
         this.title = '修改机构'
       })
     },

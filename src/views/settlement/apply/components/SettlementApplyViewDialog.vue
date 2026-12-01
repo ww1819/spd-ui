@@ -1,8 +1,7 @@
 <template>
-    <transition name="modal-fade">
-      <div v-if="viewOpen" class="local-modal-mask">
-        <transition name="modal-zoom">
-          <div v-if="viewOpen" class="local-modal-content">
+    <!-- 方案 A：v-show 关窗瞬时隐藏，不拆 DOM -->
+      <div v-show="viewOpen" class="local-modal-mask">
+          <div class="local-modal-content">
         <div class="modal-header">
           <div class="modal-title">查看结算</div>
           <el-button icon="el-icon-close" size="small" circle @click="cancelView" class="close-btn"></el-button>
@@ -176,9 +175,7 @@
         </div>
         </el-form>
           </div>
-        </transition>
       </div>
-    </transition>
 </template>
 
 <script>

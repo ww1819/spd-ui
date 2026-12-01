@@ -101,7 +101,10 @@
     />
 
     <!-- 添加或修改工作组对话框 -->
-    <PostEditDialog v-if="open" />
+    <PostEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
 
     <!-- 授权弹窗 -->
     <PostAuthDialog v-if="authOpen" />
@@ -143,6 +146,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       // 查询参数
       queryParams: {
         pageNum: 1,
@@ -244,6 +249,9 @@ export default {
   },
   mounted() {
     this.$nextTick(() => {
+      this.prefetchEditDialog();
+    });
+    this.$nextTick(() => {
       requestAnimationFrame(() => {
         this.getList();
       });
@@ -253,6 +261,34 @@ export default {
     this.stopSyncMenuPolling();
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/PostEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     /** 查询工作组列表 */
     getList() {
       this.loading = true;
@@ -269,7 +305,11 @@ export default {
     // 取消按钮
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -309,7 +349,7 @@ export default {
     /** 新增按钮操作 */
     handleAdd() {
       this.reset();
-      this.open = true;
+      this.showEditDialog();
       this.title = "添加工作组";
     },
     /** 修改按钮操作 */
@@ -318,7 +358,7 @@ export default {
       const postId = row.postId || this.ids
       getPost(postId).then(response => {
         this.form = response.data;
-        this.open = true;
+        this.showEditDialog();
         this.title = "修改工作组";
       });
     },

@@ -198,7 +198,11 @@
     </div>
     </div>
 
-    <WarehouseTransferApplyEditDialog v-if="dialogVisible" />
+    <!-- 方案 A：常驻挂载 + v-show -->
+    <WarehouseTransferApplyEditDialog
+      v-if="editDialogMounted"
+      v-show="dialogVisible"
+    />
 
     <!-- 添加明细弹窗 -->
     <SelectInventory
@@ -240,6 +244,8 @@ export default {
 
       // 弹窗状态
       dialogVisible: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       dialogType: 'add', // add, edit, view
       DialogComponentShow: false,
       warehouseValue: '',
@@ -387,6 +393,7 @@ export default {
   mounted() {
     window.addEventListener('resize', this.onApplyWindowResize);
     this.scheduleApplyLayoutRefresh();
+    this.$nextTick(() => this.prefetchEditDialog());
   },
   beforeDestroy() {
     window.removeEventListener('resize', this.onApplyWindowResize);
@@ -403,6 +410,21 @@ export default {
     }
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/WarehouseTransferApplyEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     onApplyWindowResize() {
       this.updateMainTableHeight();
     },
@@ -742,7 +764,7 @@ export default {
             this.transferDetails = [];
           }
           this.action = false;
-          this.dialogVisible = true;
+          this.showEditDialog();
         } else {
           this.$modal.msgError('获取调拨单详情失败：数据为空');
         }
@@ -832,7 +854,7 @@ export default {
             console.log('视图更新后的 transferDetails:', this.transferDetails);
           });
           this.action = true;
-          this.dialogVisible = true;
+          this.showEditDialog();
         } else {
           this.$modal.msgError('获取调拨单详情失败：数据为空');
         }
@@ -878,7 +900,7 @@ export default {
       };
       this.transferDetails = [];
       this.checkedTransferDetail = [];
-      this.dialogVisible = true;
+      this.showEditDialog();
     },
 
     // 选择框变化（跨页缓存 + 行高亮）
@@ -1285,13 +1307,30 @@ export default {
       this.getTransferList();
     },
 
-    // 关闭弹窗
+    /** 打开编辑弹窗（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.dialogVisible = true;
+          });
+        });
+        return;
+      }
+      this.dialogVisible = true;
+    },
+    // 关闭弹窗：先藏再异步清空
     closeDialog() {
       this.dialogVisible = false;
-      this.$refs.transferForm && this.$refs.transferForm.resetFields();
-      this.transferDetails = [];
-      this.checkedTransferDetail = [];
-      this.detailSelectedRowMap = {};
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.$refs.transferForm && this.$refs.transferForm.resetFields();
+          this.transferDetails = [];
+          this.checkedTransferDetail = [];
+          this.detailSelectedRowMap = {};
+        });
+      });
     },
     /** 打印按钮操作 */
     handlePrint(row, print){

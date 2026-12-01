@@ -166,7 +166,10 @@
     </el-row>
 
     <!-- 添加耗材对话框 -->
-    <InventoryWarningAddDialog v-if="open" />
+    <InventoryWarningAddDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
     <InventoryWarningSettingDialog v-if="warningDialogVisible" />
   </div>
 </template>
@@ -218,6 +221,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       // 查询参数
       queryParams: {
         pageNum: 1,
@@ -282,6 +287,9 @@ export default {
   },
   mounted() {
     this.$nextTick(() => {
+      this.prefetchEditDialog();
+    });
+    this.$nextTick(() => {
       requestAnimationFrame(() => {
         this.getList();
         this.getAllDepartmentList();
@@ -289,6 +297,34 @@ export default {
     });
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/InventoryWarningAddDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     /** 获取所有科室列表（用于左侧列表） */
     getAllDepartmentList() {
       const userId = this.$store.state.user.userId;
@@ -340,7 +376,11 @@ export default {
     // 取消按钮
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -433,7 +473,7 @@ export default {
         return;
       }
       this.reset();
-      this.open = true;
+      this.showEditDialog();
       this.title = "添加耗材";
       // 如果左侧选中了科室，自动填充到对话框
       if (this.selectedDepartmentId) {
@@ -510,7 +550,7 @@ export default {
       const id = row.id || this.ids
       getInventoryWarning(id).then(response => {
         this.form = response.data;
-        this.open = true;
+        this.showEditDialog();
         this.title = "修改预警设置";
       });
     },

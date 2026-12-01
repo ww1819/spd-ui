@@ -219,7 +219,11 @@
     </div>
 
     <!-- 新增/编辑调价弹窗（布局对齐到货验收 apply-modal） -->
-    <PriceAdjustEditDialog v-if="open" />
+    <!-- 方案 A：常驻挂载 + v-show -->
+    <PriceAdjustEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
   </div>
 </template>
 
@@ -250,6 +254,8 @@ export default {
       single: true,
       multiple: true,
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       title: "",
       formReadonly: false,
       dialogMaterialShow: false,
@@ -309,6 +315,7 @@ export default {
       this.updateMainTableHeight();
       requestAnimationFrame(() => {
         this.getList();
+          this.prefetchEditDialog();
       });
     });
     window.addEventListener("resize", this.onWindowResize);
@@ -330,6 +337,21 @@ export default {
     }
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/PriceAdjustEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     billStatusLabel(status) {
       const hit = (this.billStatusOptions || []).find((item) => String(item.value) === String(status));
       return (hit && hit.label) || "--";
@@ -424,7 +446,7 @@ export default {
       this.resetForm();
       this.formReadonly = false;
       this.title = "添加调价";
-      this.open = true;
+      this.showEditDialog();
     },
     handleView(row) {
       if (!row || row.id == null) return;
@@ -485,7 +507,7 @@ export default {
       }));
       this.detailSelection = [];
       this.title = readonly ? "调价详情" : (data.id ? "修改调价" : "添加调价");
-      this.open = true;
+      this.showEditDialog();
     },
     resetForm() {
       const nick =
@@ -511,10 +533,29 @@ export default {
       this.detailList = [];
       this.detailSelection = [];
     },
+    // 取消按钮：v-show 瞬时隐藏，再异步清空
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     cancel() {
       this.open = false;
       this.dialogMaterialShow = false;
-      this.resetForm();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.resetForm();
+        });
+      });
     },
     handleBatchSubmit() {
       if (!this.ids.length) {

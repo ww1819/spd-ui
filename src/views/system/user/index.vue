@@ -244,7 +244,10 @@
       </el-col>
     </el-row>
 
-    <UserEditDrawer v-if="open" />
+    <UserEditDrawer
+      v-if="editDialogMounted"
+      v-show="open"
+    />
     <UserImportDialog v-if="upload.open" />
     <UserImportPreviewDialog v-if="importPreview.visible" />
     <UserAuthDialog v-if="authOpen" />
@@ -402,6 +405,8 @@ export default {
       rowHighlightTick: 0,
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       // 部门名称
       deptName: undefined,
       // 默认密码
@@ -576,6 +581,9 @@ export default {
     this.resolveOrganizationUnit();
   },
   mounted() {
+    this.$nextTick(() => {
+      this.prefetchEditDialog();
+    });
     this.scheduleMainTableLayout();
     window.addEventListener('resize', this.onUserPageResize);
     // A2：先画壳再拉列表/工作组
@@ -591,6 +599,34 @@ export default {
     window.removeEventListener('resize', this.onUserPageResize);
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/UserEditDrawer').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     onUserPageResize() {
       this.updateMainTableHeight();
     },
@@ -1332,7 +1368,11 @@ export default {
     // 取消按钮
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -1442,7 +1482,7 @@ export default {
         // 获取菜单树
         this.getMenuTree();
 
-        this.open = true;
+        this.showEditDialog();
         this.title = "添加用户";
         this.form.password = this.initPassword;
       });
@@ -1489,7 +1529,7 @@ export default {
           }
         });
 
-        this.open = true;
+        this.showEditDialog();
         this.title = "修改用户";
         this.form.password = "";
       });

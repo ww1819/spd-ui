@@ -172,7 +172,10 @@
     </div>
     </div>
 
-    <StocktakingInEditDialog v-if="open" />
+    <StocktakingInEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
 
     <SelectInventory
       v-if="dialogInvShow"
@@ -257,6 +260,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       /** 盘点弹窗明细加载中 */
       detailLoading: false,
       //是否显示
@@ -322,6 +327,9 @@ export default {
     this.getList(true);
   },
   mounted() {
+    this.$nextTick(() => {
+      this.prefetchEditDialog();
+    });
     window.addEventListener('resize', this.onApplyWindowResize);
     this.scheduleApplyLayoutRefresh();
   },
@@ -387,6 +395,34 @@ export default {
     }
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/StocktakingInEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     onApplyWindowResize() {
       this.updateMainTableHeight();
     },
@@ -1420,7 +1456,11 @@ export default {
     // 取消按钮
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -1508,7 +1548,7 @@ export default {
       this.prefillStocktakingFormFromRow(row);
       this.title = title;
       this.action = action;
-      this.open = true;
+      this.showEditDialog();
       this.detailLoading = true;
       this.stkIoStocktakingEntryList = [];
       this.detailFilterCounted = options.detailFilterCounted != null ? options.detailFilterCounted : null;
@@ -1595,7 +1635,7 @@ export default {
     /** 新增按钮操作 */
     handleAdd() {
       this.reset();
-      this.open = true;
+      this.showEditDialog();
       this.title = "添加盘点";
       this.form.stockStatus = '1';
       this.form.stockType = '501';

@@ -182,7 +182,10 @@
     />
 
     <!-- 添加或修改高值退货对话框 -->
-    <GzGoodsAuditEditDialog v-if="open" />
+    <GzGoodsAuditEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
 
     <!-- 3、使用组件 -->
     <SelectMaterialFilter
@@ -251,6 +254,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       //是否显示
       action: true,
       // 查询参数
@@ -307,6 +312,9 @@ export default {
     this.onMoreSearchTypesChange();
   },
   mounted() {
+    this.$nextTick(() => {
+      this.prefetchEditDialog();
+    });
     // A2：先画壳再拉列表
     this.$nextTick(() => {
       requestAnimationFrame(() => {
@@ -315,6 +323,34 @@ export default {
     });
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/GzGoodsAuditEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     resolveBillTypeByOrderType() {
       const orderType = String(this.form.orderType || this.queryParams.orderType || '301');
       if (orderType === '102') return 'GZ_SHIPMENT';
@@ -544,7 +580,11 @@ export default {
     // 取消按钮
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -682,7 +722,7 @@ export default {
             }
           });
         }
-        this.open = true;
+        this.showEditDialog();
         this.action = false;
         this.form.orderStatus = '1';
         this.form.orderType = '301';
@@ -693,7 +733,7 @@ export default {
     /** 新增按钮操作 */
     handleAdd() {
       this.reset();
-      this.open = true;
+      this.showEditDialog();
       this.title = "添加高值退库";
       this.form.orderStatus = '1';
       this.form.orderType = '301';
@@ -872,7 +912,7 @@ export default {
             
             // 打开对话框并更新视图
             this.$nextTick(() => {
-              this.open = true;
+              this.showEditDialog();
               this.title = "修改高值退库";
               this.form.orderStatus = '1';
               this.form.orderType = '301';
@@ -886,7 +926,7 @@ export default {
             console.error('错误详情:', error.response || error.message);
             // 即使查询失败，也要打开对话框
             this.$nextTick(() => {
-              this.open = true;
+              this.showEditDialog();
               this.title = "修改高值退库";
               this.form.orderStatus = '1';
               this.form.orderType = '301';
@@ -903,7 +943,7 @@ export default {
             console.warn('警告：科室ID为空，无法查询院内码！');
           }
           this.$nextTick(() => {
-            this.open = true;
+            this.showEditDialog();
             this.title = "修改高值退库";
             this.form.orderStatus = '1';
             this.form.orderType = '301';

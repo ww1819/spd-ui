@@ -1,5 +1,6 @@
 <template>
-    <div v-if="open" class="warehouse-drawer-mask" @click.self="cancel">
+    <!-- 方案 A：v-show 关窗瞬时隐藏，不拆 DOM -->
+    <div v-show="open" class="warehouse-drawer-mask" @click.self="cancel">
       <div class="warehouse-drawer-panel" @click.stop>
         <div class="warehouse-drawer-header">
           <span class="warehouse-drawer-title">{{ title }}</span>

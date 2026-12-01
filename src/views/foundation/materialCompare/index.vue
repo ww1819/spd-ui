@@ -188,8 +188,8 @@
     </el-row>
 
     <!-- HIS弹窗：不挂到 body，遮罩与弹窗限制在主内容区内，避免盖住顶栏与侧栏 -->
-    <MaterialCompareHisDialog v-if="hisDialogVisible" />
-    <MaterialCompareHrpDialog v-if="hrpDialogVisible" />
+    <MaterialCompareHisDialog v-if="hisDialogMounted" v-show="hisDialogVisible" />
+    <MaterialCompareHrpDialog v-if="hrpDialogMounted" v-show="hrpDialogVisible" />
   </div>
 </template>
 
@@ -243,6 +243,7 @@ export default {
       },
       // HIS弹窗相关
       hisDialogVisible: false,
+      hisDialogMounted: false,
       hisLoading: false,
       hisList: [],
       hisTotal: 0,
@@ -260,6 +261,7 @@ export default {
       hisDetailHighlightTick: 0,
       // HRP弹窗相关
       hrpDialogVisible: false,
+      hrpDialogMounted: false,
       hrpLoading: false,
       hrpList: [],
       hrpTotal: 0,
@@ -280,6 +282,7 @@ export default {
     // A2：与到货验收一致，先露页面壳再拉对照数据
   },
   mounted() {
+    this.$nextTick(() => this.prefetchCompareDialogs());
     this.$nextTick(() => {
       this.updateMainTableHeight();
       setTimeout(() => this.updateMainTableHeight(), 80);
@@ -295,6 +298,20 @@ export default {
     window.removeEventListener('resize', this.onMaterialCompareResize);
   },
   methods: {
+    prefetchCompareDialogs() {
+      const run = () => {
+        import('./components/MaterialCompareHisDialog').catch(() => {});
+        import('./components/MaterialCompareHrpDialog').catch(() => {});
+        if (!this.hisDialogMounted) this.hisDialogMounted = true;
+        if (!this.hrpDialogMounted) this.hrpDialogMounted = true;
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 2000 });
+      } else {
+        setTimeout(run, 400);
+      }
+    },
+
     onMaterialCompareResize() {
       this.updateMainTableHeight();
       if (this.hisDialogVisible || this.hrpDialogVisible) {
@@ -478,7 +495,14 @@ export default {
     /** HIS按钮操作：明细列表默认按当前耗材名称匹配，仅用户点击「搜索」后随条件变化 */
     handleHis(row) {
       this.currentMaterialRow = row;
-      this.hisDialogVisible = true;
+      if (!this.hisDialogMounted) {
+        this.hisDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => { this.hisDialogVisible = true; });
+        });
+      } else {
+        this.hisDialogVisible = true;
+      }
       this.hisDetailSelectedKey = null;
       this.hisDetailHighlightTick += 1;
       this.hisQueryParams.pageNum = 1;
@@ -636,7 +660,14 @@ export default {
     /** HRP按钮操作 */
     handleHrp(row) {
       this.currentMaterialRow = row;
-      this.hrpDialogVisible = true;
+      if (!this.hrpDialogMounted) {
+        this.hrpDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => { this.hrpDialogVisible = true; });
+        });
+      } else {
+        this.hrpDialogVisible = true;
+      }
       this.hrpQueryParams.pageNum = 1;
       this.getHrpList();
       this.$nextTick(() => {

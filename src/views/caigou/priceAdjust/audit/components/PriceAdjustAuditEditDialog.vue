@@ -1,8 +1,7 @@
 <template>
-    <transition name="modal-fade">
-      <div v-if="open" class="local-modal-mask">
-        <transition name="modal-zoom">
-          <div v-if="open" class="local-modal-content apply-modal-root-content">
+    <!-- 方案 A：v-show 关窗瞬时隐藏，不拆 DOM -->
+      <div v-show="open" class="local-modal-mask">
+          <div class="local-modal-content apply-modal-root-content">
             <div class="modal-header">
               <div class="modal-title">{{ title }}</div>
               <el-button size="small" @click="cancel" class="close-btn">关闭</el-button>
@@ -193,9 +192,7 @@
               </div>
             </el-form>
           </div>
-        </transition>
       </div>
-    </transition>
 </template>
 
 <script>

@@ -262,7 +262,8 @@
     </div>
 
 <PlanEditDialog
-      v-if="open"
+      v-if="editDialogMounted"
+      v-show="open"
       ref="planEditDialog"
       :visible.sync="open"
       :title="title"
@@ -400,6 +401,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       //是否显示
       action: true,
       // 查询参数
@@ -589,6 +592,21 @@ export default {
     }
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/PlanEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     onApplyWindowResize() {
       this.updateMainTableHeight();
       if (this.open) {
@@ -1262,16 +1280,28 @@ listPurchasePlan(queryParams).then(response => {
       let day = now.getDate();
       return year + "-" + month + "-" + day;
     },
-    // 取消按钮
+    // 取消按钮：v-show 瞬时隐藏，再异步清空
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     cancel() {
-      console.time('[Plan] cancel total');
-      const t0 = performance.now();
       this.open = false;
-      const t1 = performance.now();
-      this.reset();
-      const t2 = performance.now();
-      console.log('[Plan] cancel set open=false ms=', (t1 - t0).toFixed(1), 'reset(ms)=', (t2 - t1).toFixed(1));
-      console.timeEnd('[Plan] cancel total');
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -1420,7 +1450,7 @@ listPurchasePlan(queryParams).then(response => {
         this.form = response.data;
         this.stkIoBillEntryList = assignPlanEntryRowUid(response.data.purchasePlanEntryList || []);
         this.fillPlanSourceForEntries();
-        this.open = true;
+        this.showEditDialog();
         this.action = false;
         this.title = "查看计划";
         this.$nextTick(() => this.refreshPlanEntryStockQty());
@@ -1429,7 +1459,7 @@ listPurchasePlan(queryParams).then(response => {
     /** 新增按钮操作 */
     handleAdd() {
       this.reset();
-      this.open = true;
+      this.showEditDialog();
       this.form.planStatus = '0'; // 未提交状态
       if (!this.form.planEntryMode) this.form.planEntryMode = '1'; // 默认按产品档案汇总
       var userName = this.$store.state.user.name;
@@ -1450,7 +1480,7 @@ listPurchasePlan(queryParams).then(response => {
         this.form = response.data;
         this.stkIoBillEntryList = assignPlanEntryRowUid(response.data.purchasePlanEntryList || []);
         this.fillPlanSourceForEntries();
-        this.open = true;
+        this.showEditDialog();
         this.title = "修改计划";
         this.action = true;
         this.$nextTick(() => this.refreshPlanEntryStockQty());
@@ -1488,6 +1518,7 @@ listPurchasePlan(queryParams).then(response => {
             this.$modal.msgSuccess(this.form.id != null ? '修改成功' : '新增成功');
             this.open = false;
             this.getList();
+          this.prefetchEditDialog();
           }).finally(() => {
             this.planSaveSubmitting = false;
           });

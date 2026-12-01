@@ -1,5 +1,6 @@
 ﻿<template>
-    <div v-if="open" class="page-drawer-mask" @click.self="cancel">
+    <!-- 方案 A：v-show 关窗瞬时隐藏，不拆 DOM -->
+    <div v-show="open" class="page-drawer-mask" @click.self="cancel">
       <div class="page-drawer-panel" @click.stop>
         <div class="page-drawer-header">
           <span class="page-drawer-title">{{ title }}</span>

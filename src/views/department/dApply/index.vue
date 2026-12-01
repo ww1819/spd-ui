@@ -186,7 +186,11 @@
     </div>
     </div>
 
-    <DApplyEditDialog v-if="open" />
+    <!-- 方案 A：常驻挂载 + v-show，关窗先藏再异步 reset -->
+    <DApplyEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
     <DApplyTemplateDialog v-if="templateDialogVisible" />
     <DApplyRenameTemplateDialog v-if="renameTemplateDialogVisible" />
     <DApplyNewTemplateNameDialog v-if="newTemplateNameDialogVisible" />
@@ -295,6 +299,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       // 引用模板弹窗（制单模板，非打印设置）
       templateDialogVisible: false,
       templateNameSearch: '',
@@ -555,6 +561,7 @@ export default {
     this.$nextTick(() => {
       requestAnimationFrame(() => {
         this.getList();
+          this.prefetchEditDialog();
       });
     });
   },
@@ -566,6 +573,21 @@ export default {
     if (this._templateDetailTableResize) window.removeEventListener('resize', this._templateDetailTableResize);
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/DApplyEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     onApplyWindowResize() {
       this.updateMainTableHeight();
       if (this.open) {
@@ -1753,15 +1775,33 @@ export default {
       let day = now.getDate();
       return year + "-" + month + "-" + day;
     },
-    // 取消按钮
+    // 取消按钮：v-show 瞬时隐藏，再异步清空
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     cancel() {
       if (this.applyAutoSaveTimer) {
         clearTimeout(this.applyAutoSaveTimer);
         this.applyAutoSaveTimer = null;
       }
       this.open = false;
-      this.detailSelectedRowMap = {};
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.detailSelectedRowMap = {};
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -2207,7 +2247,7 @@ export default {
       getApply(id).then(response => {
         this.form = response.data;
         this.basApplyEntryList = response.data.basApplyEntryList || [];
-        this.open = true;
+        this.showEditDialog();
         this.calculateTotals();
         this.action = false;
 
@@ -2223,7 +2263,7 @@ export default {
     /** 新增按钮操作 */
     handleAdd() {
       this.reset();
-      this.open = true;
+      this.showEditDialog();
       this.form.applyBillStatus = '1';
       this.form.applyBillDate = this.getBillDate();
       this.title = "添加科室申领";
@@ -2243,7 +2283,7 @@ export default {
       getApply(id).then(response => {
         this.form = response.data;
         this.basApplyEntryList = response.data.basApplyEntryList || [];
-        this.open = true;
+        this.showEditDialog();
         this.calculateTotals();
         this.action = true;
         this.form.applyBillStatus = '1';

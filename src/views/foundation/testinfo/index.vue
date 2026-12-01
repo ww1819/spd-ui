@@ -157,7 +157,10 @@
       />
 
       <!-- 添加或修改耗材产品对话框 -->
-      <TestinfoEditDialog v-if="open" />
+      <TestinfoEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
       <TestinfoUploadDialog v-if="upload.open" />
     </div>
   </template>
@@ -212,6 +215,8 @@
         title: "",
         // 是否显示弹出层
         open: false,
+        // 方案 A：首次打开后保持挂载
+        editDialogMounted: false,
         // 查询参数
         queryParams: {
           pageNum: 1,
@@ -282,11 +287,42 @@
       };
     },
     created() {
+    this.$nextTick(() => {
+      this.prefetchEditDialog();
+    });
       this.moreSearchTypes = this.loadMoreSearchDefaults();
       this.onMoreSearchTypesChange();
       this.getList();
     },
     methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/TestinfoEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
       moreSearchPlaceholderFor(t) {
         const map = { name: "产品名称" };
         return map[t] || "请输入";
@@ -341,9 +377,13 @@
       },
       // 取消按钮
       cancel() {
-        this.open = false;
-        this.reset();
-      },
+      this.open = false;
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
+    },
       // 表单重置
       reset() {
         this.form = {
@@ -425,7 +465,7 @@
       /** 新增按钮操作 */
       handleAdd() {
         this.reset();
-        this.open = true;
+        this.showEditDialog();
         this.isDisabled = false;
         this.title = "添加耗材产品";
         this.form.isGz = '2';
@@ -437,7 +477,7 @@
         const id = row.id || this.ids
         getMaterial(id).then(response => {
           this.form = response.data;
-          this.open = true;
+          this.showEditDialog();
           this.isDisabled = true;
           this.title = "修改耗材产品";
         });

@@ -145,7 +145,10 @@
 
     <pagination v-show="total > 0" :total="total" :page.sync="queryParams.pageNum" :limit.sync="queryParams.pageSize" @pagination="getList" />
 
-    <JcReportEditDialog v-if="open" />
+    <JcReportEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
   </div>
 </template>
 
@@ -168,6 +171,8 @@ export default {
       currentMode: "PRODUCT",
       title: "",
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       moreSearchTypes: [],
       moreSearchOptions: [
         { value: "periodId", label: "集采周期" },
@@ -211,10 +216,41 @@ export default {
     }
   },
   created() {
+    this.$nextTick(() => {
+      this.prefetchEditDialog();
+    });
     this.moreSearchTypes = this.loadMoreSearchDefaults();
     this.init();
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/JcReportEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     moreSearchPlaceholderFor(t) {
       const map = { materialName: "产品名称", jcTypeName: "集采类型名称" };
       return map[t] || "请输入";
@@ -288,7 +324,11 @@ export default {
     },
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     reset() {
       this.form = {
@@ -321,7 +361,7 @@ export default {
         return;
       }
       this.reset();
-      this.open = true;
+      this.showEditDialog();
       this.title = "新增集采报量（" + this.modeLabel(this.currentMode) + "）";
     },
     handleUpdate(row) {
@@ -332,7 +372,7 @@ export default {
       this.reset();
       getJcReport(row.id).then(response => {
         this.form = response.data || {};
-        this.open = true;
+        this.showEditDialog();
         this.title = "修改集采报量";
       });
     },

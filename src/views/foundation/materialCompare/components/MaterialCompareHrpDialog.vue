@@ -1,4 +1,5 @@
 <template>
+    <!-- 方案 A：父级常驻挂载 + visible 隐藏；关闭不销毁 -->
     <el-dialog
       :visible.sync="hrpDialogVisible"
       width="100%"

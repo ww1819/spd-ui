@@ -182,7 +182,11 @@
               </div>
 
     <!-- 添加或修改转科申请对话框（布局对齐到货验收 apply-modal） -->
-    <DepartmentTransferEditDialog v-if="open" />
+    <!-- 方案 A：常驻挂载 + v-show，关窗先藏再异步 reset -->
+    <DepartmentTransferEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
 
     <!-- 使用科室库存选择组件 -->
     <SelectDepInventory
@@ -256,6 +260,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       //是否显示
       action: true,
       // 查询参数
@@ -336,6 +342,21 @@ export default {
     },
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/DepartmentTransferEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     onApplyWindowResize() {
       this.updateMainTableHeight();
     },
@@ -404,6 +425,7 @@ export default {
       this._lastSidebarNavTick = nav.tick;
       this.queryParams.pageNum = 1;
       this.getList();
+          this.prefetchEditDialog();
     },
     getApplyMainRowKey(row) {
       return row && row.id != null ? String(row.id) : '';
@@ -561,11 +583,29 @@ export default {
       let day = now.getDate();
       return year + "-" + month + "-" + day;
     },
-    // 取消按钮
+    // 取消按钮：v-show 瞬时隐藏，再异步清空
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     cancel() {
       this.open = false;
-      this.detailSelectedRowMap = {};
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.detailSelectedRowMap = {};
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -727,7 +767,7 @@ export default {
         };
         this.transferEntryList = response.data.basApplyEntryList || response.data.transferEntryList || [];
         this.detailSelectedRowMap = {};
-        this.open = true;
+        this.showEditDialog();
         this.calculateTotals();
         this.action = false;
 
@@ -744,7 +784,7 @@ export default {
     handleAdd() {
       this.reset();
       this.detailSelectedRowMap = {};
-      this.open = true;
+      this.showEditDialog();
       this.form.transferBillStatus = '1';
       this.form.transferBillDate = this.getBillDate();
       this.title = "添加转科申请";
@@ -769,7 +809,7 @@ export default {
         };
         this.transferEntryList = response.data.basApplyEntryList || response.data.transferEntryList || [];
         this.detailSelectedRowMap = {};
-        this.open = true;
+        this.showEditDialog();
         this.calculateTotals();
         this.action = true;
         this.form.transferBillStatus = '1';

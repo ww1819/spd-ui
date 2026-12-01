@@ -152,7 +152,10 @@
     </div>
 
     <!-- 新增/修改弹窗 -->
-    <FinanceInvoiceEditDialog v-if="open" />
+    <FinanceInvoiceEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
   </div>
 </template>
 
@@ -186,6 +189,8 @@ export default {
       invoiceList: [],
       title: '',
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       dateRange: [],
       queryParams: {
         pageNum: 1,
@@ -216,6 +221,9 @@ export default {
     this.onMoreSearchTypesChange()
   },
   mounted() {
+    this.$nextTick(() => {
+      this.prefetchEditDialog();
+    });
     window.addEventListener('resize', this.onApplyWindowResize)
     this.scheduleApplyLayoutRefresh()
     // A2：先画壳再拉列表
@@ -237,6 +245,34 @@ export default {
     }
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/FinanceInvoiceEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     onApplyWindowResize() {
       this.updateMainTableHeight()
     },
@@ -345,7 +381,7 @@ export default {
     },
     handleAdd() {
       this.reset()
-      this.open = true
+      this.showEditDialog()
       this.title = '新增发票'
     },
     handleUpdate(row) {
@@ -357,7 +393,7 @@ export default {
       }
       getInvoice(id).then(res => {
         this.form = res.data || {}
-        this.open = true
+        this.showEditDialog()
         this.title = this.form.auditStatus === 1 ? '查看发票（已审核不可修改）' : '修改发票'
       })
     },

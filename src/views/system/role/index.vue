@@ -134,7 +134,10 @@
     />
 
     <!-- 添加或修改角色配置对话框 -->
-    <RoleEditDialog v-if="open" />
+    <RoleEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
 
     <!-- 分配角色数据权限对话框 -->
     <RoleDataScopeDialog v-if="openDataScope" />
@@ -177,6 +180,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       // 是否显示弹出层（数据权限）
       openDataScope: false,
       menuExpand: false,
@@ -253,6 +258,9 @@ export default {
     this.onMoreSearchTypesChange();
   },
   mounted() {
+    this.$nextTick(() => {
+      this.prefetchEditDialog();
+    });
     // A2：先画壳再拉列表
     this.$nextTick(() => {
       requestAnimationFrame(() => {
@@ -261,6 +269,34 @@ export default {
     });
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/RoleEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     /** 查询角色列表 */
     getList() {
       this.loading = true;
@@ -325,7 +361,11 @@ export default {
     // 取消按钮
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 取消按钮（数据权限）
     cancelDataScope() {
@@ -451,7 +491,7 @@ export default {
     handleAdd() {
       this.reset();
       this.getMenuTreeselect();
-      this.open = true;
+      this.showEditDialog();
       this.title = "添加角色";
     },
     /** 修改按钮操作 */
@@ -461,7 +501,7 @@ export default {
       const roleMenu = this.getRoleMenuTreeselect(roleId);
       getRole(roleId).then(response => {
         this.form = response.data;
-        this.open = true;
+        this.showEditDialog();
         this.$nextTick(() => {
           roleMenu.then(res => {
             let checkedKeys = res.checkedKeys

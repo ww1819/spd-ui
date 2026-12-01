@@ -213,7 +213,11 @@
     </div>
 
     <!-- 添加或修改汇总申购对话框（布局对齐到货验收 apply-modal；引用模板-SG 嵌套在编辑框内） -->
-    <DPurchaseAggEditDialog v-if="open" />
+    <!-- 方案 A：常驻挂载 + v-show，关窗先藏再异步 reset -->
+    <DPurchaseAggEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
     <!-- 引用历史单据（样式对齐科室申领） -->
     <DPurchaseAggHistoryRefDialog v-if="historyRefDialogVisible" />
     <!-- 维护模板名称：最上层（盖过引用模板-SG） -->
@@ -314,6 +318,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       // 引用模板弹窗（申购模板 SG，与申领 SL 隔离）
       templateDialogVisible: false,
       templateNameSearch: '',
@@ -479,6 +485,7 @@ export default {
     this.$nextTick(() => {
       requestAnimationFrame(() => {
         this.getList();
+          this.prefetchEditDialog();
       });
     });
   },
@@ -543,6 +550,21 @@ export default {
     },
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/DPurchaseAggEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     onApplyWindowResize() {
       this.updateMainTableHeight();
       if (this.open) {
@@ -1594,14 +1616,32 @@ export default {
       let day = now.getDate();
       return year + "-" + month + "-" + day;
     },
-    // 取消按钮
+    // 取消按钮：v-show 瞬时隐藏，再异步清空
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     cancel() {
       if (this.purchaseAutoSaveTimer) {
         clearTimeout(this.purchaseAutoSaveTimer);
         this.purchaseAutoSaveTimer = null;
       }
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -1787,7 +1827,7 @@ export default {
       getPurchaseAgg(id).then(response => {
         this.form = response.data;
         this.entryList = response.data.entryList || [];
-        this.open = true;
+        this.showEditDialog();
         this.action = false;
 
         this.form.purchaseBillStatus = this.normalizePurchaseBillStatus(response.data.purchaseBillStatus);
@@ -1810,7 +1850,7 @@ export default {
         // 优先显示中文姓名（nickName），避免显示登录名 admin
         this.form.userName = currentUser.nickName || currentUser.name || currentUser.userName || '';
       }
-      this.open = true;
+      this.showEditDialog();
       this.form.purchaseBillStatus = '1';
       this.form.purchaseBillDate = this.getBillDate();
       this.form.urgencyLevel = '1';
@@ -1868,7 +1908,7 @@ export default {
         this.form.urgencyLevel = response.data.urgencyLevel != null ? String(response.data.urgencyLevel) : '';
 
         this.form.purchaseBillStatus = this.normalizePurchaseBillStatus(data.purchaseBillStatus);
-        this.open = true;
+        this.showEditDialog();
         this.action = true;
         this.title = "修改汇总申购";
         this.$nextTick(() => this.layoutDetailTable());

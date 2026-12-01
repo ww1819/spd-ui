@@ -207,7 +207,11 @@
     </div>
 
     <!-- 添加或修改高值退货对话框 -->
-    <GzGoodsApplyEditDialog v-if="open" />
+    <!-- 方案 A：常驻挂载 + v-show，关窗先藏再异步 reset -->
+    <GzGoodsApplyEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
 
     <!-- 3、使用组件 -->
     <SelectGzDepotInventory
@@ -296,6 +300,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       //是否显示
       action: true,
       // 查询参数
@@ -424,6 +430,7 @@ export default {
     this.$nextTick(() => {
       requestAnimationFrame(() => {
         this.getList();
+          this.prefetchEditDialog();
       });
     });
   },
@@ -435,6 +442,21 @@ export default {
     window.removeEventListener('resize', this.onApplyWindowResize);
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/GzGoodsApplyEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     onApplyWindowResize() {
       this.updateMainTableHeight();
     },
@@ -935,10 +957,28 @@ export default {
       let day = now.getDate();
       return year + "-" + month + "-" + day;
     },
-    // 取消按钮
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
+    // 取消按钮：v-show 瞬时隐藏，再异步清空
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -1057,7 +1097,7 @@ export default {
         const openDialog = () => {
           this.form = response.data;
           this.mapEntryData(response.data);
-          this.open = true;
+          this.showEditDialog();
           this.action = false;
           if (this.form.goodsType == null) {
             this.form.goodsType = '301';
@@ -1142,7 +1182,7 @@ export default {
     /** 新增按钮操作 */
     handleAdd() {
       this.reset();
-      this.open = true;
+      this.showEditDialog();
       this.title = "添加高值退货";
       this.form.goodsStatus = '1';
       this.form.goodsType = '301';
@@ -1161,7 +1201,7 @@ export default {
       getGoods(id).then(response => {
         this.form = response.data;
         this.mapEntryData(response.data);
-        this.open = true;
+        this.showEditDialog();
         this.title = "修改高值退货";
         if (this.form.goodsType == null) {
           this.form.goodsType = '301';

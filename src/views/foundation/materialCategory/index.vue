@@ -127,7 +127,11 @@
       @pagination="getList"
     />
 
-    <MaterialCategoryEditDialog v-if="open" />
+    <!-- 方案 A：常驻挂载 + v-show；关闭/X/取消统一瞬时隐藏 -->
+    <MaterialCategoryEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
   </div>
 </template>
 
@@ -161,6 +165,8 @@ export default {
       materialCategoryList: [],
       title: "",
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       moreSearchTypes: [],
       moreSearchOptions: [
         { value: "materialCategoryCode", label: "分类编码" },
@@ -196,10 +202,26 @@ export default {
     this.$nextTick(() => {
       requestAnimationFrame(() => {
         this.getList();
+          this.prefetchEditDialog();
       });
     });
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/MaterialCategoryEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     moreSearchPlaceholderFor(t) {
       const map = {
         materialCategoryCode: "分类编码",
@@ -245,9 +267,28 @@ export default {
         this.loading = false;
       });
     },
+    // 取消/关闭/X：先藏再异步 reset（方案 A）
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     reset() {
       this.form = {
@@ -285,7 +326,7 @@ export default {
     },
     handleAdd() {
       this.reset();
-      this.open = true;
+      this.showEditDialog();
       this.title = "添加耗材分类维护";
     },
     handleUpdate(row) {
@@ -293,7 +334,7 @@ export default {
       const materialCategoryId = row.materialCategoryId || this.ids
       getMaterialCategory(materialCategoryId).then(response => {
         this.form = response.data;
-        this.open = true;
+        this.showEditDialog();
         this.title = "修改耗材分类维护";
       });
     },

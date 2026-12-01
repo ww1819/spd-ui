@@ -183,7 +183,11 @@
 
     <FinanceCategoryUploadDialog v-if="upload.open" />
     <FinanceCategoryPreviewDialog v-if="importPreview.visible" />
-    <FinanceCategoryEditDialog v-if="open" />
+    <!-- 方案 A：常驻挂载 + v-show；关闭/X/取消统一瞬时隐藏 -->
+    <FinanceCategoryEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
       <FinanceCategoryChangeLogDialog v-if="changeLog.open" />
   </div>
 </template>
@@ -211,6 +215,8 @@ export default {
   data() {
     return {
       changeLog: { open: false, loading: false, rows: [], categoryName: '' },
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       treeData: [],
       treeProps: {
         label: 'financeCategoryName',
@@ -290,6 +296,7 @@ export default {
       setTimeout(() => this.updateMainTableHeight(), 200);
       requestAnimationFrame(() => {
         this.getList();
+          this.prefetchEditDialog();
         this.getTreeList();
       });
     });
@@ -299,6 +306,21 @@ export default {
     window.removeEventListener('resize', this.updateMainTableHeight);
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/FinanceCategoryEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     openChangeLog(row) {
       if (!row || row.financeCategoryId == null) return
       this.changeLog.open = true
@@ -455,7 +477,7 @@ export default {
       this.reset();
       this.form.tenantId = this.customerId || null;
       this.form.isUse = '1';
-      this.open = true;
+      this.showEditDialog();
       this.title = "添加财务分类";
     },
     handleUpdate(row) {
@@ -463,7 +485,7 @@ export default {
       const financeCategoryId = row.financeCategoryId || this.ids;
       getFinanceCategory(financeCategoryId).then(response => {
         this.form = response.data;
-        this.open = true;
+        this.showEditDialog();
         this.title = "修改财务分类";
       });
     },
@@ -498,9 +520,28 @@ export default {
         this.$modal.msgSuccess("删除成功");
       });
     },
+    // 取消/关闭/X：先藏再异步 reset（方案 A）
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     reset() {
       this.form = {

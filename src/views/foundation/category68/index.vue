@@ -144,7 +144,11 @@
     </el-row>
 
     <!-- 添加或修改68分类对话框 -->
-    <Category68EditDialog v-if="open" />
+    <!-- 方案 A：常驻挂载 + v-show；关闭/X/取消统一瞬时隐藏 -->
+    <Category68EditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
   </div>
 </template>
 
@@ -195,6 +199,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       moreSearchTypes: [],
       moreSearchOptions: [
         { value: "category68Code", label: "标准分类代码" },
@@ -230,6 +236,21 @@ export default {
     this.getList();
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/Category68EditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     moreSearchPlaceholderFor(t) {
       const map = { category68Code: "标准分类代码", category68Name: "分类名称" };
       return map[t] || "请输入";
@@ -353,10 +374,28 @@ export default {
         // 此处可添加筛选逻辑
       }
     },
-    // 取消按钮
+    // 取消/关闭/X：先藏再异步 reset（方案 A）
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -397,7 +436,7 @@ export default {
     handleAdd() {
       this.reset();
       this.loadTreeData();
-      this.open = true;
+      this.showEditDialog();
       this.title = "添加68分类";
     },
     /** 修改按钮操作 */
@@ -407,7 +446,7 @@ export default {
       getCategory68(category68Id).then(response => {
         this.form = response.data;
         this.loadTreeData();
-        this.open = true;
+        this.showEditDialog();
         this.title = "修改68分类";
       });
     },

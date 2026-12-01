@@ -582,6 +582,21 @@ export default {
     }
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/InWarehouseApplyEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     onApplyWindowResize() {
       this.updateMainTableHeight();
     },
@@ -1075,6 +1090,12 @@ export default {
     showEditDialog() {
       if (!this.editDialogMounted) {
         this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
       }
       this.open = true;
     },
@@ -1299,6 +1320,7 @@ export default {
     handleQuery() {
       this.queryParams.pageNum = 1;
       this.getList();
+          this.prefetchEditDialog();
     },
     /** 重置按钮操作 */
     resetQuery() {

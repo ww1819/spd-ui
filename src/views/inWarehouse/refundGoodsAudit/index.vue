@@ -226,7 +226,11 @@
     </div>
     </div>
 
-    <RefundGoodsAuditEditDialog v-if="open" />
+    <!-- 方案 A：常驻挂载 + v-show，关窗先藏再异步 reset -->
+    <RefundGoodsAuditEditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
     <RefundGoodsAuditPrintDialog v-if="modalObj.show" />
     <RefundGoodsAuditChangeLogDialog v-if="entryChangeLogDialog.visible" />
     <RefundGoodsAuditJsonDialog v-if="jsonViewer.visible" />
@@ -319,6 +323,8 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       //是否显示
       action: true,
       // 查询参数
@@ -437,6 +443,21 @@ export default {
     }
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/RefundGoodsAuditEditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     onApplyWindowResize() {
       this.updateMainTableHeight();
     },
@@ -741,10 +762,27 @@ export default {
       let day = now.getDate();
       return year + "-" + month + "-" + day;
     },
-    // 取消按钮
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+    // 取消按钮：v-show 瞬时隐藏，再异步清空表单（不销毁弹窗实例）
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     // 表单重置
     reset() {
@@ -814,6 +852,7 @@ export default {
     handleQuery() {
       this.queryParams.pageNum = 1;
       this.getList();
+          this.prefetchEditDialog();
     },
     /** 重置按钮操作 */
     resetQuery() {
@@ -902,7 +941,7 @@ export default {
       getThInventory(id).then(response => {
         this.form = response.data;
         this.stkIoBillEntryList = response.data.stkIoBillEntryList;
-        this.open = true;
+        this.showEditDialog();
         this.action = false;
         this.form.billStatus = '1';
         this.form.billType = '301';
@@ -963,7 +1002,7 @@ export default {
         }
         this.form.billType = this.form.billType != null ? this.form.billType : '301';
         this.stkIoBillEntryList = response.data.stkIoBillEntryList;
-        this.open = true;
+        this.showEditDialog();
         this.action = true;
         this.title = "修改退货";
       });

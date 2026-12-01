@@ -135,7 +135,11 @@
     </el-row>
 
     <!-- 页面内容区内右侧抽屉（不挂到 body，避免盖住顶栏/侧栏） -->
-    <Focus18EditDialog v-if="open" />
+    <!-- 方案 A：常驻挂载 + v-show；关闭/X/取消统一瞬时隐藏 -->
+    <Focus18EditDialog
+      v-if="editDialogMounted"
+      v-show="open"
+    />
   </div>
 </template>
 
@@ -160,6 +164,8 @@ export default {
       dataList: [],
       title: "",
       open: false,
+      // 方案 A：首次打开后保持挂载
+      editDialogMounted: false,
       treeData: [],
       treeProps: {
         label: "label",
@@ -203,6 +209,7 @@ export default {
       requestAnimationFrame(() => {
         this.loadTree();
         this.getList();
+          this.prefetchEditDialog();
       });
     });
     window.addEventListener('resize', this.updateMainTableHeight);
@@ -211,6 +218,21 @@ export default {
     window.removeEventListener('resize', this.updateMainTableHeight);
   },
   methods: {
+    /** 预热异步组件并隐藏挂载，首开只切 v-show */
+    prefetchEditDialog() {
+      const run = () => {
+        import('./components/Focus18EditDialog').catch(() => {});
+        if (!this.editDialogMounted) {
+          this.editDialogMounted = true;
+        }
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => run(), { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    },
+
     /** 明细框高度：底边对齐左侧分类面板 */
     updateMainTableHeight() {
       const panel = this.$refs.tablePanel;
@@ -312,9 +334,28 @@ export default {
         this.$nextTick(() => this.updateMainTableHeight());
       });
     },
+    // 取消/关闭/X：先藏再异步 reset（方案 A）
+    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
+    showEditDialog() {
+      if (!this.editDialogMounted) {
+        this.editDialogMounted = true;
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            this.open = true;
+          });
+        });
+        return;
+      }
+      this.open = true;
+    },
+
     cancel() {
       this.open = false;
-      this.reset();
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          this.reset();
+        });
+      });
     },
     reset() {
       this.form = {
@@ -402,7 +443,7 @@ export default {
     },
     handleAdd() {
       this.reset();
-      this.open = true;
+      this.showEditDialog();
       this.title = "新增18类重点耗材";
     },
     handleUpdate(row) {
@@ -410,7 +451,7 @@ export default {
       const id = (row && row.id) || this.ids[0];
       getFocus18(id).then(response => {
         this.form = response.data || {};
-        this.open = true;
+        this.showEditDialog();
         this.title = "修改18类重点耗材";
       });
     },
