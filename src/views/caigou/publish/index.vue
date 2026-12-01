@@ -115,6 +115,7 @@
               class="table-compact apply-main-table"
               row-key="id"
               :row-class-name="applyMainRowClassName"
+              :header-cell-class-name="publishHeaderCellClassName"
               @selection-change="handleSelectionChange"
               @row-dblclick="handleMainRowDblclick"
               @sort-change="handleSortChange"
@@ -129,7 +130,7 @@
           </el-button>
         </template>
       </el-table-column>
-      <el-table-column label="供应商" align="center" prop="supplier.name" width="220" min-width="180" show-overflow-tooltip resizable sortable="custom" :sort-orders="['ascending', 'descending']">
+      <el-table-column label="供应商" align="center" prop="supplier.name" width="220" min-width="180" show-overflow-tooltip resizable sortable="custom" :sort-orders="['ascending', 'descending']" label-class-name="list-th-accent">
         <template slot-scope="scope">
           <span class="publish-cell-ellipsis">{{ scope.row.supplier && scope.row.supplier.name ? scope.row.supplier.name : '--' }}</span>
         </template>
@@ -154,8 +155,8 @@
           <span>{{ parseTime(scope.row.orderDate, '{y}-{m}-{d} {h}:{i}:{s}') }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="仓库" align="center" prop="warehouse.name" show-overflow-tooltip resizable />
-      <el-table-column label="金额" align="center" prop="totalAmount" show-overflow-tooltip resizable >
+      <el-table-column label="仓库" align="center" prop="warehouse.name" show-overflow-tooltip resizable label-class-name="list-th-accent" />
+      <el-table-column label="金额" align="center" prop="totalAmount" show-overflow-tooltip resizable label-class-name="list-th-accent">
         <template slot-scope="scope">
           <span v-if="scope.row.totalAmount != null && scope.row.totalAmount !== ''">{{ formatPrice4(scope.row.totalAmount) }}</span>
           <span v-else>--</span>
@@ -249,7 +250,11 @@
       style="padding: 8px 14px; margin: 0; box-sizing: border-box;"
     >
       <div class="pagination-summary">
-        <span class="summary-label">合计：</span>总金额: {{ listTotalAmtFormatted }}，当前页金额: {{ pageTotalAmtFormatted }}
+        <span class="summary-label">合计：</span>
+        <span class="summary-text">总金额: </span>
+        <span class="summary-amt">{{ listTotalAmtFormatted }}</span>
+        <span class="summary-text">，当前页金额: </span>
+        <span class="summary-amt">{{ pageTotalAmtFormatted }}</span>
       </div>
       <pagination
         :total="total"
@@ -519,6 +524,10 @@ export default {
         const key = this.getApplyMainRowKey(row);
         if (key && keys[key]) table.toggleRowSelection(row, true);
       });
+    },
+    publishHeaderCellClassName({ column }) {
+      const accentLabels = ['供应商', '仓库', '金额'];
+      return column && accentLabels.indexOf(column.label) !== -1 ? 'list-th-accent' : '';
     },
     applyMainRowClassName({ row, rowIndex }) {
       void this.mainListSelectionTick;
@@ -1875,9 +1884,14 @@ html body .app-container.caigou-publish-page .apply-pagination-wrap .pagination-
   flex: 1 1 auto !important;
 }
 
-html body .app-container.caigou-publish-page .apply-pagination-wrap .pagination-summary .summary-label {
+html body .app-container.caigou-publish-page .apply-pagination-wrap .pagination-summary .summary-label,
+html body .app-container.caigou-publish-page .apply-pagination-wrap .pagination-summary .summary-text {
   font-weight: 600;
-  color: #303133 !important;
+  color: #606266 !important;
+}
+html body .app-container.caigou-publish-page .apply-pagination-wrap .pagination-summary .summary-amt {
+  color: #f56c6c !important;
+  font-weight: 600;
 }
 
 html body .app-container.caigou-publish-page .apply-pagination-wrap .pagination-container {
@@ -2513,5 +2527,22 @@ html body .app-container.caigou-publish-page .apply-main-table .el-table__body-w
   vertical-align: middle;
   font-size: 13px;
   line-height: 20px;
+}
+
+/* 明细框「供应商 / 仓库 / 金额」表头色（非 scoped，压过 #334155） */
+html body .app-container.caigou-publish-page .apply-main-table.el-table th.list-th-accent,
+html body .app-container.caigou-publish-page .apply-main-table.el-table th.list-th-accent.el-table__cell,
+html body .app-container.caigou-publish-page .apply-main-table.el-table th.list-th-accent > .cell,
+html body .app-container.caigou-publish-page .apply-main-table .el-table__header-wrapper th.list-th-accent,
+html body .app-container.caigou-publish-page .apply-main-table .el-table__header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.caigou-publish-page .apply-main-table .el-table__header-wrapper th.list-th-accent > .cell,
+html body .app-container.caigou-publish-page .apply-main-table .el-table__header-wrapper th.list-th-accent .cell,
+html body .app-container.caigou-publish-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent,
+html body .app-container.caigou-publish-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent > .cell,
+html body .app-container.caigou-publish-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent .cell,
+html body .app-container.caigou-publish-page .apply-main-table .el-table__fixed-right-header-wrapper th.list-th-accent,
+html body .app-container.caigou-publish-page .apply-main-table .el-table__fixed-right-header-wrapper th.list-th-accent > .cell,
+html body .app-container.caigou-publish-page .apply-main-table .el-table__fixed-right-header-wrapper th.list-th-accent .cell {
+  color: #513AEF !important;
 }
 </style>

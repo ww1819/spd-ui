@@ -109,6 +109,7 @@
               class="table-compact apply-main-table"
               row-key="id"
               :row-class-name="applyMainRowClassName"
+              :header-cell-class-name="gzGoodsApplyHeaderCellClassName"
               @selection-change="handleSelectionChange"
               @row-dblclick="handleMainRowDblclick"
               :height="mainTableHeight" border stripe>
@@ -121,9 +122,9 @@
           </el-button>
         </template>
       </el-table-column>
-      <el-table-column label="供应商" align="center" prop="supplier.name" width="180" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'supplier.name')" />
-      <el-table-column label="仓库" align="center" prop="warehouse.name" width="200" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')" />
-      <el-table-column label="总金额" align="center" prop="totalAmt" width="150" show-overflow-tooltip resizable sortable :sort-method="sortByTotalAmt">
+      <el-table-column label="供应商" align="center" prop="supplier.name" width="180" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="(a,b)=>sortByNested(a,b,'supplier.name')" />
+      <el-table-column label="仓库" align="center" prop="warehouse.name" width="200" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')" />
+      <el-table-column label="总金额" align="center" prop="totalAmt" width="150" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="sortByTotalAmt">
         <template slot-scope="scope">
           <span>{{ formatTotalAmt(scope.row) }}</span>
         </template>
@@ -194,7 +195,11 @@
       style="padding: 8px 14px; margin: 0; box-sizing: border-box;"
     >
       <div class="pagination-summary">
-        <span class="summary-label">合计：</span>总金额: {{ listTotalAmtFormatted }}，当前页金额: {{ pageTotalAmtFormatted }}
+        <span class="summary-label">合计：</span>
+        <span class="summary-text">总金额: </span>
+        <span class="summary-amt">{{ listTotalAmtFormatted }}</span>
+        <span class="summary-text">，当前页金额: </span>
+        <span class="summary-amt">{{ pageTotalAmtFormatted }}</span>
       </div>
       <pagination
         :total="total"
@@ -524,6 +529,10 @@ export default {
         const key = this.getApplyMainRowKey(row);
         if (key && keys[key]) table.toggleRowSelection(row, true);
       });
+    },
+    gzGoodsApplyHeaderCellClassName({ column }) {
+      const accentLabels = ['仓库', '供应商', '总金额'];
+      return column && accentLabels.indexOf(column.label) !== -1 ? 'list-th-accent' : '';
     },
     applyMainRowClassName({ row, rowIndex }) {
       void this.mainListSelectionTick;
@@ -2424,6 +2433,16 @@ html body .app-container.gzOrder-goodsApply-page .apply-pagination-wrap .paginat
   padding: 0 !important;
   line-height: 28px !important;
   flex: 1 1 auto !important;
+  color: #606266;
+}
+html body .app-container.gzOrder-goodsApply-page .apply-pagination-wrap .pagination-summary .summary-label,
+html body .app-container.gzOrder-goodsApply-page .apply-pagination-wrap .pagination-summary .summary-text {
+  font-weight: 600;
+  color: #606266 !important;
+}
+html body .app-container.gzOrder-goodsApply-page .apply-pagination-wrap .pagination-summary .summary-amt {
+  color: #f56c6c !important;
+  font-weight: 600;
 }
 html body .app-container.gzOrder-goodsApply-page .apply-pagination-wrap .pagination-container {
   position: relative !important;
@@ -2522,5 +2541,22 @@ html body .app-container.gzOrder-goodsApply-page .apply-main-table .el-table__bo
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   position: relative !important;
+}
+
+/* 明细框「仓库 / 供应商 / 总金额」表头色（非 scoped，压过共享 #334155） */
+html body .app-container.gzOrder-goodsApply-page .apply-main-table.el-table th.list-th-accent,
+html body .app-container.gzOrder-goodsApply-page .apply-main-table.el-table th.list-th-accent.el-table__cell,
+html body .app-container.gzOrder-goodsApply-page .apply-main-table.el-table th.list-th-accent > .cell,
+html body .app-container.gzOrder-goodsApply-page .apply-main-table .el-table__header-wrapper th.list-th-accent,
+html body .app-container.gzOrder-goodsApply-page .apply-main-table .el-table__header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.gzOrder-goodsApply-page .apply-main-table .el-table__header-wrapper th.list-th-accent > .cell,
+html body .app-container.gzOrder-goodsApply-page .apply-main-table .el-table__header-wrapper th.list-th-accent .cell,
+html body .app-container.gzOrder-goodsApply-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent,
+html body .app-container.gzOrder-goodsApply-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent > .cell,
+html body .app-container.gzOrder-goodsApply-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent .cell,
+html body .app-container.gzOrder-goodsApply-page .apply-main-table .el-table__fixed-right-header-wrapper th.list-th-accent,
+html body .app-container.gzOrder-goodsApply-page .apply-main-table .el-table__fixed-right-header-wrapper th.list-th-accent > .cell,
+html body .app-container.gzOrder-goodsApply-page .apply-main-table .el-table__fixed-right-header-wrapper th.list-th-accent .cell {
+  color: #513AEF !important;
 }
 </style>

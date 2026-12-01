@@ -104,6 +104,7 @@
     <el-table ref="applyMainTable" v-loading="loading" :data="consumeList" class="table-compact apply-main-table"
               row-key="id"
               :row-class-name="applyMainRowClassName"
+              :header-cell-class-name="batchConsumeHeaderCellClassName"
               @selection-change="handleSelectionChange"
               @row-dblclick="handleMainRowDblclick"
               :height="mainTableHeight" border stripe>
@@ -121,7 +122,7 @@
           <span>{{ parseTime(scope.row.createTime, '{y}-{m}-{d} {h}:{i}:{s}') }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="科室" align="center" prop="department.name" width="120" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'department.name')" />
+      <el-table-column label="科室" align="center" prop="department.name" width="120" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="(a,b)=>sortByNested(a,b,'department.name')" />
       <el-table-column label="检验小组" align="center" prop="inspectTeamDeptName" width="120" show-overflow-tooltip resizable sortable>
         <template slot-scope="scope">
           <span>{{ scope.row.inspectTeamDeptName || '--' }}</span>
@@ -133,7 +134,7 @@
           <el-tag v-else type="success" size="mini">正向消耗</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="金额" align="center" prop="totalAmount" width="120" show-overflow-tooltip resizable sortable>
+      <el-table-column label="金额" align="center" prop="totalAmount" width="120" show-overflow-tooltip resizable sortable label-class-name="list-th-accent">
         <template slot-scope="scope">
           <span v-if="scope.row.totalAmount !== null && scope.row.totalAmount !== undefined && scope.row.totalAmount !== ''">¥{{ scope.row.totalAmount | formatCurrency }}</span>
           <span v-else>--</span>
@@ -212,7 +213,11 @@
 
     <div class="apply-pagination-wrap apply-pager-bar" ref="paginationWrap">
       <div class="pagination-summary">
-        <span class="summary-label">合计：</span>总金额: {{ listTotalAmtFormatted }}，当前页金额: {{ pageTotalAmtFormatted }}
+        <span class="summary-label">合计：</span>
+        <span class="summary-text">总金额: </span>
+        <span class="summary-amt">{{ listTotalAmtFormatted }}</span>
+        <span class="summary-text">，当前页金额: </span>
+        <span class="summary-amt">{{ pageTotalAmtFormatted }}</span>
       </div>
       <pagination
         :total="total"
@@ -547,6 +552,10 @@ export default {
           table.toggleRowSelection(row, true);
         }
       });
+    },
+    batchConsumeHeaderCellClassName({ column }) {
+      const accentLabels = ['科室', '金额'];
+      return column && accentLabels.indexOf(column.label) !== -1 ? 'list-th-accent' : '';
     },
     applyMainRowClassName({ row, rowIndex }) {
       row.index = (this.queryParams.pageNum - 1) * this.queryParams.pageSize + rowIndex + 1;
@@ -2047,5 +2056,33 @@ html body .app-container.batch-consume-page .apply-inbound-nested-modal .apply-t
 
 .app-container.batch-consume-page .local-modal-content .modal-detail-section .el-table .el-table__fixed-footer-wrapper {
   z-index: 31 !important;
+}
+
+/* 底部合计：标签灰，金额数字红 */
+html body .app-container.batch-consume-page .apply-pagination-wrap .pagination-summary {
+  color: #606266;
+}
+html body .app-container.batch-consume-page .apply-pagination-wrap .pagination-summary .summary-label,
+html body .app-container.batch-consume-page .apply-pagination-wrap .pagination-summary .summary-text {
+  font-weight: 600;
+  color: #606266 !important;
+}
+html body .app-container.batch-consume-page .apply-pagination-wrap .pagination-summary .summary-amt {
+  color: #f56c6c !important;
+  font-weight: 600;
+}
+
+/* 明细框「科室 / 金额」表头色（须压过共享表头 #334155 与 th > .cell） */
+html body .app-container.batch-consume-page .apply-main-table.el-table th.list-th-accent,
+html body .app-container.batch-consume-page .apply-main-table.el-table th.list-th-accent.el-table__cell,
+html body .app-container.batch-consume-page .apply-main-table.el-table th.list-th-accent > .cell,
+html body .app-container.batch-consume-page .apply-main-table .el-table__header-wrapper th.list-th-accent,
+html body .app-container.batch-consume-page .apply-main-table .el-table__header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.batch-consume-page .apply-main-table .el-table__header-wrapper th.list-th-accent > .cell,
+html body .app-container.batch-consume-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent,
+html body .app-container.batch-consume-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent > .cell,
+html body .app-container.batch-consume-page .apply-main-table .el-table__fixed-right-header-wrapper th.list-th-accent,
+html body .app-container.batch-consume-page .apply-main-table .el-table__fixed-right-header-wrapper th.list-th-accent > .cell {
+  color: #513AEF !important;
 }
 </style>

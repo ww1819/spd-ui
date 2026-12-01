@@ -117,9 +117,9 @@
           </el-button>
         </template>
       </el-table-column>
-      <el-table-column label="供应商" align="left" header-align="center" prop="supplier.name" width="200" show-overflow-tooltip resizable sortable class-name="apply-col-supplier" label-class-name="apply-col-supplier" :sort-method="(a,b)=>sortByNested(a,b,'supplier.name')"/>
-      <el-table-column label="仓库" align="left" header-align="center" prop="warehouse.name" width="120" show-overflow-tooltip resizable sortable class-name="apply-col-warehouse" label-class-name="apply-col-warehouse" :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')"/>
-      <el-table-column label="金额" align="center" prop="totalAmount" width="110" show-overflow-tooltip resizable sortable>
+      <el-table-column label="供应商" align="left" header-align="center" prop="supplier.name" width="200" show-overflow-tooltip resizable sortable class-name="apply-col-supplier" label-class-name="apply-col-supplier list-th-accent" :sort-method="(a,b)=>sortByNested(a,b,'supplier.name')"/>
+      <el-table-column label="仓库" align="left" header-align="center" prop="warehouse.name" width="120" show-overflow-tooltip resizable sortable class-name="apply-col-warehouse" label-class-name="apply-col-warehouse list-th-accent" :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')"/>
+      <el-table-column label="金额" align="center" prop="totalAmount" width="110" show-overflow-tooltip resizable sortable label-class-name="list-th-accent">
         <template slot-scope="scope">
           <span v-if="scope.row.totalAmount">{{ scope.row.totalAmount | formatCurrency}}</span>
           <span v-else>--</span>
@@ -221,7 +221,11 @@
       style="padding: 8px 14px; margin: 0; box-sizing: border-box;"
     >
       <div class="pagination-summary">
-        <span class="summary-label">合计：</span>总金额: {{ listTotalAmtFormatted }}，当前页金额: {{ pageTotalAmtFormatted }}
+        <span class="summary-label">合计：</span>
+        <span class="summary-text">总金额:</span>
+        <span class="summary-amt">{{ listTotalAmtFormatted }}</span>
+        <span class="summary-text">，当前页金额:</span>
+        <span class="summary-amt">{{ pageTotalAmtFormatted }}</span>
       </div>
       <pagination
         :total="total"
@@ -3028,6 +3032,16 @@ html body .app-container.inWarehouse-refundGoodsApply-page .apply-pagination-wra
   padding: 0 !important;
   line-height: 28px !important;
   flex: 1 1 auto !important;
+  color: #606266;
+}
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-pagination-wrap .pagination-summary .summary-label,
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-pagination-wrap .pagination-summary .summary-text {
+  font-weight: 600;
+  color: #606266 !important;
+}
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-pagination-wrap .pagination-summary .summary-amt {
+  color: #f56c6c !important;
+  font-weight: 600;
 }
 html body .app-container.inWarehouse-refundGoodsApply-page .apply-pagination-wrap .pagination-container {
   position: relative !important;
@@ -3085,6 +3099,15 @@ html body .app-container.inWarehouse-refundGoodsApply-page .apply-main-table .el
   padding-left: 6px !important;
   padding-right: 6px !important;
   box-sizing: border-box !important;
+}
+/* 明细框「供应商 / 仓库 / 金额」表头色（须在通用表头色之后） */
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-main-table .el-table__header-wrapper th.list-th-accent,
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-main-table .el-table__header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent,
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-main-table .el-table__header-wrapper th.list-th-accent .cell,
+html body .app-container.inWarehouse-refundGoodsApply-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent .cell {
+  color: #513AEF !important;
 }
 html body .app-container.inWarehouse-refundGoodsApply-page .apply-main-table .el-table__body td.el-table__cell,
 html body .app-container.inWarehouse-refundGoodsApply-page .apply-main-table .el-table__fixed-body-wrapper td.el-table__cell,

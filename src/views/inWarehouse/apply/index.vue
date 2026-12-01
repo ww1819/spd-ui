@@ -137,10 +137,11 @@
         resizable
         sortable
         class-name="apply-col-supplier"
+        label-class-name="list-th-accent"
         :sort-method="(a,b)=>sortByNested(a,b,'supplier.name')"
       />
-      <el-table-column label="仓库" align="center" prop="warehouse.name" width="120" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')"/>
-      <el-table-column label="金额" align="center" prop="totalAmount" width="110" show-overflow-tooltip resizable sortable>
+      <el-table-column label="仓库" align="center" prop="warehouse.name" width="120" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')"/>
+      <el-table-column label="金额" align="center" prop="totalAmount" width="110" show-overflow-tooltip resizable sortable label-class-name="list-th-accent">
         <template slot-scope="scope">
           <span v-if="scope.row.totalAmount">{{ scope.row.totalAmount | formatCurrency}}</span>
           <span v-else>--</span>
@@ -253,7 +254,11 @@
       style="padding: 8px 14px; margin: 0; box-sizing: border-box;"
     >
       <div class="pagination-summary">
-        <span class="summary-label">合计：</span>总金额: {{ listTotalAmtFormatted }}，当前页金额: {{ pageTotalAmtFormatted }}
+        <span class="summary-label">合计：</span>
+        <span class="summary-text">总金额:</span>
+        <span class="summary-amt">{{ listTotalAmtFormatted }}</span>
+        <span class="summary-text">，当前页金额:</span>
+        <span class="summary-amt">{{ pageTotalAmtFormatted }}</span>
       </div>
       <pagination
         :total="total"
@@ -2283,9 +2288,14 @@ export default {
   color: #606266;
   line-height: 28px;
 }
-.apply-pager-bar .pagination-summary .summary-label {
+.apply-pager-bar .pagination-summary .summary-label,
+.apply-pager-bar .pagination-summary .summary-text {
   font-weight: 600;
-  color: #303133;
+  color: #606266;
+}
+.apply-pager-bar .pagination-summary .summary-amt {
+  color: #f56c6c;
+  font-weight: 600;
 }
 .apply-pager-bar .pagination-container {
   margin-top: 0 !important;
@@ -4066,6 +4076,15 @@ html body .app-container.inWarehouse-apply-page .apply-main-table .el-table__fix
   vertical-align: middle !important;
   white-space: nowrap !important;
 }
+/* 明细框「供应商 / 仓库 / 金额」表头色（须在通用表头色之后） */
+html body .app-container.inWarehouse-apply-page .apply-main-table .el-table__header-wrapper th.list-th-accent,
+html body .app-container.inWarehouse-apply-page .apply-main-table .el-table__header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.inWarehouse-apply-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent,
+html body .app-container.inWarehouse-apply-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.inWarehouse-apply-page .apply-main-table .el-table__header-wrapper th.list-th-accent .cell,
+html body .app-container.inWarehouse-apply-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent .cell {
+  color: #513AEF !important;
+}
 /* 排序图标保持 Element 默认尺寸，靠 flex 与「序号」齐平（同耗材档案） */
 html body .app-container.inWarehouse-apply-page .apply-main-table .caret-wrapper {
   height: 34px !important;
@@ -4206,6 +4225,16 @@ html body .app-container.inWarehouse-apply-page .apply-pagination-wrap .paginati
   padding: 0 !important;
   line-height: 28px !important;
   flex: 1 1 auto !important;
+  color: #606266;
+}
+html body .app-container.inWarehouse-apply-page .apply-pagination-wrap .pagination-summary .summary-label,
+html body .app-container.inWarehouse-apply-page .apply-pagination-wrap .pagination-summary .summary-text {
+  font-weight: 600;
+  color: #606266 !important;
+}
+html body .app-container.inWarehouse-apply-page .apply-pagination-wrap .pagination-summary .summary-amt {
+  color: #f56c6c !important;
+  font-weight: 600;
 }
 /* 内层清零，避免 ruoyi/共享的 10px/14px、min-height:52 把下侧撑高 */
 html body .app-container.inWarehouse-apply-page .apply-pagination-wrap .pagination-container {

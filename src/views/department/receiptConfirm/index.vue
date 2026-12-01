@@ -105,8 +105,8 @@
           </el-button>
         </template>
       </el-table-column>
-      <el-table-column label="仓库" align="center" prop="warehouse.name" width="120" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')" />
-      <el-table-column label="科室" align="center" prop="department.name" width="120" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'department.name')" />
+      <el-table-column label="仓库" align="center" prop="warehouse.name" width="120" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')" />
+      <el-table-column label="科室" align="center" prop="department.name" width="120" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="(a,b)=>sortByNested(a,b,'department.name')" />
       <el-table-column label="制单人" align="center" prop="createrName" width="100" show-overflow-tooltip resizable sortable :sort-method="sortByCreaterName">
         <template slot-scope="scope">
           <span>{{ scope.row.createrName || scope.row.createrNickName || '--' }}</span>
@@ -129,7 +129,7 @@
           <el-tag v-else type="primary">未确认</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="总金额" align="center" prop="totalAmount" width="120" show-overflow-tooltip resizable sortable>
+      <el-table-column label="总金额" align="center" prop="totalAmount" width="120" show-overflow-tooltip resizable sortable label-class-name="list-th-accent">
         <template slot-scope="scope">
           <span v-if="scope.row.totalAmount && parseFloat(scope.row.totalAmount) > 0">¥{{ scope.row.totalAmount | formatCurrency }}</span>
           <span v-else>--</span>
@@ -162,7 +162,11 @@
 
     <div class="apply-pagination-wrap apply-pager-bar" ref="paginationWrap">
       <div class="pagination-summary">
-        <span class="summary-label">合计：</span>总金额: {{ listTotalAmtFormatted }}，当前页金额: {{ pageTotalAmtFormatted }}
+        <span class="summary-label">合计：</span>
+        <span class="summary-text">总金额:</span>
+        <span class="summary-amt">{{ listTotalAmtFormatted }}</span>
+        <span class="summary-text">，当前页金额:</span>
+        <span class="summary-amt">{{ pageTotalAmtFormatted }}</span>
       </div>
       <pagination
         :total="total"
@@ -1594,5 +1598,29 @@ export default {
   z-index: 5;
   background-color: #f1f5f9 !important;
   border-right: 1px solid #e2e8f0;
+}
+
+/* 底部合计：标签灰，金额数字红 */
+html body .app-container.receipt-confirm-page .apply-pagination-wrap .pagination-summary {
+  color: #606266;
+}
+html body .app-container.receipt-confirm-page .apply-pagination-wrap .pagination-summary .summary-label,
+html body .app-container.receipt-confirm-page .apply-pagination-wrap .pagination-summary .summary-text {
+  font-weight: 600;
+  color: #606266 !important;
+}
+html body .app-container.receipt-confirm-page .apply-pagination-wrap .pagination-summary .summary-amt {
+  color: #f56c6c !important;
+  font-weight: 600;
+}
+
+/* 明细框「仓库 / 科室 / 总金额」表头色（须压过共享表头 #334155） */
+html body .app-container.receipt-confirm-page .apply-main-table .el-table__header-wrapper th.list-th-accent,
+html body .app-container.receipt-confirm-page .apply-main-table .el-table__header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.receipt-confirm-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent,
+html body .app-container.receipt-confirm-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.receipt-confirm-page .apply-main-table .el-table__header-wrapper th.list-th-accent .cell,
+html body .app-container.receipt-confirm-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent .cell {
+  color: #513AEF !important;
 }
 </style>

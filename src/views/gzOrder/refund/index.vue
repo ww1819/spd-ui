@@ -108,6 +108,7 @@
               class="table-compact apply-main-table"
               row-key="id"
               :row-class-name="applyMainRowClassName"
+              :header-cell-class-name="gzRefundHeaderCellClassName"
               @selection-change="handleSelectionChange"
               @row-dblclick="handleMainRowDblclick"
               :height="mainTableHeight" border stripe>
@@ -120,13 +121,13 @@
           </el-button>
         </template>
       </el-table-column>
-      <el-table-column label="仓库" align="center" prop="warehouse.name" width="180" min-width="120" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')" />
-      <el-table-column label="科室" align="center" prop="department.name" width="160" min-width="120" show-overflow-tooltip resizable sortable :sort-method="(a,b)=>sortByNested(a,b,'department.name')">
+      <el-table-column label="仓库" align="center" prop="warehouse.name" width="180" min-width="120" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="(a,b)=>sortByNested(a,b,'warehouse.name')" />
+      <el-table-column label="科室" align="center" prop="department.name" width="160" min-width="120" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="(a,b)=>sortByNested(a,b,'department.name')">
         <template slot-scope="scope">
           <span>{{ (scope.row.department && scope.row.department.name) || '--' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="总金额" align="center" prop="totalAmt" width="150" min-width="120" show-overflow-tooltip resizable sortable :sort-method="sortByTotalAmt">
+      <el-table-column label="总金额" align="center" prop="totalAmt" width="150" min-width="120" show-overflow-tooltip resizable sortable label-class-name="list-th-accent" :sort-method="sortByTotalAmt">
         <template slot-scope="scope">
           <span>{{ formatTotalAmt(scope.row) }}</span>
         </template>
@@ -197,7 +198,11 @@
       style="padding: 8px 14px; margin: 0; box-sizing: border-box;"
     >
       <div class="pagination-summary">
-        <span class="summary-label">合计：</span>总金额: {{ listTotalAmtFormatted }}，当前页金额: {{ pageTotalAmtFormatted }}
+        <span class="summary-label">合计：</span>
+        <span class="summary-text">总金额: </span>
+        <span class="summary-amt">{{ listTotalAmtFormatted }}</span>
+        <span class="summary-text">，当前页金额: </span>
+        <span class="summary-amt">{{ pageTotalAmtFormatted }}</span>
       </div>
       <pagination
         :total="total"
@@ -533,6 +538,10 @@ export default {
         const key = this.getApplyMainRowKey(row);
         if (key && keys[key]) table.toggleRowSelection(row, true);
       });
+    },
+    gzRefundHeaderCellClassName({ column }) {
+      const accentLabels = ['仓库', '科室', '供应商', '总金额'];
+      return column && accentLabels.indexOf(column.label) !== -1 ? 'list-th-accent' : '';
     },
     applyMainRowClassName({ row, rowIndex }) {
       void this.mainListSelectionTick;
@@ -2608,5 +2617,33 @@ html body .app-container.gzOrder-refund-page .apply-main-table .el-table__body-w
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   position: relative !important;
+}
+
+/* 底部合计：标签灰，金额数字红 */
+html body .app-container.gzOrder-refund-page .apply-pagination-wrap .pagination-summary {
+  color: #606266;
+}
+html body .app-container.gzOrder-refund-page .apply-pagination-wrap .pagination-summary .summary-label,
+html body .app-container.gzOrder-refund-page .apply-pagination-wrap .pagination-summary .summary-text {
+  font-weight: 600;
+  color: #606266 !important;
+}
+html body .app-container.gzOrder-refund-page .apply-pagination-wrap .pagination-summary .summary-amt {
+  color: #f56c6c !important;
+  font-weight: 600;
+}
+
+/* 明细框「仓库 / 供应商 / 总金额」表头色（须压过共享表头 #334155 与 th > .cell） */
+html body .app-container.gzOrder-refund-page .apply-main-table.el-table th.list-th-accent,
+html body .app-container.gzOrder-refund-page .apply-main-table.el-table th.list-th-accent.el-table__cell,
+html body .app-container.gzOrder-refund-page .apply-main-table.el-table th.list-th-accent > .cell,
+html body .app-container.gzOrder-refund-page .apply-main-table .el-table__header-wrapper th.list-th-accent,
+html body .app-container.gzOrder-refund-page .apply-main-table .el-table__header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.gzOrder-refund-page .apply-main-table .el-table__header-wrapper th.list-th-accent > .cell,
+html body .app-container.gzOrder-refund-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent,
+html body .app-container.gzOrder-refund-page .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent > .cell,
+html body .app-container.gzOrder-refund-page .apply-main-table .el-table__fixed-right-header-wrapper th.list-th-accent,
+html body .app-container.gzOrder-refund-page .apply-main-table .el-table__fixed-right-header-wrapper th.list-th-accent > .cell {
+  color: #513AEF !important;
 }
 </style>

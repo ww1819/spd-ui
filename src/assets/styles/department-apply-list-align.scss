@@ -464,6 +464,23 @@ $apply-list-pages: config-page, receipt-confirm-page, d-purchase-agg-page, d-pur
     font-family: inherit !important;
   }
 
+  /* 指定列表头强调色：压过上方 #334155 */
+  .app-container.#{$page} .apply-main-table th.list-th-accent,
+  .app-container.#{$page} .apply-main-table th.list-th-accent.el-table__cell,
+  .app-container.#{$page} .apply-main-table th.list-th-accent > .cell,
+  .app-container.#{$page} .apply-main-table th.list-th-accent .cell,
+  .app-container.#{$page} .apply-main-table .el-table__header-wrapper th.list-th-accent,
+  .app-container.#{$page} .apply-main-table .el-table__header-wrapper th.list-th-accent > .cell,
+  .app-container.#{$page} .apply-main-table .el-table__header-wrapper th.list-th-accent .cell,
+  .app-container.#{$page} .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent,
+  .app-container.#{$page} .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent > .cell,
+  .app-container.#{$page} .apply-main-table .el-table__fixed-header-wrapper th.list-th-accent .cell,
+  .app-container.#{$page} .apply-main-table .el-table__fixed-right-header-wrapper th.list-th-accent,
+  .app-container.#{$page} .apply-main-table .el-table__fixed-right-header-wrapper th.list-th-accent > .cell,
+  .app-container.#{$page} .apply-main-table .el-table__fixed-right-header-wrapper th.list-th-accent .cell {
+    color: #513AEF !important;
+  }
+
   .app-container.#{$page} .apply-main-table .el-table__body td.el-table__cell,
   .app-container.#{$page} .apply-main-table .el-table__fixed-body-wrapper td.el-table__cell,
   .app-container.#{$page} .apply-main-table .el-table__fixed-right .el-table__body td.el-table__cell {
