@@ -327,7 +327,7 @@
   import * as echarts from "echarts";
   import {
     fetchHomeTodayStats,
-    fetchHomeOutboundFinanceCategoryProportion,
+    fetchHomeInventoryWarehouseCategoryProportion,
     fetchHomeInboundFinanceCategoryProportion,
     fetchHomeWarehouseReminderCounts,
     fetchHomeWarehouseReminderNearExpiryList,
@@ -351,7 +351,21 @@ const FREQUENT_MENU_MAX = 48;
 const FREQUENT_MENU_COLS = 8;
 const FREQUENT_MENU_ROWS = 2;
 const FREQUENT_MENU_PAGE_SIZE = FREQUENT_MENU_COLS * FREQUENT_MENU_ROWS;
-const PIE_COLORS = ["#2563eb", "#3b82f6", "#60a5fa", "#93c5fd", "#1d4ed8", "#38bdf8", "#818cf8"];
+/** 库存/采购分类饼图：多色环段（对齐效果图蓝/绿/黄/橙/青等） */
+const PIE_COLORS = [
+  "#1e4db7",
+  "#7ed957",
+  "#f5c842",
+  "#f28b82",
+  "#5ec8e8",
+  "#2e8b57",
+  "#f0a04b",
+  "#9b6bdf",
+  "#f472b6",
+  "#4a90e2",
+  "#34d399",
+  "#fb923c"
+];
 const ROLE_HOME_VIEWS = [];
 const ALL_HOME_VIEW_OPTIONS = [
   { value: "simple", label: "默认" },
@@ -824,7 +838,7 @@ export default {
       return this.isPurchaseHome ? "当月采购分类金额占比" : "库存结构占比";
     },
     pieChartSub() {
-      return this.isPurchaseHome ? "当月财务分类入退货" : "当月财务分类出退库";
+      return this.isPurchaseHome ? "当月财务分类入退货" : "当前库存按库房分类";
     },
     trendDeltaHint() {
       if (this.isPurchaseHome) {
@@ -1588,8 +1602,17 @@ export default {
     buildFinancePieSlices(rows, emptyLabel) {
       const list = (rows || [])
         .map((item) => {
-          const name = this.pickMapVal(item, ["financeCategoryName", "finance_category_name", "financecategoryname"]) || "未分类";
-          const amtRaw = this.pickMapVal(item, ["totalAmt", "total_amt", "totalamt"]);
+          const name = this.pickMapVal(item, [
+            "warehouseCategoryName",
+            "warehouse_category_name",
+            "warehousecategoryname",
+            "financeCategoryName",
+            "finance_category_name",
+            "financecategoryname",
+            "groupName",
+            "groupname"
+          ]) || "未分类";
+          const amtRaw = this.pickMapVal(item, ["totalAmt", "total_amt", "totalamt", "amt", "AMT"]);
           const amt = Math.abs(parseFloat(amtRaw != null ? amtRaw : 0) || 0);
           return { name: String(name), value: amt };
         })
@@ -1634,20 +1657,20 @@ export default {
       try {
         const res = purchase
           ? await fetchHomeInboundFinanceCategoryProportion()
-          : await fetchHomeOutboundFinanceCategoryProportion();
+          : await fetchHomeInventoryWarehouseCategoryProportion();
         const rows = (res && res.data) || [];
-        const emptyLabel = purchase ? "暂无当月采购" : "暂无当月出库";
+        const emptyLabel = purchase ? "暂无当月采购" : "暂无库存";
         this.outChartSlices = this.buildFinancePieSlices(rows, emptyLabel);
         if (this.outChartSlices.length === 1 && this.outChartSlices[0].name === emptyLabel) {
-          this.outChartEmptyHint = "本月暂无分类数据";
+          this.outChartEmptyHint = purchase ? "本月暂无分类数据" : "暂无库存分类数据";
           this.initPieChart();
           return;
         }
         this.$nextTick(() => this.initPieChart());
       } catch (e) {
-        console.error(purchase ? "加载采购分类占比失败" : "加载出库统计占比失败", e);
+        console.error(purchase ? "加载采购分类占比失败" : "加载库存库房分类占比失败", e);
         this.outChartSlices = [];
-        this.outChartEmptyHint = "本月暂无分类数据";
+        this.outChartEmptyHint = purchase ? "本月暂无分类数据" : "暂无库存分类数据";
         this.initPieChart();
       }
     },
@@ -1864,11 +1887,31 @@ export default {
           {
             name: "库存结构占比",
             type: "pie",
-            radius: ["48%", "72%"],
+            radius: ["42%", "70%"],
             center: ["38%", "50%"],
             avoidLabelOverlap: true,
+            padAngle: 3,
+            itemStyle: {
+              borderColor: "#fff",
+              borderWidth: 3,
+              borderRadius: 12
+            },
             label: { fontSize: 11, color: "#64748b", formatter: "{d}%" },
-            data: seriesData
+            data: seriesData,
+            emphasis: {
+              scale: true,
+              scaleSize: 10,
+              focus: "none",
+              itemStyle: {
+                borderColor: "#fff",
+                borderWidth: 3,
+                borderRadius: 12,
+                shadowBlur: 28,
+                shadowOffsetX: 0,
+                shadowOffsetY: 8,
+                shadowColor: "rgba(0, 0, 0, 0.42)"
+              }
+            }
           }
         ]
       };
@@ -1893,7 +1936,7 @@ export default {
         }
       } catch (e) {
         console.error("initPieChart", e);
-        this.outChartEmptyHint = "本月暂无分类数据";
+        this.outChartEmptyHint = this.isPurchaseHome ? "本月暂无分类数据" : "暂无库存分类数据";
       }
     },
     initUsageChart() {

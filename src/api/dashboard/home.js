@@ -45,6 +45,26 @@ export function fetchHomeOutboundFinanceCategoryProportion() {
   })
 }
 
+/** 首页库存结构占比：当月出退库按库房分类汇总金额（兼容旧接口） */
+export function fetchHomeOutboundWarehouseCategoryProportion() {
+  return request({
+    url: '/dashboard/home/outboundWarehouseCategoryProportion',
+    method: 'get',
+    timeout: 60000,
+    headers: { hideError: true }
+  })
+}
+
+/** 首页库存结构占比：当前库存按库房分类汇总金额（仅需登录） */
+export function fetchHomeInventoryWarehouseCategoryProportion() {
+  return request({
+    url: '/dashboard/home/inventoryWarehouseCategoryProportion',
+    method: 'get',
+    timeout: 60000,
+    headers: { hideError: true }
+  })
+}
+
 /** 首页入库统计占比：当月入退货按财务分类汇总金额（仅需登录） */
 export function fetchHomeInboundFinanceCategoryProportion() {
   return request({

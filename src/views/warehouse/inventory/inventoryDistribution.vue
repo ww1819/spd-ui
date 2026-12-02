@@ -253,12 +253,11 @@ export default {
                 return `${p.name}\n数:${qtyPct}% 金:${amtPct}%`
               }
             },
-            // 悬停：外扩 + 白描边 + 深阴影，形成参考图那种浮起质感
+            // 悬停：仅当前扇区外扩+白描边+阴影；其它扇区保持原样不淡化
             emphasis: {
               scale: true,
               scaleSize: 10,
-              focus: 'self',
-              blurScope: 'coordinateSystem',
+              focus: 'none',
               itemStyle: {
                 borderColor: '#fff',
                 borderWidth: 3,
@@ -266,11 +265,6 @@ export default {
                 shadowOffsetX: 0,
                 shadowOffsetY: 8,
                 shadowColor: 'rgba(0, 0, 0, 0.42)'
-              }
-            },
-            blur: {
-              itemStyle: {
-                opacity: 0.55
               }
             }
           }]
