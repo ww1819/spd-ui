@@ -64,6 +64,7 @@ const MEGA_GROUP_ICON_FALLBACK = {
   订单管理: 'list',
   采购报表: 'chart',
   调价管理: 'money',
+  合同管理: 'documentation',
   科室领用: 'documentation',
   科室采购: 'shopping',
   科室收货: 'clipboard',

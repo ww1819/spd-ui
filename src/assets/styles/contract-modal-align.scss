@@ -1,0 +1,342 @@
+/**
+ * 合同新增/审批弹窗：对齐到货验收「添加入库」/调价弹窗通栏布局
+ */
+$contract-modal-pages: contract-page, contract-audit-page;
+
+@each $page in $contract-modal-pages {
+  .app-container.#{$page}.is-modal-open {
+    padding-bottom: 0 !important;
+  }
+
+  .app-container.#{$page} .local-modal-mask {
+    left: -8px !important;
+    right: -8px !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    width: auto !important;
+    height: auto !important;
+    position: absolute !important;
+    overflow: hidden !important;
+  }
+
+  .app-container.#{$page} .local-modal-content {
+    background: #fff;
+    width: 100%;
+    height: 100%;
+    min-height: 100%;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+  }
+
+  .app-container.#{$page} .local-modal-content.apply-modal-root-content {
+    position: relative;
+    padding-bottom: 0;
+    overflow: hidden;
+    background: #fff;
+  }
+
+  .app-container.#{$page} .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 8px;
+    border-bottom: 1px solid #ebeef5;
+    background: #ebeef5;
+    min-height: 40px;
+    flex: 0 0 auto;
+  }
+
+  .app-container.#{$page} .modal-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #303133;
+    line-height: 1.4;
+  }
+
+  .app-container.#{$page} .close-btn {
+    border: none;
+    background: transparent;
+  }
+
+  .app-container.#{$page} .close-btn:hover {
+    background: #f56c6c !important;
+    border-color: #f56c6c !important;
+    color: #fff !important;
+  }
+
+  .app-container.#{$page} .local-modal-content > .el-form.modal-form-compact:not(.material-filter-form) {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    padding: 8px 0 0 !important;
+    margin-bottom: 0;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    background: #fff !important;
+  }
+
+  .app-container.#{$page} .local-modal-content > .el-form.modal-form-compact:not(.material-filter-form) .apply-modal-query-panel {
+    flex: 0 0 auto;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box;
+    padding: 12px 8px !important;
+    border-radius: 0 !important;
+    border: none !important;
+    border-bottom: 1px solid #e8ecf1 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+  }
+
+  .app-container.#{$page} .local-modal-content .apply-modal-query-panel .el-row {
+    margin-bottom: 10px;
+  }
+
+  .app-container.#{$page} .local-modal-content .apply-modal-query-panel .el-row:last-child {
+    margin-bottom: 0;
+  }
+
+  .app-container.#{$page} .local-modal-content .apply-modal-query-panel .apply-modal-form-row.el-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    padding-left: 12px;
+    box-sizing: border-box;
+  }
+
+  .app-container.#{$page} .local-modal-content .apply-modal-query-panel .apply-modal-form-row > .el-col {
+    width: auto !important;
+    flex: 0 0 auto;
+    max-width: none;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+
+  .app-container.#{$page} .local-modal-content .apply-modal-query-panel .apply-modal-form-row .el-form-item {
+    margin-bottom: 0;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    vertical-align: top;
+  }
+
+  .app-container.#{$page} .local-modal-content .apply-modal-query-panel .apply-modal-form-row .el-form-item__label {
+    float: none;
+    width: auto !important;
+    flex: 0 0 auto;
+    text-align: left;
+    padding-right: 6px;
+    line-height: 28px;
+    height: 28px;
+    font-size: 13px;
+  }
+
+  .app-container.#{$page} .local-modal-content .apply-modal-query-panel .apply-modal-form-row .el-form-item__content {
+    flex: 0 0 auto;
+    margin-left: 0 !important;
+    line-height: 28px;
+  }
+
+  .app-container.#{$page} .local-modal-content .apply-modal-query-panel .el-form-item.apply-modal-label-required .el-form-item__label {
+    color: #f56c6c !important;
+  }
+
+  .app-container.#{$page} .local-modal-content .apply-modal-query-panel .el-form-item.apply-modal-label-required.is-required .el-form-item__label::before {
+    content: none !important;
+    display: none !important;
+  }
+
+  .app-container.#{$page} .local-modal-content .modal-form-compact .el-input__inner {
+    height: 28px !important;
+    line-height: 28px !important;
+    font-size: 13px !important;
+  }
+
+  .app-container.#{$page} .local-modal-content .apply-modal-query-panel .form-item-header-billno .el-input,
+  .app-container.#{$page} .local-modal-content .apply-modal-query-panel .apply-modal-field--compact .el-input,
+  .app-container.#{$page} .local-modal-content .apply-modal-query-panel .apply-modal-field--compact .el-select,
+  .app-container.#{$page} .local-modal-content .apply-modal-query-panel .apply-modal-field--compact .header-field-select-compact {
+    width: 162px !important;
+    max-width: 162px !important;
+  }
+
+  .app-container.#{$page} .local-modal-content .apply-modal-query-panel .apply-modal-field--standard .el-input,
+  .app-container.#{$page} .local-modal-content .apply-modal-query-panel .apply-modal-field--standard .el-select,
+  .app-container.#{$page} .local-modal-content .apply-modal-query-panel .apply-modal-field--standard .el-date-editor,
+  .app-container.#{$page} .local-modal-content .apply-modal-query-panel .apply-modal-field--standard .el-input-number {
+    width: 140px !important;
+    max-width: 140px !important;
+  }
+
+  .app-container.#{$page} .local-modal-content .apply-modal-query-panel .apply-modal-field--date .el-date-editor {
+    width: 150px !important;
+    max-width: 150px !important;
+  }
+
+  .app-container.#{$page} .local-modal-content .apply-modal-query-panel .apply-modal-field--remark {
+    width: auto !important;
+    flex: 0 0 auto !important;
+    max-width: none !important;
+  }
+
+  .app-container.#{$page} .local-modal-content .apply-modal-query-panel .apply-modal-field--remark .el-form-item {
+    width: auto;
+    display: inline-flex;
+    white-space: nowrap;
+  }
+
+  .app-container.#{$page} .local-modal-content .apply-modal-query-panel .apply-modal-field--remark .el-form-item__content {
+    flex: 0 0 auto;
+  }
+
+  .app-container.#{$page} .local-modal-content .apply-modal-query-panel .apply-modal-field--remark .el-input {
+    width: 336px !important;
+    max-width: 336px !important;
+  }
+
+  .app-container.#{$page} .local-modal-content > .el-form.modal-form-compact:not(.material-filter-form) .apply-modal-toolbar.list-toolbar {
+    flex: 0 0 auto !important;
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box;
+    padding: 6px 12px !important;
+    background: #fff !important;
+    border: none !important;
+    border-top: 1px solid #e8ecf1 !important;
+    border-bottom: 1px solid #e8ecf1 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+
+  .app-container.#{$page} .local-modal-content > .el-form.modal-form-compact:not(.material-filter-form) .apply-modal-toolbar .list-toolbar-left {
+    display: inline-flex !important;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-left: 0;
+  }
+
+  .app-container.#{$page} .local-modal-content > .el-form.modal-form-compact:not(.material-filter-form) .apply-modal-detail-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #334155;
+    margin-right: 4px;
+    line-height: 32px;
+  }
+
+  .app-container.#{$page} .local-modal-content > .el-form.modal-form-compact:not(.material-filter-form) .apply-modal-table-panel {
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: #fff !important;
+    border: none !important;
+    border-top: 1px solid #e8ecf1 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: hidden;
+  }
+
+  .app-container.#{$page} .local-modal-content > .el-form.modal-form-compact:not(.material-filter-form) .apply-modal-table-panel .table-wrapper {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .app-container.#{$page} .local-modal-content > .el-form.modal-form-compact:not(.material-filter-form) .apply-modal-table-panel .apply-detail-table {
+    margin-bottom: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .app-container.#{$page} .local-modal-content .modal-detail-section .apply-detail-table .el-table__header-wrapper th,
+  .app-container.#{$page} .local-modal-content .modal-detail-section .apply-detail-table .el-table__header-wrapper th.el-table__cell,
+  .app-container.#{$page} .local-modal-content .modal-detail-section .apply-detail-table .el-table__fixed-header-wrapper th,
+  .app-container.#{$page} .local-modal-content .modal-detail-section .apply-detail-table .el-table__fixed-header-wrapper th.el-table__cell {
+    background-color: #f1f5f9 !important;
+    color: #334155 !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    border-right-color: #e2e8f0 !important;
+    border-bottom-color: #e2e8f0 !important;
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+    height: 34px !important;
+  }
+
+  .app-container.#{$page} .local-modal-content .modal-detail-section .apply-detail-table .el-table__header-wrapper th .cell,
+  .app-container.#{$page} .local-modal-content .modal-detail-section .apply-detail-table .el-table__fixed-header-wrapper th .cell {
+    color: #334155 !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    text-align: center !important;
+    line-height: 20px !important;
+  }
+
+  .app-container.#{$page} .local-modal-content .modal-detail-section .el-table.apply-detail-table > .el-table__footer-wrapper,
+  .app-container.#{$page} .local-modal-content .modal-detail-section .el-table.apply-detail-table .el-table__fixed-footer-wrapper {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    background-color: #f1f5f9 !important;
+    position: relative;
+    z-index: 30 !important;
+  }
+
+  .app-container.#{$page} .local-modal-content .modal-detail-section .apply-detail-table .el-table__footer-wrapper tr {
+    height: 38px !important;
+  }
+
+  .app-container.#{$page} .local-modal-content .modal-detail-section .apply-detail-table .el-table__footer-wrapper td,
+  .app-container.#{$page} .local-modal-content .modal-detail-section .apply-detail-table .el-table__footer-wrapper td.el-table__cell {
+    height: 38px !important;
+    min-height: 38px !important;
+    padding: 6px 0 !important;
+    line-height: 24px !important;
+    box-sizing: border-box !important;
+    background-color: #f1f5f9 !important;
+    color: #334155 !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    border-top: 1px solid #e2e8f0 !important;
+    border-bottom: none !important;
+  }
+
+  .app-container.#{$page} .local-modal-content .modal-detail-section .apply-detail-table .el-table__footer-wrapper td .cell {
+    color: #334155 !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    line-height: 24px !important;
+    text-align: center !important;
+  }
+
+  .app-container.#{$page} .apply-modal-root-content > .material-filter-mask.material-filter-mask--nested {
+    position: absolute;
+    left: 0;
+    right: -8px;
+    top: 0;
+    bottom: 0;
+    width: auto;
+    box-sizing: border-box;
+    z-index: 3100;
+  }
+}

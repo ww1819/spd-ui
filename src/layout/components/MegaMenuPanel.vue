@@ -140,13 +140,25 @@ export default {
     },
     go(to) {
       if (!to) return
-      const path = pathOfTo(to)
-      if (typeof to === 'string' && isExternal(to)) {
-        window.open(to, '_blank')
+      let path = pathOfTo(to)
+      // 京东分栏跳转必须用绝对路径，避免相对当前路由拼接失败
+      if (path && !isExternal(path) && path.charAt(0) !== '/') {
+        path = '/' + path
+      }
+      const target = typeof to === 'string'
+        ? path
+        : (to && typeof to === 'object' ? { ...to, path } : path)
+      if (typeof target === 'string' && isExternal(target)) {
+        window.open(target, '_blank')
       } else if (path && isExternal(path)) {
         window.open(path, '_blank')
       } else {
-        this.$router.push(to).catch(() => {})
+        this.$router.push(target).catch((err) => {
+          console.error('[mega-menu] 路由跳转失败', path, err)
+          if (this.$message) {
+            this.$message.error('页面打开失败，请刷新后重试或检查菜单路由')
+          }
+        })
         this.$store.commit('app/SET_SIDEBAR_NAV_TICK', {
           path,
           tick: Date.now()
