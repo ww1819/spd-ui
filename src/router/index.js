@@ -109,6 +109,12 @@ export const constantRoutes = [
     meta: { title: '库存明细打印预览' }
   },
   {
+    path: '/print/inventory-summary',
+    component: () => import('@/views/warehouse/inventory/InventorySummaryPrintPage'),
+    hidden: true,
+    meta: { title: '库存汇总打印预览' }
+  },
+  {
     path: '/foundation/msun-probe',
     component: Layout,
     hidden: true,

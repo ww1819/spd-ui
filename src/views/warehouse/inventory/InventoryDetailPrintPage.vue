@@ -20,13 +20,24 @@
           <el-radio-button label="landscape">横向</el-radio-button>
         </el-radio-group>
         <span class="toolbar-tip">纵向 A4 每页 36 行 · 横向每页 24 行</span>
+        <span class="toolbar-tip toolbar-zoom-tip">双击表格选中/取消后滚轮缩放 · Ctrl+滚轮也可 · 当前 {{ previewZoomPercent }}%</span>
       </div>
     </div>
 
     <div v-if="loadError" class="inv-detail-print-error no-print">{{ loadError }}</div>
 
     <div v-loading="loading" class="inv-detail-print-body">
-      <div ref="inventoryPrintRef" class="inventory-detail-print-root">
+      <div
+        class="inv-print-zoom-stage no-print-select"
+        :class="{ 'is-selected': previewSelected }"
+        tabindex="0"
+        ref="zoomStage"
+        @mousedown.stop
+        @click.stop
+        @dblclick.stop.prevent="togglePreviewSelected"
+      >
+        <div class="inv-print-zoom-scaler" :style="previewZoomStyle">
+          <div ref="inventoryPrintRef" class="inventory-detail-print-root">
         <div
           v-for="(page, pageIdx) in printPages"
           :key="'print-page-' + pageIdx"
@@ -101,6 +112,8 @@
             </tbody>
           </table>
         </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -123,7 +136,9 @@ export default {
       loadError: '',
       printRows: [],
       printTitleDate: '',
-      printOrientation: 'portrait'
+      printOrientation: 'portrait',
+      previewSelected: false,
+      previewZoom: 1.6
     }
   },
   computed: {
@@ -135,6 +150,14 @@ export default {
     },
     printReady() {
       return !this.loading && !this.loadError && (this.printRows || []).length > 0
+    },
+    previewZoomPercent() {
+      return Math.round((Number(this.previewZoom) || 1.6) * 100)
+    },
+    previewZoomStyle() {
+      const z = Number(this.previewZoom) || 1.6
+      // zoom 影响布局高度，便于多页预览滚动；打印只取 inventoryPrintRef，不受缩放影响
+      return { zoom: String(z) }
     },
     printTitle() {
       const name = this.hospitalName || ''
@@ -170,8 +193,41 @@ export default {
   },
   mounted() {
     this.loadPayload()
+    this.$nextTick(() => this.bindPreviewWheel())
+  },
+  beforeDestroy() {
+    this.unbindPreviewWheel()
   },
   methods: {
+    bindPreviewWheel() {
+      this.unbindPreviewWheel()
+      const el = this.$refs.zoomStage
+      if (!el || typeof el.addEventListener !== 'function') return
+      this._onPreviewWheelNative = (e) => this.onPreviewWheel(e)
+      el.addEventListener('wheel', this._onPreviewWheelNative, { passive: false })
+    },
+    unbindPreviewWheel() {
+      const el = this.$refs.zoomStage
+      if (el && this._onPreviewWheelNative && typeof el.removeEventListener === 'function') {
+        el.removeEventListener('wheel', this._onPreviewWheelNative)
+      }
+      this._onPreviewWheelNative = null
+    },
+    togglePreviewSelected() {
+      this.previewSelected = !this.previewSelected
+    },
+    onPreviewWheel(e) {
+      if (!e) return
+      const shouldZoom = this.previewSelected || e.ctrlKey || e.metaKey
+      if (!shouldZoom) return
+      if (typeof e.preventDefault === 'function') e.preventDefault()
+      if (typeof e.stopPropagation === 'function') e.stopPropagation()
+      const delta = e.deltaY || 0
+      if (!delta) return
+      const step = delta > 0 ? -0.1 : 0.1
+      const next = Math.min(2.5, Math.max(0.5, Math.round((this.previewZoom + step) * 10) / 10))
+      this.previewZoom = next
+    },
     loadPayload() {
       this.loading = true
       this.loadError = ''
@@ -303,12 +359,18 @@ export default {
 
 <style scoped>
 .inv-detail-print-page {
-  min-height: 100vh;
+  /* 全局 html/#app 为 overflow:hidden，预览必须自建可滚区域才能看多页 */
+  height: 100vh;
+  max-height: 100vh;
   box-sizing: border-box;
-  padding: 12px 16px 24px;
+  padding: 12px 16px 16px;
   background: #f5f6f7;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 .inv-detail-print-toolbar {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -350,14 +412,37 @@ export default {
   font-size: 12px;
 }
 .inv-detail-print-error {
+  flex: 0 0 auto;
   color: #f56c6c;
   margin-bottom: 8px;
 }
 .inv-detail-print-body {
+  flex: 1 1 auto;
+  min-height: 0;
   background: #fff;
   padding: 16px 20px;
   border-radius: 4px;
   overflow: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.toolbar-zoom-tip {
+  margin-left: 4px;
+}
+.inv-print-zoom-stage {
+  outline: none;
+  margin: 0 auto;
+  max-width: 100%;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  box-sizing: border-box;
+  cursor: default;
+}
+.inv-print-zoom-stage.is-selected {
+  border-color: #409eff;
+  box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.18);
+}
+.inv-print-zoom-scaler {
+  width: 100%;
 }
 .inventory-detail-print-root {
   width: 210mm;
@@ -494,10 +579,17 @@ export default {
     display: none !important;
   }
   .inv-detail-print-page {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    display: block !important;
     padding: 0;
     background: #fff;
   }
   .inv-detail-print-body {
+    flex: none !important;
+    min-height: 0 !important;
+    overflow: visible !important;
     padding: 0;
   }
   .inv-print-page {

@@ -19,15 +19,16 @@
 </template>
 
 <script>
-/** 子页签 name → 顶部 tags / 浏览器标题 */
-const OUT_QUERY_TAB_TITLES = {
-  first: '出/退库明细表',
-  second: '出/退库汇总表',
-  thirdSupplier: '出/退库汇总(供应商)',
-  fourthDepartment: '出/退库汇总(科室)',
-  purchaseSummary: '采购汇总报表',
-  materialUsageRank: '耗材使用排名'
+/** 页内子页签（仅切换内容 / 深链 ?tab=；顶部 tags 固定菜单名） */
+const OUT_QUERY_TAB_KEYS = {
+  first: true,
+  second: true,
+  thirdSupplier: true,
+  fourthDepartment: true,
+  purchaseSummary: true,
+  materialUsageRank: true
 };
+const OUT_QUERY_MENU_TITLE = '出/退库查询';
 
 export default {
   name: "OutWarehouseQuery",
@@ -66,27 +67,28 @@ export default {
     activeName(val) {
       this.markTabVisited(val);
       if (this.syncingTabFromRoute) return;
-      this.syncTopTabWithSubMenu(val);
+      this.syncRouteTabQuery(val);
+      this.ensureTopTagMenuTitle();
     }
   },
   activated() {
     document.body.classList.add('inventory-query-fixed');
-    this.updateTopTagTitle(this.activeName);
+    this.ensureTopTagMenuTitle();
   },
   deactivated() {
     document.body.classList.remove('inventory-query-fixed');
   },
   mounted() {
     document.body.classList.add('inventory-query-fixed');
-    this.$nextTick(() => this.syncTopTabWithSubMenu(this.activeName));
+    this.$nextTick(() => {
+      this.syncRouteTabQuery(this.activeName);
+      this.ensureTopTagMenuTitle();
+    });
   },
   beforeDestroy() {
     document.body.classList.remove('inventory-query-fixed');
   },
   methods: {
-    tabTitle(name) {
-      return OUT_QUERY_TAB_TITLES[name] || '出/退库查询';
-    },
     markTabVisited(name) {
       if (name && this.visitedTabs && this.visitedTabs[name] === false) {
         this.$set(this.visitedTabs, name, true);
@@ -96,31 +98,29 @@ export default {
     applyOutQueryTabFromRoute(route) {
       const q = (route && route.query) || {};
       const tab = q.tab || q.activeTab;
-      if (tab && OUT_QUERY_TAB_TITLES[tab] && tab !== this.activeName) {
+      if (tab && OUT_QUERY_TAB_KEYS[tab] && tab !== this.activeName) {
         this.syncingTabFromRoute = true;
         this.activeName = tab;
         this.markTabVisited(tab);
         this.$nextTick(() => {
           this.syncingTabFromRoute = false;
-          this.updateTopTagTitle(tab);
+          this.ensureTopTagMenuTitle();
         });
         return;
       }
-      // 无 tab 或已对齐：仍刷新顶部标题，保证与当前子页签一致
-      this.updateTopTagTitle(this.activeName);
+      this.ensureTopTagMenuTitle();
     },
-    /** 子页签 ↔ 顶部 tags：写 query.tab + 更新 tags 标题 */
-    syncTopTabWithSubMenu(name) {
-      const title = this.tabTitle(name);
+    /** 仅同步 query.tab；不改顶部页签标题 */
+    syncRouteTabQuery(name) {
       const q = { ...(this.$route.query || {}) };
       if (q.tab !== name) {
         q.tab = name;
         this.$router.replace({ path: this.$route.path, query: q }).catch(() => {});
       }
-      this.updateTopTagTitle(name, title);
     },
-    updateTopTagTitle(name, title) {
-      const t = title || this.tabTitle(name);
+    /** 顶部 tags 固定为菜单名「出/退库查询」 */
+    ensureTopTagMenuTitle() {
+      const t = OUT_QUERY_MENU_TITLE;
       const route = this.$route;
       const view = {
         ...route,

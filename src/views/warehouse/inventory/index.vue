@@ -31,16 +31,18 @@ import ExpiryAlert from "@/views/warehouse/inventory/expiryAlert.vue";
 import InventoryDistribution from "@/views/warehouse/inventory/inventoryDistribution.vue";
 import FourthInventory from "@/views/warehouse/inventory/fourthInventory.vue";
 
-/** 子页签 name → 顶部 tags / 浏览器标题 */
-const INVENTORY_TAB_TITLES = {
-  first: '库存明细查询',
-  second: '库存汇总查询',
-  third: '进销存明细表',
-  alert: '库存预警',
-  expiry: '有效期预警表',
-  distribution: '库存分布分析表',
-  fourth: '历史库存明细'
+/** 页内子页签（仅用于切换内容 / 深链 ?tab=；顶部 tags 固定「库存查询」） */
+const INVENTORY_TAB_KEYS = {
+  first: true,
+  second: true,
+  third: true,
+  alert: true,
+  expiry: true,
+  distribution: true,
+  fourth: true
 };
+/** 与菜单名称一致，不随子页签改名 */
+const INVENTORY_MENU_TITLE = '库存查询';
 
 export default {
   name: "Inventory",
@@ -61,41 +63,37 @@ export default {
     },
     activeName(val) {
       if (this.syncingTabFromRoute) return;
-      this.syncTopTabWithSubMenu(val);
+      this.syncRouteTabQuery(val);
+      this.ensureTopTagMenuTitle();
     }
   },
   methods: {
-    tabTitle(name) {
-      return INVENTORY_TAB_TITLES[name] || '库存查询';
-    },
     /** 支持深链 ?tab=first|second|third|alert|expiry|distribution */
     applyInventoryTabFromRoute(route) {
       const q = (route && route.query) || {};
       const tab = q.tab || q.activeTab;
-      if (tab && INVENTORY_TAB_TITLES[tab] && tab !== this.activeName) {
+      if (tab && INVENTORY_TAB_KEYS[tab] && tab !== this.activeName) {
         this.syncingTabFromRoute = true;
         this.activeName = tab;
         this.$nextTick(() => {
           this.syncingTabFromRoute = false;
-          this.updateTopTagTitle(tab);
+          this.ensureTopTagMenuTitle();
         });
         return;
       }
-      // 无 tab 或已对齐：仍刷新顶部标题，保证与当前子页签一致
-      this.updateTopTagTitle(this.activeName);
+      this.ensureTopTagMenuTitle();
     },
-    /** 子页签 ↔ 顶部 tags：写 query.tab + 更新 tags 标题 */
-    syncTopTabWithSubMenu(name) {
-      const title = this.tabTitle(name);
+    /** 仅同步 query.tab，便于刷新后停留在当前子页签；不改顶部页签标题 */
+    syncRouteTabQuery(name) {
       const q = { ...(this.$route.query || {}) };
       if (q.tab !== name) {
         q.tab = name;
         this.$router.replace({ path: this.$route.path, query: q }).catch(() => {});
       }
-      this.updateTopTagTitle(name, title);
     },
-    updateTopTagTitle(name, title) {
-      const t = title || this.tabTitle(name);
+    /** 顶部 tags / 面包屑右侧页签固定为菜单名「库存查询」 */
+    ensureTopTagMenuTitle() {
+      const t = INVENTORY_MENU_TITLE;
       const route = this.$route;
       const view = {
         ...route,
@@ -114,14 +112,17 @@ export default {
   },
   activated() {
     document.body.classList.add('inventory-query-fixed');
-    this.updateTopTagTitle(this.activeName);
+    this.ensureTopTagMenuTitle();
   },
   deactivated() {
     document.body.classList.remove('inventory-query-fixed');
   },
   mounted() {
     document.body.classList.add('inventory-query-fixed');
-    this.$nextTick(() => this.syncTopTabWithSubMenu(this.activeName));
+    this.$nextTick(() => {
+      this.syncRouteTabQuery(this.activeName);
+      this.ensureTopTagMenuTitle();
+    });
   },
   beforeDestroy() {
     document.body.classList.remove('inventory-query-fixed');

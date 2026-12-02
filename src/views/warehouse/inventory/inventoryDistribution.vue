@@ -235,6 +235,13 @@ export default {
             radius: ['32%', '58%'],
             center: ['50%', '44%'],
             data: pieData,
+            // 扇区间微缝，悬停时白边更明显
+            padAngle: 1.5,
+            itemStyle: {
+              borderColor: '#fff',
+              borderWidth: 1,
+              borderRadius: 2
+            },
             label: {
               fontSize: 11,
               formatter: (p) => {
@@ -246,7 +253,26 @@ export default {
                 return `${p.name}\n数:${qtyPct}% 金:${amtPct}%`
               }
             },
-            emphasis: { itemStyle: { shadowBlur: 10, shadowColor: 'rgba(0,0,0,0.15)' } }
+            // 悬停：外扩 + 白描边 + 深阴影，形成参考图那种浮起质感
+            emphasis: {
+              scale: true,
+              scaleSize: 10,
+              focus: 'self',
+              blurScope: 'coordinateSystem',
+              itemStyle: {
+                borderColor: '#fff',
+                borderWidth: 3,
+                shadowBlur: 28,
+                shadowOffsetX: 0,
+                shadowOffsetY: 8,
+                shadowColor: 'rgba(0, 0, 0, 0.42)'
+              }
+            },
+            blur: {
+              itemStyle: {
+                opacity: 0.55
+              }
+            }
           }]
         }, true)
       }

@@ -109,6 +109,12 @@
           class="spd-btn"
           @click="handleExport"
         >导出</el-button>
+        <el-button
+          type="primary"
+          size="small"
+          class="spd-btn spd-btn--primary"
+          @click="handlePrint"
+        ><i class="el-icon-printer"></i><span>打印</span></el-button>
       </div>
       <div class="list-toolbar-right">
         <div
@@ -184,8 +190,8 @@
       border
       stripe
     >
-      <el-table-column type="selection" width="48" align="center" fixed="left"/>
-      <el-table-column label="序号" width="80" align="center" header-align="center" class-name="col-serial-center" show-overflow-tooltip resizable>
+      <el-table-column type="selection" width="48" align="center" header-align="center" class-name="inv-select-col col-serial-center"/>
+      <el-table-column label="序号" width="48" align="center" header-align="center" class-name="inv-index-col col-serial-center" show-overflow-tooltip>
         <template slot-scope="scope">
           <span class="col-serial-center-text">{{ (queryParams.pageNum - 1) * queryParams.pageSize + scope.$index + 1 }}</span>
         </template>
@@ -209,6 +215,8 @@
           :key="'tc-' + tableColumnEpoch + '-1'"
           label="产品名称"
           prop="materialName"
+          label-class-name="list-th-accent"
+          header-cell-class-name="list-th-accent"
           show-overflow-tooltip
           resizable
           :sortable="!!item.col.sortable"
@@ -261,6 +269,8 @@
           :key="'tc-' + tableColumnEpoch + '-5'"
           label="单价"
           prop="unitPrice"
+          label-class-name="list-th-accent"
+          header-cell-class-name="list-th-accent"
           show-overflow-tooltip
           resizable
           :sortable="!!item.col.sortable"
@@ -278,6 +288,8 @@
           :key="'tc-' + tableColumnEpoch + '-6'"
           label="数量"
           prop="materialQty"
+          label-class-name="list-th-accent"
+          header-cell-class-name="list-th-accent"
           show-overflow-tooltip
           resizable
           :sortable="!!item.col.sortable"
@@ -291,6 +303,8 @@
           :key="'tc-' + tableColumnEpoch + '-7'"
           label="金额"
           prop="materialAmt"
+          label-class-name="list-th-accent"
+          header-cell-class-name="list-th-accent"
           show-overflow-tooltip
           resizable
           :sortable="!!item.col.sortable"
@@ -317,15 +331,16 @@
           :width="item.col.width"
         >
           <template slot-scope="scope">
-            <span v-if="scope.row.isBilling === '1' || scope.row.isBilling === 1 || scope.row.isBilling === 'true'">是</span>
-            <span v-else-if="scope.row.isBilling === '0' || scope.row.isBilling === 0 || scope.row.isBilling === '2' || scope.row.isBilling === 'false'">否</span>
-            <span v-else>--</span>
+            <span
+              class="material-yn-btn"
+              :class="isMaterialYesValue(scope.row.isBilling) ? 'material-yn-btn--yes' : 'material-yn-btn--no'"
+            >{{ isMaterialYesValue(scope.row.isBilling) ? '是' : '否' }}</span>
           </template>
         </el-table-column>
         <el-table-column
           v-else-if="Number(item.col.key) === 9"
           :key="'tc-' + tableColumnEpoch + '-9'"
-          label="产品档案状态"
+          label="启用"
           prop="materialIsUse"
           show-overflow-tooltip
           resizable
@@ -335,7 +350,10 @@
           :width="item.col.width"
         >
           <template slot-scope="scope">
-            <span>{{ materialUseDictLabel(scope.row.materialIsUse) }}</span>
+            <span
+              class="material-yn-btn"
+              :class="isMaterialYesValue(scope.row.materialIsUse) ? 'material-yn-btn--yes' : 'material-yn-btn--no'"
+            >{{ isMaterialYesValue(scope.row.materialIsUse) ? '是' : '否' }}</span>
           </template>
         </el-table-column>
         <el-table-column
@@ -427,7 +445,7 @@
 
     <div class="pagination-wrapper">
       <div class="pagination-summary">
-        <span class="summary-label">合计：</span>总数量: <span class="summary-num">{{ totalInfo.totalQty != null ? totalInfo.totalQty : 0 }}</span>，总金额: <span class="summary-num">{{ (totalInfo.totalAmt != null ? totalInfo.totalAmt : 0) | formatCurrency }}</span>，当前页数量: <span class="summary-num">{{ pageTotalQty }}</span>，当前页金额: <span class="summary-num">{{ pageTotalAmtFormatted }}</span>
+        <span class="summary-label">合计：</span>总数量: <span class="summary-num">{{ totalInfo.totalQty != null ? totalInfo.totalQty : 0 }}</span>，总金额: <span class="summary-amt">{{ (totalInfo.totalAmt != null ? totalInfo.totalAmt : 0) | formatCurrency }}</span>，当前页数量: <span class="summary-num">{{ pageTotalQty }}</span>，当前页金额: <span class="summary-amt">{{ pageTotalAmtFormatted }}</span>
       </div>
       <div class="pagination-container">
         <pagination
@@ -464,10 +482,10 @@ function createDefaultSecondSummaryColumns() {
     { key: 5, label: "单价", visible: true, width: 120, align: "center", sortable: false },
     { key: 6, label: "数量", visible: true, width: 80, align: "center", sortable: true },
     { key: 7, label: "金额", visible: true, width: 120, align: "center", sortable: true },
-    { key: 8, label: "计费", visible: true, width: 80, align: "center", sortable: false },
-    { key: 9, label: "产品档案状态", visible: true, width: 110, align: "center", sortable: false },
+    { key: 8, label: "计费", visible: true, width: 55, align: "center", sortable: false },
+    { key: 9, label: "启用", visible: true, width: 55, align: "center", sortable: false },
     { key: 10, label: "注册证号", visible: true, width: 180, align: "center", sortable: false },
-    { key: 11, label: "注册证有效期", visible: true, width: 180, align: "center", sortable: false },
+    { key: 11, label: "注册证有效期", visible: true, width: 120, align: "center", sortable: false },
     { key: 12, label: "仓库", visible: true, width: 120, align: "center", sortable: false },
     { key: 13, label: "厂家", visible: true, width: 120, align: "center", sortable: false },
     { key: 14, label: "供应商", visible: true, width: 160, align: "center", sortable: false }
@@ -482,7 +500,8 @@ export default {
     createTableColumnSettingsMixin({
       createDefaultColumns: createDefaultSecondSummaryColumns,
       configKey: "inventory_second_summary_columns",
-      tableRef: "invDetailTable"
+      tableRef: "invDetailTable",
+      initMode: "persist"
     })
   ],
   components: {SelectMaterial,SelectWarehouse,SelectSupplier,RightToolbar,TableColumnSettingDialog},
@@ -679,12 +698,9 @@ export default {
         this.toolbarMoreHover = false;
       }
     },
-    materialUseDictLabel(isUse) {
-      if (isUse === undefined || isUse === null || isUse === '') return '--';
-      const v = this.selectDictLabel && this.dict && this.dict.type && this.dict.type.is_use_status
-        ? this.selectDictLabel(this.dict.type.is_use_status, String(isUse))
-        : '';
-      return v || '--';
+    /** 与库存明细/耗材产品档案一致：是否类字段为「是」（值为 1） */
+    isMaterialYesValue(val) {
+      return val === '1' || val === 1;
     },
     sortByStr(a, b, getVal) {
       const va = (getVal(a) || '').toString().trim();
@@ -852,6 +868,32 @@ export default {
         this.loading = false;
       }
     },
+    /** 拉取全量汇总后进入打印预览页（与库存明细同口径：纵向/横向、缩放） */
+    async handlePrint() {
+      const requestParams = this.buildListQueryParams({ pageNum: 1, pageSize: 100000 });
+      this.loading = true;
+      try {
+        const response = await listInventorySummary(requestParams);
+        const rows = Array.isArray(response) ? response : (response.rows || []);
+        if (!rows.length) {
+          this.$message && this.$message.warning('暂无数据可打印');
+          return;
+        }
+        const now = new Date();
+        const titleDate = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+        sessionStorage.setItem('spd_inventory_summary_print_payload', JSON.stringify({
+          rows,
+          titleDate
+        }));
+        const from = encodeURIComponent(this.$route.fullPath || '/');
+        this.$router.push({ path: '/print/inventory-summary', query: { from } });
+      } catch (e) {
+        console.error(e);
+        this.$message && this.$message.error('打开打印预览失败，请稍后重试');
+      } finally {
+        this.loading = false;
+      }
+    },
   }
 
 };
@@ -900,8 +942,27 @@ export default {
   color: #404854 !important;
 }
 .first-inventory-page .pagination-wrapper .pagination-summary .summary-num {
+  color: #404854 !important;
+  font-weight: 600;
+}
+html body .app-container.first-inventory-page .pagination-wrapper .pagination-summary .summary-amt,
+.first-inventory-page .pagination-wrapper .pagination-summary .summary-amt {
   color: #f56c6c !important;
   font-weight: 600;
+}
+
+/* 产品名称/单价/数量/金额 表头 #513AEF */
+html body .app-container.first-inventory-page .inv-detail-main-table.el-table th.list-th-accent,
+html body .app-container.first-inventory-page .inv-detail-main-table.el-table th.list-th-accent.el-table__cell,
+html body .app-container.first-inventory-page .inv-detail-main-table.el-table th.list-th-accent > .cell,
+html body .app-container.first-inventory-page .inv-detail-main-table .el-table__header-wrapper th.list-th-accent,
+html body .app-container.first-inventory-page .inv-detail-main-table .el-table__header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.first-inventory-page .inv-detail-main-table .el-table__header-wrapper th.list-th-accent > .cell,
+html body .app-container.first-inventory-page .inv-detail-main-table .el-table__header-wrapper th.list-th-accent .cell,
+html body .app-container.first-inventory-page .inv-detail-main-table .el-table__fixed-header-wrapper th.list-th-accent,
+html body .app-container.first-inventory-page .inv-detail-main-table .el-table__fixed-header-wrapper th.list-th-accent > .cell,
+html body .app-container.first-inventory-page .inv-detail-main-table .el-table__fixed-header-wrapper th.list-th-accent .cell {
+  color: #513AEF !important;
 }
 .first-inventory-page .pagination-wrapper .pagination-container {
   position: relative !important;
@@ -1049,14 +1110,117 @@ export default {
   min-width: 160px !important;
 }
 
-.first-inventory-page .inv-detail-main-table .el-table__body tr:hover > td {
+/* 勾选/序号列 sticky：横滑钉左，宽度与选择列一致（48） */
+.first-inventory-page .inv-detail-main-table.el-table {
+  position: relative;
+}
+.first-inventory-page .inv-detail-main-table th.inv-select-col,
+.first-inventory-page .inv-detail-main-table td.inv-select-col,
+.first-inventory-page .inv-detail-main-table th.el-table-column--selection,
+.first-inventory-page .inv-detail-main-table td.el-table-column--selection {
+  position: sticky !important;
+  left: 0 !important;
+  z-index: 3;
+  box-sizing: border-box !important;
+  border-right: 1px solid #e2e8f0;
+}
+.first-inventory-page .inv-detail-main-table th.inv-index-col,
+.first-inventory-page .inv-detail-main-table td.inv-index-col {
+  position: sticky !important;
+  left: 48px !important;
+  z-index: 3;
+  box-sizing: border-box !important;
+  border-right: 1px solid #e2e8f0;
+}
+.first-inventory-page .inv-detail-main-table th.inv-select-col,
+.first-inventory-page .inv-detail-main-table th.el-table-column--selection,
+.first-inventory-page .inv-detail-main-table th.inv-index-col {
+  z-index: 4;
+  background-color: #f1f5f9 !important;
+}
+.first-inventory-page .inv-detail-main-table .el-table__body tr:not(.inv-row-selected):not(:hover) > td.inv-select-col,
+.first-inventory-page .inv-detail-main-table .el-table__body tr:not(.inv-row-selected):not(:hover) > td.el-table-column--selection,
+.first-inventory-page .inv-detail-main-table .el-table__body tr:not(.inv-row-selected):not(:hover) > td.inv-index-col {
+  background-color: #fff !important;
+}
+.first-inventory-page .inv-detail-main-table .el-table__body tr.el-table__row--striped:not(.inv-row-selected):not(:hover) > td.inv-select-col,
+.first-inventory-page .inv-detail-main-table .el-table__body tr.el-table__row--striped:not(.inv-row-selected):not(:hover) > td.el-table-column--selection,
+.first-inventory-page .inv-detail-main-table .el-table__body tr.el-table__row--striped:not(.inv-row-selected):not(:hover) > td.inv-index-col {
+  background-color: #fafafa !important;
+}
+.first-inventory-page .inv-detail-main-table td.inv-select-col .cell,
+.first-inventory-page .inv-detail-main-table td.el-table-column--selection .cell,
+.first-inventory-page .inv-detail-main-table td.inv-index-col .cell,
+.first-inventory-page .inv-detail-main-table th.inv-select-col .cell,
+.first-inventory-page .inv-detail-main-table th.el-table-column--selection .cell,
+.first-inventory-page .inv-detail-main-table th.inv-index-col .cell {
+  background-color: transparent !important;
+}
+.first-inventory-page .inv-detail-main-table .el-table__body tr.el-table__row,
+.first-inventory-page .inv-detail-main-table .el-table__body tr.el-table__row:hover {
+  transition: none !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.first-inventory-page .inv-detail-main-table .el-table__body tr:hover > td,
+.first-inventory-page .inv-detail-main-table .el-table__body tr:hover > td .cell,
+.first-inventory-page .inv-detail-main-table .el-table__body tr:hover > td.inv-select-col,
+.first-inventory-page .inv-detail-main-table .el-table__body tr:hover > td.el-table-column--selection,
+.first-inventory-page .inv-detail-main-table .el-table__body tr:hover > td.inv-index-col,
+.first-inventory-page .inv-detail-main-table .el-table__body tr:hover > td.inv-select-col .cell,
+.first-inventory-page .inv-detail-main-table .el-table__body tr:hover > td.el-table-column--selection .cell,
+.first-inventory-page .inv-detail-main-table .el-table__body tr:hover > td.inv-index-col .cell {
   background-color: #D6EBFF !important;
+  background: #D6EBFF !important;
 }
-.first-inventory-page .inv-detail-main-table .el-table__body tr.inv-row-selected > td {
+.first-inventory-page .inv-detail-main-table .el-table__body tr.inv-row-selected > td,
+.first-inventory-page .inv-detail-main-table .el-table__body tr.inv-row-selected > td .cell,
+.first-inventory-page .inv-detail-main-table .el-table__body tr.inv-row-selected > td.inv-select-col,
+.first-inventory-page .inv-detail-main-table .el-table__body tr.inv-row-selected > td.el-table-column--selection,
+.first-inventory-page .inv-detail-main-table .el-table__body tr.inv-row-selected > td.inv-index-col,
+.first-inventory-page .inv-detail-main-table .el-table__body tr.inv-row-selected > td.inv-select-col .cell,
+.first-inventory-page .inv-detail-main-table .el-table__body tr.inv-row-selected > td.el-table-column--selection .cell,
+.first-inventory-page .inv-detail-main-table .el-table__body tr.inv-row-selected > td.inv-index-col .cell {
   background-color: #B8DAFF !important;
+  background: #B8DAFF !important;
 }
-.first-inventory-page .inv-detail-main-table .el-table__body tr.inv-row-selected:hover > td {
+.first-inventory-page .inv-detail-main-table .el-table__body tr.inv-row-selected:hover > td,
+.first-inventory-page .inv-detail-main-table .el-table__body tr.inv-row-selected:hover > td .cell,
+.first-inventory-page .inv-detail-main-table .el-table__body tr.inv-row-selected:hover > td.inv-select-col,
+.first-inventory-page .inv-detail-main-table .el-table__body tr.inv-row-selected:hover > td.el-table-column--selection,
+.first-inventory-page .inv-detail-main-table .el-table__body tr.inv-row-selected:hover > td.inv-index-col,
+.first-inventory-page .inv-detail-main-table .el-table__body tr.inv-row-selected:hover > td.inv-select-col .cell,
+.first-inventory-page .inv-detail-main-table .el-table__body tr.inv-row-selected:hover > td.el-table-column--selection .cell,
+.first-inventory-page .inv-detail-main-table .el-table__body tr.inv-row-selected:hover > td.inv-index-col .cell {
   background-color: #A0CBFF !important;
+  background: #A0CBFF !important;
+}
+
+/* 计费/启用：与库存明细同款是/否胶囊 */
+.first-inventory-page .material-yn-btn {
+  display: inline-block;
+  min-width: 36px;
+  padding: 1px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+  cursor: default;
+  user-select: none;
+  box-sizing: border-box;
+  font-weight: 500;
+  border: 1px solid transparent;
+}
+.first-inventory-page .material-yn-btn--yes {
+  color: #1d4ed8;
+  background-color: #eff6ff;
+  border-color: #bfdbfe;
+}
+.first-inventory-page .material-yn-btn--no {
+  color: #64748b;
+  background-color: #f8fafc;
+  border-color: #e2e8f0;
 }
 </style>
 
@@ -1276,5 +1440,12 @@ export default {
   display: block;
   width: 100%;
   text-align: center;
+}
+
+/* 导出旁打印按钮间距（与库存明细一致） */
+.first-inventory-page .list-toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 </style>

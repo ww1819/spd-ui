@@ -2404,7 +2404,7 @@ export async function exportWarehouseInventorySummaryStyledXlsx(options) {
     '数量',
     '金额',
     '计费',
-    '产品档案状态',
+    '启用',
     '注册证号',
     '注册证有效期',
     '仓库',
@@ -2425,10 +2425,8 @@ export async function exportWarehouseInventorySummaryStyledXlsx(options) {
       15: (row) => Number(row.materialAmt || 0),
     },
     buildCells: (row) => {
-      let billing = '--';
-      const ib = row.isBilling;
-      if (ib === '1' || ib === 1 || ib === 'true') billing = '是';
-      else if (ib === '0' || ib === 0 || ib === '2' || ib === 'false') billing = '否';
+      const billing = (row.isBilling === '1' || row.isBilling === 1) ? '是' : '否';
+      const enabled = (row.materialIsUse === '1' || row.materialIsUse === 1) ? '是' : '否';
       return [
         0,
         row.materialCode || '',
@@ -2441,7 +2439,7 @@ export async function exportWarehouseInventorySummaryStyledXlsx(options) {
         Number(row.materialQty || 0),
         Number(row.materialAmt || 0),
         billing,
-        row.materialIsUse === '1' || row.materialIsUse === 1 ? '启用' : (row.materialIsUse === '2' || row.materialIsUse === 2 ? '停用' : '--'),
+        enabled,
         row.registerNo || '',
         row.periodDate ? fmtYmd(row.periodDate) : '',
         row.warehouseName || '',

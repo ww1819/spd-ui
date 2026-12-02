@@ -13,6 +13,9 @@
 </template>
 
 <script>
+/** 与菜单名称一致，不随页内子页签改名 */
+const IN_QUERY_MENU_TITLE = '入/退货查询';
+
 export default {
   name: "InWarehouseQuery",
   components: {
@@ -31,14 +34,21 @@ export default {
       }
     };
   },
+  watch: {
+    activeName() {
+      this.ensureTopTagMenuTitle();
+    }
+  },
   activated() {
     document.body.classList.add('inventory-query-fixed');
+    this.ensureTopTagMenuTitle();
   },
   deactivated() {
     document.body.classList.remove('inventory-query-fixed');
   },
   mounted() {
     document.body.classList.add('inventory-query-fixed');
+    this.$nextTick(() => this.ensureTopTagMenuTitle());
   },
   beforeDestroy() {
     document.body.classList.remove('inventory-query-fixed');
@@ -49,9 +59,28 @@ export default {
         this.$set(this.visitedTabs, name, true);
       }
     },
+    /** 顶部 tags 固定为菜单名「入/退货查询」 */
+    ensureTopTagMenuTitle() {
+      const t = IN_QUERY_MENU_TITLE;
+      const route = this.$route;
+      const view = {
+        ...route,
+        path: route.path,
+        fullPath: route.fullPath,
+        title: t,
+        meta: { ...(route.meta || {}), title: t }
+      };
+      if (this.$tab && typeof this.$tab.updatePage === 'function') {
+        this.$tab.updatePage(view);
+      } else {
+        this.$store.dispatch('tagsView/updateVisitedView', view);
+      }
+      this.$store.dispatch('settings/setTitle', t);
+    },
     /** 切换到汇总表时再加载数据，避免首屏同时请求明细+汇总 */
     handleTabClick(tab) {
       this.markTabVisited(tab.name);
+      this.ensureTopTagMenuTitle();
       // 首次点开时 v-if 刚挂载，需等下一拍再拿 ref
       this.$nextTick(() => {
         if (tab.name === 'first' && this.$refs.firstQuery) {

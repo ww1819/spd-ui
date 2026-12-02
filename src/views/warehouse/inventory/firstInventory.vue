@@ -801,7 +801,7 @@ import { listWarehouse } from "@/api/foundation/warehouse";
 /** 系统默认列宽/对齐/排序（与列设置「初始化」一致；间距以当前业务调优值为准） */
 function createDefaultInventoryColumns() {
   return [
-    { key: 0, label: '序号', visible: true, width: 58, align: 'center', sortable: false },
+    { key: 0, label: '序号', visible: true, width: 48, align: 'center', sortable: false },
     { key: 1, label: '产品编码', visible: true, width: 105, align: 'left', sortable: true },
     { key: 2, label: '产品名称', visible: true, width: 150, align: 'left', sortable: true },
     { key: 3, label: '规格', visible: true, width: 140, align: 'left', sortable: true },
