@@ -183,9 +183,10 @@
               stripe
               @selection-change="handleSelectionChange"
               @row-dblclick="handleSummaryRowDblclick"
+              @header-dragend="onDetailHeaderDragend"
               @sort-change="handleSortChange">
       <el-table-column type="selection" width="55" align="center" header-align="center" class-name="rth-select-col col-serial-center" />
-      <el-table-column type="index" label="序号" width="80" align="center" show-overflow-tooltip resizable>
+      <el-table-column type="index" label="序号" width="55" align="center" header-align="center" class-name="col-serial-center" show-overflow-tooltip resizable>
         <template slot-scope="scope">
           {{ (queryParams.pageNum - 1) * queryParams.pageSize + scope.$index + 1 }}
         </template>
@@ -210,6 +211,8 @@
           :key="'tc-' + tableColumnEpoch + '-1'"
           label="产品名称"
           prop="materialName"
+          label-class-name="list-th-accent"
+          header-cell-class-name="list-th-accent"
           show-overflow-tooltip
           resizable
           :sortable="item.col.sortable ? 'custom' : false"
@@ -301,6 +304,8 @@
           :key="'tc-' + tableColumnEpoch + '-8'"
           label="单价"
           prop="unitPrice"
+          label-class-name="list-th-accent"
+          header-cell-class-name="list-th-accent"
           show-overflow-tooltip
           resizable
           :sortable="item.col.sortable ? 'custom' : false"
@@ -319,6 +324,8 @@
           :key="'tc-' + tableColumnEpoch + '-9'"
           label="数量"
           prop="materialQty"
+          label-class-name="list-th-accent"
+          header-cell-class-name="list-th-accent"
           show-overflow-tooltip
           resizable
           :sortable="item.col.sortable ? 'custom' : false"
@@ -332,6 +339,8 @@
           :key="'tc-' + tableColumnEpoch + '-10'"
           label="金额"
           prop="materialAmt"
+          label-class-name="list-th-accent"
+          header-cell-class-name="list-th-accent"
           show-overflow-tooltip
           resizable
           :sortable="item.col.sortable ? 'custom' : false"
@@ -420,7 +429,7 @@
 
     <div class="pagination-wrapper">
       <div class="pagination-summary">
-        <span class="summary-label">合计：</span>总数量: <span class="summary-num">{{ totalInfo.totalQty != null ? totalInfo.totalQty : 0 }}</span>，总金额: <span class="summary-num">{{ (totalInfo.totalAmt != null ? totalInfo.totalAmt : 0) | formatCurrency }}</span>，当前页数量: <span class="summary-num">{{ pageTotalQty }}</span>，当前页金额: <span class="summary-num">{{ pageTotalAmtFormatted }}</span>
+        <span class="summary-label">合计：</span>总数量: <span class="summary-num">{{ totalInfo.totalQty != null ? totalInfo.totalQty : 0 }}</span>，总金额: <span class="summary-amt">{{ (totalInfo.totalAmt != null ? totalInfo.totalAmt : 0) | formatCurrency }}</span>，当前页数量: <span class="summary-num">{{ pageTotalQty }}</span>，当前页金额: <span class="summary-amt">{{ pageTotalAmtFormatted }}</span>
       </div>
       <div class="pagination-container">
         <el-pagination
@@ -449,6 +458,7 @@ import SelectWarehouseCategoryLow from '@/components/SelectModel/SelectWarehouse
 import RightToolbar from "@/components/RightToolbar";
 import TableColumnSettingDialog from "@/components/TableColumnSettingDialog";
 import { createTableColumnSettingsMixin } from "@/mixins/tableColumnSettings";
+import { saveUserUiConfig } from "@/api/system/userUiConfig";
 
 function createDefaultSecondQueryColumns() {
   return [
@@ -456,8 +466,9 @@ function createDefaultSecondQueryColumns() {
     { key: 1, label: "产品名称", visible: true, width: 185, align: "center", sortable: true },
     { key: 2, label: "仓库", visible: true, width: 130, align: "center", sortable: true },
     { key: 3, label: "供应商", visible: true, width: 200, align: "center", sortable: true },
-    { key: 4, label: "型号", visible: true, width: 100, align: "center", sortable: true },
+    // 规格在型号前
     { key: 5, label: "规格", visible: true, width: 110, align: "center", sortable: true },
+    { key: 4, label: "型号", visible: true, width: 100, align: "center", sortable: true },
     { key: 6, label: "单位", visible: true, width: 100, align: "center", sortable: true },
     { key: 7, label: "生产厂家", visible: true, width: 120, align: "center", sortable: false },
     { key: 8, label: "单价", visible: true, width: 130, align: "center", sortable: true },
@@ -479,7 +490,8 @@ export default {
     createTableColumnSettingsMixin({
       createDefaultColumns: createDefaultSecondQueryColumns,
       configKey: "in_warehouse_second_query_columns",
-      tableRef: "rthSummaryTable"
+      tableRef: "rthSummaryTable",
+      initMode: "persist"
     })
   ],
   data() {
@@ -631,6 +643,7 @@ export default {
     this.moreSearchTypes = this.loadMoreSearchDefaults();
     this.onMoreSearchTypesChange(this.moreSearchTypes);
     this.loadUserColumnConfig().finally(() => {
+      this.ensureSpeciBeforeModel();
       this.getList();
     });
   },
@@ -649,6 +662,69 @@ export default {
     window.removeEventListener('resize', this.updateTableHeight);
   },
   methods: {
+    /** 规格列固定排在型号列前面 */
+    ensureSpeciBeforeModel() {
+      const order =
+        this.columnOrder && this.columnOrder.length
+          ? this.columnOrder.slice()
+          : (this.columns || []).map(c => c.key);
+      const iModel = order.findIndex(k => String(k) === "4");
+      const iSpeci = order.findIndex(k => String(k) === "5");
+      if (iModel < 0 || iSpeci < 0 || iSpeci < iModel) return;
+      const [speci] = order.splice(iSpeci, 1);
+      const newModel = order.findIndex(k => String(k) === "4");
+      order.splice(newModel, 0, speci);
+      this.columnOrder = order;
+      this.refreshTableColumns();
+    },
+    onDetailHeaderDragend(newWidth, _oldWidth, column) {
+      if (!column || column.type === "selection" || column.type === "index") return;
+      const label = column.label != null ? String(column.label) : "";
+      if (!label) return;
+      const col = (this.columns || []).find(c => c && String(c.label) === label);
+      if (!col) return;
+      const w = Number(newWidth);
+      if (!Number.isFinite(w) || w < 40) return;
+      col.width = Math.min(800, Math.round(w));
+    },
+    /** 初始化：保留当前列间距与位置 */
+    initColumnConfig() {
+      if (typeof this.syncColumnWidthsFromTable === "function") {
+        this.syncColumnWidthsFromTable();
+      }
+      this.ensureSpeciBeforeModel();
+      const hiddenKeys = (this.columns || []).filter(c => !c.visible).map(c => c.key);
+      const widths = {};
+      const aligns = {};
+      const sortables = {};
+      (this.columns || []).forEach(c => {
+        widths[String(c.key)] = Number(c.width) || 120;
+        aligns[String(c.key)] = c.align || "center";
+        sortables[String(c.key)] = !!c.sortable;
+      });
+      const orderKeys =
+        this.columnOrder && this.columnOrder.length
+          ? this.columnOrder.slice()
+          : (this.columns || []).map(c => c.key);
+      saveUserUiConfig({
+        configKey: this.columnConfigKey,
+        configValue: JSON.stringify({
+          hiddenKeys,
+          widths,
+          aligns,
+          sortables,
+          orderKeys
+        })
+      })
+        .then(() => {
+          this.$modal.msgSuccess("已保留当前列间距与位置");
+          this.refreshTableColumns();
+        })
+        .catch(() => {
+          this.$modal.msgSuccess("已保留当前列间距与位置（本地）");
+          this.refreshTableColumns();
+        });
+    },
     updateTableHeight() {
       this.$nextTick(() => {
         const panel = this.$refs.tablePanel;
@@ -1082,6 +1158,11 @@ export default {
   color: #f56c6c !important;
   font-weight: 600;
 }
+html body .app-container.first-inventory-page .pagination-wrapper .pagination-summary .summary-amt,
+.first-inventory-page .pagination-wrapper .pagination-summary .summary-amt {
+  color: #f56c6c !important;
+  font-weight: 600;
+}
 .first-inventory-page .pagination-wrapper .pagination-container {
   position: relative !important;
   height: auto !important;
@@ -1167,6 +1248,7 @@ export default {
   padding-bottom: 0 !important;
   height: 42px !important;
   box-sizing: border-box !important;
+  overflow: hidden !important;
 }
 .first-inventory-page .rth-summary-main-table .el-table__body td.el-table__cell > .cell {
   height: 42px !important;
@@ -1174,6 +1256,18 @@ export default {
   display: flex !important;
   align-items: center !important;
   box-sizing: border-box !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+.first-inventory-page .rth-summary-main-table .el-table__body td.el-table__cell > .cell > * {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
 }
 .first-inventory-page .rth-summary-main-table .el-table__header-wrapper th .cell,
 .first-inventory-page .rth-summary-main-table .el-table__fixed-header-wrapper th .cell,
@@ -1181,6 +1275,19 @@ export default {
 .first-inventory-page .rth-summary-main-table .el-table__fixed-body-wrapper td.el-table__cell > .cell {
   padding-left: 6px !important;
   padding-right: 6px !important;
+}
+/* 产品名称/单价/数量/金额 表头 #513AEF */
+html body .app-container.first-inventory-page .rth-summary-main-table.el-table th.list-th-accent,
+html body .app-container.first-inventory-page .rth-summary-main-table.el-table th.list-th-accent.el-table__cell,
+html body .app-container.first-inventory-page .rth-summary-main-table.el-table th.list-th-accent > .cell,
+html body .app-container.first-inventory-page .rth-summary-main-table .el-table__header-wrapper th.list-th-accent,
+html body .app-container.first-inventory-page .rth-summary-main-table .el-table__header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.first-inventory-page .rth-summary-main-table .el-table__header-wrapper th.list-th-accent > .cell,
+html body .app-container.first-inventory-page .rth-summary-main-table .el-table__header-wrapper th.list-th-accent .cell,
+html body .app-container.first-inventory-page .rth-summary-main-table .el-table__fixed-header-wrapper th.list-th-accent,
+html body .app-container.first-inventory-page .rth-summary-main-table .el-table__fixed-header-wrapper th.list-th-accent > .cell,
+html body .app-container.first-inventory-page .rth-summary-main-table .el-table__fixed-header-wrapper th.list-th-accent .cell {
+  color: #513AEF !important;
 }
 .first-inventory-page .rth-summary-main-table .el-table__body tr:hover > td {
   background-color: #D6EBFF !important;

@@ -219,12 +219,13 @@
       :row-class-name="ctkSummaryRowClassName"
       @selection-change="handleSelectionChange"
       @row-dblclick="handleSummaryRowDblclick"
+      @header-dragend="onDetailHeaderDragend"
       :height="tableHeight"
       border
       stripe
     >
       <el-table-column type="selection" width="55" align="center" header-align="center" class-name="ctk-select-col col-serial-center" />
-      <el-table-column label="序号" width="80" align="center" header-align="center" class-name="col-serial-center" show-overflow-tooltip resizable>
+      <el-table-column label="序号" width="55" align="center" header-align="center" class-name="col-serial-center" show-overflow-tooltip resizable>
         <template slot-scope="scope">
           <span class="col-serial-center-text">{{ (queryParams.pageNum - 1) * queryParams.pageSize + scope.$index + 1 }}</span>
         </template>
@@ -235,6 +236,8 @@
           :key="'tc-' + tableColumnEpoch + '-0'"
           label="仓库"
           prop="warehouseName"
+          label-class-name="list-th-accent"
+          header-cell-class-name="list-th-accent"
           show-overflow-tooltip
           resizable
           :class-name="(item.col.align || 'left') === 'left' ? 'ctk-col-left' : ''"
@@ -262,6 +265,8 @@
           :key="'tc-' + tableColumnEpoch + '-2'"
           label="产品名称"
           prop="materialName"
+          label-class-name="list-th-accent"
+          header-cell-class-name="list-th-accent"
           show-overflow-tooltip
           resizable
           :class-name="(item.col.align || 'left') === 'left' ? 'ctk-col-left' : ''"
@@ -350,6 +355,8 @@
           :key="'tc-' + tableColumnEpoch + '-8'"
           label="价格"
           prop="unitPrice"
+          label-class-name="list-th-accent"
+          header-cell-class-name="list-th-accent"
           show-overflow-tooltip
           resizable
           :sortable="!!item.col.sortable"
@@ -368,6 +375,8 @@
           :key="'tc-' + tableColumnEpoch + '-9'"
           label="数量"
           prop="materialQty"
+          label-class-name="list-th-accent"
+          header-cell-class-name="list-th-accent"
           show-overflow-tooltip
           resizable
           :sortable="!!item.col.sortable"
@@ -386,6 +395,8 @@
           :key="'tc-' + tableColumnEpoch + '-10'"
           label="金额"
           prop="materialAmt"
+          label-class-name="list-th-accent"
+          header-cell-class-name="list-th-accent"
           show-overflow-tooltip
           resizable
           :sortable="!!item.col.sortable"
@@ -510,7 +521,7 @@
 
     <div class="pagination-wrapper">
       <div class="pagination-summary">
-        <span class="summary-label">合计：</span>总数量: <span class="summary-num">{{ totalInfo.totalQty != null ? totalInfo.totalQty : 0 }}</span>，总金额: <span class="summary-num">{{ (totalInfo.totalAmt != null ? totalInfo.totalAmt : 0) | formatCurrency }}</span>，当前页数量: <span class="summary-num">{{ pageTotalQty }}</span>，当前页金额: <span class="summary-num">{{ pageTotalAmtFormatted }}</span>
+        <span class="summary-label">合计：</span>总数量: <span class="summary-num">{{ totalInfo.totalQty != null ? totalInfo.totalQty : 0 }}</span>，总金额: <span class="summary-amt">{{ (totalInfo.totalAmt != null ? totalInfo.totalAmt : 0) | formatCurrency }}</span>，当前页数量: <span class="summary-num">{{ pageTotalQty }}</span>，当前页金额: <span class="summary-amt">{{ pageTotalAmtFormatted }}</span>
       </div>
       <div class="pagination-container">
         <el-pagination
@@ -545,14 +556,16 @@ import SelectWarehouseCategoryLow from '@/components/SelectModel/SelectWarehouse
 import RightToolbar from "@/components/RightToolbar";
 import TableColumnSettingDialog from "@/components/TableColumnSettingDialog";
 import { createTableColumnSettingsMixin } from "@/mixins/tableColumnSettings";
+import { saveUserUiConfig } from "@/api/system/userUiConfig";
 
 function createDefaultSecondOutQueryColumns() {
   return [
     { key: 0, label: "仓库", visible: true, width: 130, align: "left", sortable: false },
     { key: 1, label: "产品编码", visible: true, width: 145, align: "left", sortable: true },
     { key: 2, label: "产品名称", visible: true, width: 185, align: "left", sortable: true },
-    { key: 3, label: "型号", visible: true, width: 100, align: "left", sortable: true },
+    // 规格在型号前
     { key: 4, label: "规格", visible: true, width: 110, align: "left", sortable: true },
+    { key: 3, label: "型号", visible: true, width: 100, align: "left", sortable: true },
     { key: 5, label: "单位", visible: true, width: 100, align: "left", sortable: true },
     { key: 6, label: "生产厂家", visible: true, width: 180, align: "left", sortable: true },
     { key: 7, label: "供应商", visible: true, width: 200, align: "left", sortable: true },
@@ -577,7 +590,8 @@ export default {
     createTableColumnSettingsMixin({
       createDefaultColumns: createDefaultSecondOutQueryColumns,
       configKey: "out_warehouse_second_query_columns",
-      tableRef: "ctkSummaryTable"
+      tableRef: "ctkSummaryTable",
+      initMode: "persist"
     })
   ],
   data() {
@@ -703,7 +717,9 @@ export default {
   created() {
     this.moreSearchTypes = this.loadMoreSearchDefaults();
     this.onMoreSearchTypesChange(this.moreSearchTypes);
-    this.loadUserColumnConfig();
+    Promise.resolve(this.loadUserColumnConfig()).finally(() => {
+      this.ensureSpeciBeforeModel();
+    });
     // 汇总表在父组件切换到此 tab 时再加载（见 index.vue handleTabClick），避免与明细表同时请求
   },
   mounted() {
@@ -720,6 +736,69 @@ export default {
     window.removeEventListener('resize', this.updateTableHeight);
   },
   methods: {
+    /** 规格列固定排在型号列前面 */
+    ensureSpeciBeforeModel() {
+      const order =
+        this.columnOrder && this.columnOrder.length
+          ? this.columnOrder.slice()
+          : (this.columns || []).map(c => c.key);
+      const iModel = order.findIndex(k => String(k) === "3");
+      const iSpeci = order.findIndex(k => String(k) === "4");
+      if (iModel < 0 || iSpeci < 0 || iSpeci < iModel) return;
+      const [speci] = order.splice(iSpeci, 1);
+      const newModel = order.findIndex(k => String(k) === "3");
+      order.splice(newModel, 0, speci);
+      this.columnOrder = order;
+      this.refreshTableColumns();
+    },
+    onDetailHeaderDragend(newWidth, _oldWidth, column) {
+      if (!column || column.type === "selection" || column.type === "index") return;
+      const label = column.label != null ? String(column.label) : "";
+      if (!label) return;
+      const col = (this.columns || []).find(c => c && String(c.label) === label);
+      if (!col) return;
+      const w = Number(newWidth);
+      if (!Number.isFinite(w) || w < 40) return;
+      col.width = Math.min(800, Math.round(w));
+    },
+    /** 初始化：保留当前列间距与位置 */
+    initColumnConfig() {
+      if (typeof this.syncColumnWidthsFromTable === "function") {
+        this.syncColumnWidthsFromTable();
+      }
+      this.ensureSpeciBeforeModel();
+      const hiddenKeys = (this.columns || []).filter(c => !c.visible).map(c => c.key);
+      const widths = {};
+      const aligns = {};
+      const sortables = {};
+      (this.columns || []).forEach(c => {
+        widths[String(c.key)] = Number(c.width) || 120;
+        aligns[String(c.key)] = c.align || "center";
+        sortables[String(c.key)] = !!c.sortable;
+      });
+      const orderKeys =
+        this.columnOrder && this.columnOrder.length
+          ? this.columnOrder.slice()
+          : (this.columns || []).map(c => c.key);
+      saveUserUiConfig({
+        configKey: this.columnConfigKey,
+        configValue: JSON.stringify({
+          hiddenKeys,
+          widths,
+          aligns,
+          sortables,
+          orderKeys
+        })
+      })
+        .then(() => {
+          this.$modal.msgSuccess("已保留当前列间距与位置");
+          this.refreshTableColumns();
+        })
+        .catch(() => {
+          this.$modal.msgSuccess("已保留当前列间距与位置（本地）");
+          this.refreshTableColumns();
+        });
+    },
     updateTableHeight() {
       this.$nextTick(() => {
         const panel = this.$refs.tablePanel;
@@ -1763,6 +1842,11 @@ export default {
   color: #f56c6c !important;
   font-weight: 600;
 }
+html body .app-container.first-inventory-page .pagination-wrapper .pagination-summary .summary-amt,
+.first-inventory-page .pagination-wrapper .pagination-summary .summary-amt {
+  color: #f56c6c !important;
+  font-weight: 600;
+}
 .first-inventory-page .pagination-wrapper .pagination-container {
   position: relative !important;
   height: auto !important;
@@ -1812,7 +1896,7 @@ export default {
   background-color: #f1f5f9 !important;
   color: #334155 !important;
   font-size: 13px !important;
-  font-weight: 600 !important;
+  font-weight: 700 !important;
   letter-spacing: 0.02em;
   border-right-color: #e2e8f0 !important;
   border-bottom-color: #e2e8f0 !important;
@@ -1833,6 +1917,7 @@ export default {
   box-sizing: border-box !important;
   padding-left: 6px !important;
   padding-right: 6px !important;
+  font-weight: 700 !important;
 }
 /* 明细行高与表头一致（42px） */
 .first-inventory-page .ctk-summary-main-table .el-table__body td.el-table__cell {
@@ -1840,6 +1925,7 @@ export default {
   padding-bottom: 0 !important;
   height: 42px !important;
   box-sizing: border-box !important;
+  overflow: hidden !important;
 }
 .first-inventory-page .ctk-summary-main-table .el-table__body td.el-table__cell > .cell {
   height: 42px !important;
@@ -1849,6 +1935,31 @@ export default {
   box-sizing: border-box !important;
   padding-left: 6px !important;
   padding-right: 6px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+.first-inventory-page .ctk-summary-main-table .el-table__body td.el-table__cell > .cell > * {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+/* 仓库/产品名称/价格/数量/金额 表头 #513AEF */
+html body .app-container.first-inventory-page .ctk-summary-main-table.el-table th.list-th-accent,
+html body .app-container.first-inventory-page .ctk-summary-main-table.el-table th.list-th-accent.el-table__cell,
+html body .app-container.first-inventory-page .ctk-summary-main-table.el-table th.list-th-accent > .cell,
+html body .app-container.first-inventory-page .ctk-summary-main-table .el-table__header-wrapper th.list-th-accent,
+html body .app-container.first-inventory-page .ctk-summary-main-table .el-table__header-wrapper th.list-th-accent.el-table__cell,
+html body .app-container.first-inventory-page .ctk-summary-main-table .el-table__header-wrapper th.list-th-accent > .cell,
+html body .app-container.first-inventory-page .ctk-summary-main-table .el-table__header-wrapper th.list-th-accent .cell,
+html body .app-container.first-inventory-page .ctk-summary-main-table .el-table__fixed-header-wrapper th.list-th-accent,
+html body .app-container.first-inventory-page .ctk-summary-main-table .el-table__fixed-header-wrapper th.list-th-accent > .cell,
+html body .app-container.first-inventory-page .ctk-summary-main-table .el-table__fixed-header-wrapper th.list-th-accent .cell {
+  color: #513AEF !important;
 }
 .first-inventory-page .ctk-summary-main-table th.ctk-col-left .cell {
   text-align: center !important;

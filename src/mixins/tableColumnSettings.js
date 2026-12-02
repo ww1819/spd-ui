@@ -6,14 +6,33 @@ import { getUserUiConfig, saveUserUiConfig } from "@/api/system/userUiConfig";
  * @param {() => Array} options.createDefaultColumns 默认列工厂
  * @param {string} options.configKey 用户 UI 配置键
  * @param {string} [options.tableRef='table'] 表格 ref，用于 doLayout
+ * @param {'reset'|'persist'} [options.initMode='reset'] 初始化：reset=恢复系统默认；persist=固化当前列宽/排序等
  */
 export function createTableColumnSettingsMixin(options) {
   const createDefaultColumns = options.createDefaultColumns;
   const configKey = options.configKey;
   const tableRef = options.tableRef || "table";
+  const initMode = options.initMode === "persist" ? "persist" : "reset";
 
   function createDefaultColumnOrder() {
     return createDefaultColumns().map(c => c.key);
+  }
+
+  function buildColumnConfigPayload(vm) {
+    const hiddenKeys = vm.columns.filter(c => !c.visible).map(c => c.key);
+    const widths = {};
+    const aligns = {};
+    const sortables = {};
+    vm.columns.forEach(c => {
+      widths[String(c.key)] = Number(c.width) || 120;
+      aligns[String(c.key)] = c.align || "center";
+      sortables[String(c.key)] = !!c.sortable;
+    });
+    const orderKeys =
+      vm.columnOrder && vm.columnOrder.length
+        ? vm.columnOrder.slice()
+        : createDefaultColumnOrder();
+    return { hiddenKeys, widths, aligns, sortables, orderKeys };
   }
 
   return {
@@ -197,28 +216,10 @@ export function createTableColumnSettingsMixin(options) {
           .catch(() => {});
       },
       saveColumnConfig() {
-        const hiddenKeys = this.columns.filter(c => !c.visible).map(c => c.key);
-        const widths = {};
-        const aligns = {};
-        const sortables = {};
-        this.columns.forEach(c => {
-          widths[String(c.key)] = Number(c.width) || 120;
-          aligns[String(c.key)] = c.align || "center";
-          sortables[String(c.key)] = !!c.sortable;
-        });
-        const orderKeys =
-          this.columnOrder && this.columnOrder.length
-            ? this.columnOrder.slice()
-            : createDefaultColumnOrder();
+        this.syncColumnWidthsFromTable();
         saveUserUiConfig({
           configKey: this.columnConfigKey,
-          configValue: JSON.stringify({
-            hiddenKeys,
-            widths,
-            aligns,
-            sortables,
-            orderKeys
-          })
+          configValue: JSON.stringify(buildColumnConfigPayload(this))
         })
           .then(() => {
             this.$modal.msgSuccess("保存成功");
@@ -242,7 +243,45 @@ export function createTableColumnSettingsMixin(options) {
             }
           });
       },
+      /** 将表格拖拽后的实际列宽同步回 columns（初始化/保存前调用） */
+      syncColumnWidthsFromTable() {
+        const t = this.$refs[tableRef];
+        const cols = t && t.columns;
+        if (!cols || !cols.length || !this.columns || !this.columns.length) return;
+        const byLabel = {};
+        this.columns.forEach(c => {
+          if (c && c.label) byLabel[String(c.label)] = c;
+        });
+        cols.forEach(tc => {
+          if (!tc || tc.type === "selection" || tc.type === "index") return;
+          const label = tc.label != null ? String(tc.label) : "";
+          const target = label ? byLabel[label] : null;
+          if (!target) return;
+          const w = Number(tc.realWidth || tc.width);
+          if (Number.isFinite(w) && w >= 40) {
+            target.width = Math.min(800, Math.round(w));
+          }
+        });
+      },
       initColumnConfig() {
+        if (initMode === "persist") {
+          // 保留当前列间距（列宽）与位置（顺序），写入账号配置；不回退系统默认
+          this.syncColumnWidthsFromTable();
+          const payload = buildColumnConfigPayload(this);
+          saveUserUiConfig({
+            configKey: this.columnConfigKey,
+            configValue: JSON.stringify(payload)
+          })
+            .then(() => {
+              this.$modal.msgSuccess("已保留当前列间距与位置");
+              this.refreshTableColumns();
+            })
+            .catch(() => {
+              this.$modal.msgSuccess("已保留当前列间距与位置（本地）");
+              this.refreshTableColumns();
+            });
+          return;
+        }
         this.columns = createDefaultColumns();
         this.columnOrder = createDefaultColumnOrder();
         this.columnActiveKey = null;
@@ -252,12 +291,10 @@ export function createTableColumnSettingsMixin(options) {
           configValue: ""
         })
           .then(() => {
-            this.$modal.msgSuccess("已初始化为系统默认");
-            this.columnDialogVisible = false;
+            this.$modal.msgSuccess("已初始化为当前列间距默认配置");
           })
           .catch(() => {
-            this.$modal.msgSuccess("已初始化为系统默认（本地）");
-            this.columnDialogVisible = false;
+            this.$modal.msgSuccess("已初始化为当前列间距默认配置（本地）");
           });
       }
     }

@@ -1033,7 +1033,7 @@ export default {
   background-color: #f1f5f9 !important;
   color: #334155 !important;
   font-size: 13px !important;
-  font-weight: 600 !important;
+  font-weight: 700 !important;
   letter-spacing: 0.02em;
   border-right-color: #e2e8f0 !important;
   border-bottom-color: #e2e8f0 !important;
@@ -1054,6 +1054,7 @@ export default {
   box-sizing: border-box !important;
   padding-left: 6px !important;
   padding-right: 6px !important;
+  font-weight: 700 !important;
 }
 .first-inventory-page .ctk-supplier-summary-main-table .el-table__body td.el-table__cell {
   padding-top: 0 !important;
