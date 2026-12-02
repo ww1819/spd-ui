@@ -1087,7 +1087,8 @@ export default {
   background: #909399 !important;
 }
 
-::v-deep .local-modal-mask{
+/* 供应商弹窗：右侧抽屉 */
+::v-deep .local-modal-mask.supplier-drawer-mask{
   position: absolute;
   left: 0;
   top: 0;
@@ -1095,29 +1096,29 @@ export default {
   bottom: 0;
   width: 100%;
   height: 100%;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(0, 0, 0, 0.35);
   z-index: 2000;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: stretch;
+  justify-content: flex-end;
   margin: 0;
   padding: 0;
 }
 
-/* 对齐产品档案维护弹窗：通栏头 + Tab + 底栏 */
-::v-deep .local-modal-content.supplier-modal-content{
+::v-deep .local-modal-content.supplier-modal-content.supplier-drawer-panel{
   background: #fff;
-  border-radius: 8px;
-  width: min(1440px, calc(100vw - 48px)) !important;
-  max-width: 1440px !important;
-  min-width: 960px !important;
-  height: calc(100vh - 64px);
-  max-height: calc(100vh - 64px);
+  border-radius: 0;
+  width: min(920px, 72vw) !important;
+  max-width: 920px !important;
+  min-width: 640px !important;
+  height: 100% !important;
+  max-height: 100% !important;
   min-height: 0;
   display: flex;
   flex-direction: column;
   padding: 0;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
+  margin: 0;
+  box-shadow: -8px 0 28px rgba(15, 23, 42, 0.18);
   overflow: hidden;
 }
 
@@ -1142,7 +1143,7 @@ export default {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  background: #F5F7FA;
+  background: #fff;
 }
 
 .supplier-type-container {

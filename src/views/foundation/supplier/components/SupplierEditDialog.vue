@@ -1,23 +1,17 @@
 <template>
   <!-- 方案 A：v-show 关窗瞬时隐藏；布局参考产品档案维护（基础信息 / 合同信息 Tab） -->
-  <div v-show="open" class="local-modal-mask">
-    <div class="local-modal-content supplier-modal-content">
+  <div v-show="open" class="local-modal-mask supplier-drawer-mask">
+    <div class="local-modal-content supplier-modal-content supplier-drawer-panel">
       <div class="modal-header supplier-modal-header">
         <div class="modal-title">{{ title }}</div>
-        <i class="el-icon-close supplier-modal-x" @click="cancel" />
+        <el-button size="small" class="close-btn" @click="cancel">关闭</el-button>
       </div>
 
       <el-tabs v-model="activeTab" class="supplier-detail-tabs" @tab-click="onTabClick">
         <el-tab-pane name="form">
           <span slot="label"><span class="supplier-tab-label">基础信息</span></span>
           <div class="supplier-tab-pane-body">
-            <el-form ref="form" :model="form" :rules="rules" label-width="100px" class="supplier-form-grid">
-              <div class="supplier-detail-card">
-                <div class="supplier-detail-card__header">
-                  <i class="el-icon-document" />
-                  <span>基础档案</span>
-                </div>
-                <div class="supplier-detail-card__body">
+            <el-form ref="form" :model="form" :rules="rules" label-width="100px" size="small" class="supplier-form-grid">
                   <el-row :gutter="16">
                     <el-col :span="6">
                       <el-form-item label="供应商编码" prop="code">
@@ -171,29 +165,21 @@
                       </el-form-item>
                     </el-col>
                   </el-row>
-                </div>
-              </div>
 
-              <div class="supplier-detail-card">
-                <div class="supplier-detail-card__header">
-                  <i class="el-icon-s-grid" />
-                  <span>供应商类型</span>
-                </div>
-                <div class="supplier-detail-card__body">
-                  <div class="supplier-type-container">
-                    <el-form-item label="供应商类型：" prop="supplierType" label-width="100px">
-                      <div class="supplier-type-buttons">
-                        <span
-                          v-for="type in supplierTypeOptions"
-                          :key="type.value"
-                          :class="['supplier-type-btn', { 'active': form.supplierTypeList && form.supplierTypeList.includes(type.value) }]"
-                          @click="toggleSupplierType(type.value)"
-                        >{{ type.label }}</span>
-                      </div>
-                    </el-form-item>
-                  </div>
-                </div>
-              </div>
+                  <el-row :gutter="16">
+                    <el-col :span="24">
+                      <el-form-item label="供应商类型" prop="supplierType">
+                        <div class="supplier-type-buttons">
+                          <span
+                            v-for="type in supplierTypeOptions"
+                            :key="type.value"
+                            :class="['supplier-type-btn', { 'active': form.supplierTypeList && form.supplierTypeList.includes(type.value) }]"
+                            @click="toggleSupplierType(type.value)"
+                          >{{ type.label }}</span>
+                        </div>
+                      </el-form-item>
+                    </el-col>
+                  </el-row>
             </el-form>
           </div>
         </el-tab-pane>
@@ -201,12 +187,6 @@
         <el-tab-pane name="contract">
           <span slot="label"><span class="supplier-tab-label">合同信息</span></span>
           <div class="supplier-tab-pane-body">
-            <div class="supplier-detail-card">
-              <div class="supplier-detail-card__header">
-                <i class="el-icon-tickets" />
-                <span>合同信息</span>
-              </div>
-              <div class="supplier-detail-card__body">
                 <div v-if="!form || !form.id" class="supplier-contract-empty">
                   请先保存供应商后再查看合同信息
                 </div>
@@ -244,8 +224,6 @@
                     暂无合同数据
                   </div>
                 </template>
-              </div>
-            </div>
           </div>
         </el-tab-pane>
       </el-tabs>
@@ -341,9 +319,9 @@ export default {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 10px 16px;
+  padding: 6px 12px;
   background: var(--spd-side-theme, #2563EB);
-  min-height: 44px;
+  min-height: 40px;
   flex-shrink: 0;
 }
 
@@ -354,16 +332,21 @@ export default {
   line-height: 1.4;
 }
 
-.supplier-modal-x {
-  font-size: 16px;
-  color: var(--spd-side-theme-on, #fff);
-  opacity: 0.85;
-  cursor: pointer;
-  padding: 4px;
-  line-height: 1;
+.supplier-modal-header .close-btn,
+.supplier-modal-header .close-btn >>> span {
+  border: none !important;
+  background: transparent !important;
+  color: #fff !important;
+  opacity: 0.95;
 }
 
-.supplier-modal-x:hover {
+.supplier-modal-header .close-btn:hover,
+.supplier-modal-header .close-btn:focus,
+.supplier-modal-header .close-btn:hover >>> span,
+.supplier-modal-header .close-btn:focus >>> span {
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
   opacity: 1;
 }
 
@@ -373,7 +356,7 @@ export default {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: #F5F7FA;
+  background: #fff;
 }
 
 .supplier-detail-tabs >>> .el-tabs__header {
@@ -419,51 +402,65 @@ export default {
   overflow-y: auto;
   overflow-x: hidden;
   padding: 0;
-  background: #F5F7FA;
+  background: #fff;
 }
 
 .supplier-tab-pane-body {
-  padding: 8px 16px 12px;
-}
-
-.supplier-detail-card {
+  padding: 12px 16px 8px;
   background: #fff;
-  border-radius: 6px;
-  margin-bottom: 8px;
-  border: 1px solid #E5E6EB;
-  overflow: hidden;
 }
 
-.supplier-detail-card:last-child {
-  margin-bottom: 0;
+/* 输入框高度对齐列表搜索条件（32px） */
+.supplier-form-grid >>> .el-form-item {
+  margin-bottom: 12px;
 }
 
-.supplier-detail-card__header {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  background: #EFF6FF;
-  border-bottom: 1px solid #E5E6EB;
+.supplier-form-grid >>> .el-form-item__label {
+  line-height: 32px;
+  padding-bottom: 0;
+}
+
+.supplier-form-grid >>> .el-form-item__content {
+  line-height: 32px;
+}
+
+.supplier-form-grid >>> .el-input__inner,
+.supplier-form-grid >>> .el-range-editor.el-input__inner {
+  height: 32px !important;
+  min-height: 32px !important;
+  line-height: 32px !important;
   font-size: 13px;
-  font-weight: 600;
-  color: #334155;
 }
 
-.supplier-detail-card__header i {
-  color: #2563EB;
+.supplier-form-grid >>> .el-input__icon {
+  line-height: 32px !important;
 }
 
-.supplier-detail-card__body {
-  padding: 12px 14px 4px;
+/* 输入框宽度缩短约 1/3（约为原宽度的 2/3） */
+.supplier-form-grid >>> .el-input,
+.supplier-form-grid >>> .el-select,
+.supplier-form-grid >>> .el-date-editor.el-input,
+.supplier-form-grid >>> .el-date-editor.el-input__inner {
+  width: 66% !important;
+  max-width: 200px !important;
 }
 
-.supplier-type-container {
-  background: #fafafa;
-  padding: 12px 16px;
-  border-radius: 4px;
-  border: 1px solid #EBEEF5;
-  margin-bottom: 8px;
+.supplier-form-grid >>> .el-col-12 .el-input,
+.supplier-form-grid >>> .el-col-12 .el-select,
+.supplier-form-grid >>> .el-col-12 .el-date-editor.el-input {
+  width: 66% !important;
+  max-width: 360px !important;
+}
+
+.supplier-form-grid >>> .el-col-24 .el-textarea,
+.supplier-form-grid >>> .el-col-24 .el-input {
+  width: 80% !important;
+  max-width: 640px !important;
+}
+
+.supplier-form-grid >>> .el-textarea__inner {
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .supplier-type-buttons {
@@ -475,7 +472,7 @@ export default {
 
 .supplier-type-btn {
   display: inline-flex;
-  padding: 8px 16px;
+  padding: 0 16px;
   border: 1px solid #DCDFE6;
   border-radius: 4px;
   background: #fff;
