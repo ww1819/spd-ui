@@ -25,7 +25,14 @@
           :class="{ 'is-active': isActive(group.to) }"
           @click="go(group.to)"
         >{{ group.title }}</div>
-        <div v-else class="mega-group-title">{{ group.title }}</div>
+        <div v-else class="mega-group-title">
+          <svg-icon
+            v-if="groupIcon(group)"
+            :icon-class="groupIcon(group)"
+            class="mega-group-icon"
+          />
+          <span class="mega-group-title-text">{{ group.title }}</span>
+        </div>
         <div v-if="group.children && group.children.length" class="mega-links">
           <a
             v-for="(link, li) in group.children"
@@ -43,7 +50,7 @@
 
 <script>
 import { isExternal } from '@/utils/validate'
-import { isActivePath, pathOfTo } from '@/utils/nav-menu'
+import { isActivePath, pathOfTo, resolveMegaGroupIcon } from '@/utils/nav-menu'
 
 export default {
   name: 'MegaMenuPanel',
@@ -125,6 +132,9 @@ export default {
     }
   },
   methods: {
+    groupIcon(group) {
+      return resolveMegaGroupIcon(group)
+    },
     isActive(to) {
       return isActivePath(this.$route.path, to)
     },
@@ -272,6 +282,9 @@ $text: #3a4350;
 }
 
 .mega-group-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 13px;
   font-weight: 650;
   color: $ink;
@@ -279,6 +292,21 @@ $text: #3a4350;
   margin-bottom: 8px;
   padding: 0 0 8px;
   border-bottom: 1px solid rgba(28, 36, 48, 0.08);
+}
+
+.mega-group-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: var(--current-color, #2563eb);
+  fill: currentColor;
+}
+
+.mega-group-title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .mega-group-title--link {

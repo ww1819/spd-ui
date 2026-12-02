@@ -41,7 +41,52 @@ export function menuTitle(item) {
 }
 
 export function menuIcon(item) {
-  return (item && item.meta && item.meta.icon) || ''
+  return normalizeMenuIcon((item && item.meta && item.meta.icon) || '')
+}
+
+/** RuoYi 空图标常为 # / 空串 */
+export function normalizeMenuIcon(icon) {
+  if (icon == null) return ''
+  const s = String(icon).trim()
+  if (!s || s === '#' || s === 'null' || s === 'undefined') return ''
+  return s
+}
+
+/** 京东分栏二级目录标题图标：优先菜单配置，否则按常见目录名兜底 */
+const MEGA_GROUP_ICON_FALLBACK = {
+  入库管理: 'download',
+  出库管理: 'guide',
+  盘点管理: 'form',
+  报损管理: 'bug',
+  库存管理: 'nested',
+  库房管理: 'table',
+  采购管理: 'shopping',
+  订单管理: 'list',
+  采购报表: 'chart',
+  调价管理: 'money',
+  科室领用: 'documentation',
+  科室采购: 'shopping',
+  科室收货: 'clipboard',
+  科室消耗: 'chart',
+  科室盘点: 'form',
+  新品申购: 'edit',
+  基础资料: 'peoples',
+  分类维护: 'tree',
+  监测维护: 'monitor',
+  集采维护: 'list',
+  人员权限: 'peoples',
+  系统管理: 'system',
+  财务管理: 'money',
+  数据中心: 'chart',
+  高值管理: 'skill'
+}
+
+export function resolveMegaGroupIcon(group) {
+  if (!group) return ''
+  const configured = normalizeMenuIcon(group.icon)
+  if (configured) return configured
+  const title = group.title != null ? String(group.title).trim() : ''
+  return MEGA_GROUP_ICON_FALLBACK[title] || 'list'
 }
 
 export function resolveMenuTo(item, basePath) {
