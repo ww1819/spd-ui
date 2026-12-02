@@ -242,6 +242,7 @@
       v-if="editDialogMounted"
       v-show="open"
     />
+    <RefundGoodsApplySupplierDialog v-if="thRefSupplierDialogVisible" />
     <RefundGoodsApplyChangeLogDialog v-if="entryChangeLogDialog.visible" />
     <RefundGoodsApplyJsonDialog v-if="jsonViewer.visible" />
   </div>
@@ -264,6 +265,7 @@ import {createEntriesByDApply} from "@/api/warehouse/outWarehouse";
 import { buildRefundGoodsPrintRowFromDetail } from '@/views/warehouse/print/refundGoodsPrintRow'
 import {STOCK_IN_TEMPLATE} from '@/utils/printData';
 import { DOC_REF_STATUS_OPTIONS } from '@/utils/docRefStatus'
+import { getSupplier } from '@/api/foundation/supplier'
 
 export default {
   name: "RefundGoodsApply",
@@ -272,6 +274,7 @@ export default {
     SelectSupplier,
     SelectWarehouse,
     RefundGoodsApplyEditDialog: () => import('./components/RefundGoodsApplyEditDialog'),
+    RefundGoodsApplySupplierDialog: () => import('./components/RefundGoodsApplySupplierDialog'),
     RefundGoodsApplyChangeLogDialog: () => import('./components/RefundGoodsApplyChangeLogDialog'),
     RefundGoodsApplyJsonDialog: () => import('./components/RefundGoodsApplyJsonDialog')
   },
@@ -285,6 +288,9 @@ export default {
       DialogTkApplyComponentShow: false,
       warehouseValue: "",
       supplierValue: "",
+      thRefSupplierDialogVisible: false,
+      thRefSupplierTempId: null,
+      pendingThRefDraft: null,
       isShow: true,
       // 选中数组
       ids: [],
@@ -1149,13 +1155,174 @@ export default {
       //关闭“弹窗组件”
       this.DialogRkApplyComponentShow = false
     },
+    isDimEmpty(v) {
+      return v === null || v === undefined || v === ''
+        || (typeof v === 'string' && String(v).trim() === '');
+    },
+    dimEquals(a, b) {
+      if (this.isDimEmpty(a) || this.isDimEmpty(b)) return false;
+      return String(a).trim() === String(b).trim();
+    },
+    assertThHeaderMatchSource(sourceRow) {
+      if (!sourceRow) return true;
+      const srcWh = sourceRow.warehouseId;
+      const srcSup = sourceRow.supplerId != null ? sourceRow.supplerId : sourceRow.supplierId;
+      if (!this.isDimEmpty(this.form.warehouseId) && !this.isDimEmpty(srcWh)
+        && !this.dimEquals(this.form.warehouseId, srcWh)) {
+        this.$message.error('所选单据仓库与表头仓库不一致，不能带入');
+        return false;
+      }
+      if (!this.isDimEmpty(this.form.supplerId) && !this.isDimEmpty(srcSup)
+        && !this.dimEquals(this.form.supplerId, srcSup)) {
+        this.$message.error('所选单据供应商与表头供应商不一致，不能带入');
+        return false;
+      }
+      return true;
+    },
+    resolveSupplierIdFromThDraft(data, presetSup, sourceRow) {
+      if (data && !this.isDimEmpty(data.supplerId)) return data.supplerId;
+      if (!this.isDimEmpty(presetSup)) return presetSup;
+      if (sourceRow) {
+        const sid = sourceRow.supplerId != null ? sourceRow.supplerId : sourceRow.supplierId;
+        if (!this.isDimEmpty(sid)) return sid;
+      }
+      const list = (data && data.stkIoBillEntryList) || [];
+      const set = new Set();
+      for (const e of list) {
+        if (!e) continue;
+        const sid = e.supplerId != null ? e.supplerId : e.supplierId;
+        if (!this.isDimEmpty(sid)) set.add(String(sid).trim());
+      }
+      if (set.size === 1) return Array.from(set)[0];
+      if (set.size > 1) return '__MULTI__';
+      return null;
+    },
+    applyThRefDraft(data, opts) {
+      const keepCreater = opts && opts.keepCreater;
+      const keepCreateBy = opts && opts.keepCreateBy;
+      const sourceRow = opts && opts.sourceRow;
+      const supplierId = opts && opts.supplierId;
+      const supplierObj = opts && opts.supplierObj;
+      this.form = data;
+      if (!this.form.createrName && keepCreater) {
+        this.form.createrName = keepCreater;
+      }
+      if (!this.form.createBy && keepCreateBy) {
+        this.form.createBy = keepCreateBy;
+      }
+      if (!this.isDimEmpty(supplierId)) {
+        this.form.supplerId = supplierId;
+      }
+      if (supplierObj) {
+        this.$set(this.form, 'supplier', supplierObj);
+      } else if ((!this.form.supplier || !this.form.supplier.name) && sourceRow && sourceRow.supplier) {
+        this.$set(this.form, 'supplier', sourceRow.supplier);
+      }
+      const entries = data.stkIoBillEntryList || [];
+      if (!this.isDimEmpty(this.form.supplerId)) {
+        const sidStr = String(this.form.supplerId);
+        entries.forEach((e) => {
+          if (e && this.isDimEmpty(e.supplerId) && this.isDimEmpty(e.supplierId)) {
+            e.supplerId = sidStr;
+          }
+        });
+      }
+      this.stkIoBillEntryList = entries;
+      this.form.billStatus = '1';
+      this.form.billType = '301';
+      this.DialogRkApplyComponentShow = false;
+      this.DialogTkApplyComponentShow = false;
+      this.thRefSupplierDialogVisible = false;
+      this.thRefSupplierTempId = null;
+      this.pendingThRefDraft = null;
+    },
+    finishThRefAfterCreate(responseData, ctx) {
+      if (!responseData) return;
+      if (this.isDimEmpty(responseData.warehouseId)) {
+        this.$message.error('所选单据无仓库信息，无法引用生成退货单');
+        return;
+      }
+      const presetWh = ctx.presetWh;
+      const presetSup = ctx.presetSup;
+      if (!this.isDimEmpty(presetWh) && !this.dimEquals(presetWh, responseData.warehouseId)) {
+        this.$message.error('所选单据仓库与表头仓库不一致，不能带入');
+        return;
+      }
+      let supplierId = this.resolveSupplierIdFromThDraft(responseData, presetSup, ctx.sourceRow);
+      if (supplierId === '__MULTI__') {
+        this.$message.error('明细存在多个不同供应商，不能引用生成退货单');
+        return;
+      }
+      if (this.isDimEmpty(supplierId)) {
+        this.pendingThRefDraft = {
+          data: responseData,
+          keepCreater: ctx.keepCreater,
+          keepCreateBy: ctx.keepCreateBy,
+          sourceRow: ctx.sourceRow
+        };
+        this.thRefSupplierTempId = null;
+        this.thRefSupplierDialogVisible = true;
+        return;
+      }
+      if (!this.isDimEmpty(presetSup) && !this.dimEquals(presetSup, supplierId)) {
+        this.$message.error('所选单据供应商与表头供应商不一致，不能带入');
+        return;
+      }
+      this.applyThRefDraft(responseData, {
+        keepCreater: ctx.keepCreater,
+        keepCreateBy: ctx.keepCreateBy,
+        sourceRow: ctx.sourceRow,
+        supplierId
+      });
+    },
+    confirmThRefSupplier() {
+      if (this.isDimEmpty(this.thRefSupplierTempId)) {
+        this.$message.error('请选择供应商');
+        return;
+      }
+      const pending = this.pendingThRefDraft;
+      if (!pending || !pending.data) {
+        this.thRefSupplierDialogVisible = false;
+        return;
+      }
+      const sid = this.thRefSupplierTempId;
+      getSupplier(sid).then((res) => {
+        const supplierObj = res && res.data ? res.data : null;
+        this.applyThRefDraft(pending.data, {
+          keepCreater: pending.keepCreater,
+          keepCreateBy: pending.keepCreateBy,
+          sourceRow: pending.sourceRow,
+          supplierId: sid,
+          supplierObj
+        });
+      }).catch(() => {
+        this.applyThRefDraft(pending.data, {
+          keepCreater: pending.keepCreater,
+          keepCreateBy: pending.keepCreateBy,
+          sourceRow: pending.sourceRow,
+          supplierId: sid
+        });
+      });
+    },
+    cancelThRefSupplierPick() {
+      this.pendingThRefDraft = null;
+      this.thRefSupplierTempId = null;
+      this.thRefSupplierDialogVisible = false;
+    },
+    handleThRefSupplierDialogClose() {
+      if (this.pendingThRefDraft) {
+        this.pendingThRefDraft = null;
+        this.thRefSupplierTempId = null;
+      }
+    },
     refRkApply() {
       if (this.stkIoBillEntryList.length > 0) {
         this.$message({ message: '已有退货明细时不能引用单据', type: 'warning' });
         return;
       }
-      this.DialogRkApplyComponentShow = true;
       this.warehouseValue = this.form.warehouseId;
+      this.supplierValue = this.form.supplerId;
+      this.DialogRkApplyComponentShow = true;
     },
     selectRkApplyData(val) {
       const rows = Array.isArray(val) ? val : (val ? [val] : []);
@@ -1165,29 +1332,19 @@ export default {
         this.$message.warning('请先选择有效的入库单');
         return;
       }
+      if (!this.assertThHeaderMatchSource(first)) return;
 
-      const keepCreater = this.form.createrName;
-      const keepCreateBy = this.form.createBy;
+      const ctx = {
+        presetWh: this.form.warehouseId,
+        presetSup: this.form.supplerId,
+        keepCreater: this.form.createrName,
+        keepCreateBy: this.form.createBy,
+        sourceRow: first
+      };
       createThEntriesByRkApply({ rkApplyId: String(rkApplyId) }).then(response => {
         if (response && response.data) {
-          this.form = response.data;
-          if (!this.form.createrName && keepCreater) {
-            this.form.createrName = keepCreater;
-          }
-          if (!this.form.createBy && keepCreateBy) {
-            this.form.createBy = keepCreateBy;
-          }
-          // 接口未嵌套 supplier 时，用弹窗所选入库单行兜底，避免只读供应商空白
-          if ((!this.form.supplier || !this.form.supplier.name) && first && first.supplier) {
-            this.$set(this.form, 'supplier', first.supplier);
-            if (!this.form.supplerId && (first.supplerId != null && first.supplerId !== '')) {
-              this.form.supplerId = first.supplerId;
-            }
-          }
-          this.stkIoBillEntryList = response.data.stkIoBillEntryList || [];
-          this.form.billStatus = '1';
-          this.form.billType = '301';
           this.DialogRkApplyComponentShow = false;
+          this.finishThRefAfterCreate(response.data, ctx);
         }
       }).catch((err) => {
         const msg = (err && err.message) || (err && err.response && err.response.data && err.response.data.msg) || '';
@@ -1203,38 +1360,31 @@ export default {
         this.$message({ message: '已有退货明细时不能引用单据', type: 'warning' });
         return;
       }
-      this.DialogTkApplyComponentShow = true;
       this.warehouseValue = this.form.warehouseId;
+      this.supplierValue = this.form.supplerId;
+      this.DialogTkApplyComponentShow = true;
     },
     selectTkApplyData(val) {
-      const tkApplyId = Array.isArray(val) ? val[0].id : val.id;
+      const tkFirst = Array.isArray(val) ? val[0] : val;
+      const tkApplyId = tkFirst && tkFirst.id;
       if (!tkApplyId) return;
+      if (!this.assertThHeaderMatchSource(tkFirst)) return;
 
-      const keepCreater = this.form.createrName;
-      const keepCreateBy = this.form.createBy;
+      const ctx = {
+        presetWh: this.form.warehouseId,
+        presetSup: this.form.supplerId,
+        keepCreater: this.form.createrName,
+        keepCreateBy: this.form.createBy,
+        sourceRow: tkFirst
+      };
       createThEntriesByTkApply({ tkApplyId: String(tkApplyId) }).then(response => {
         if (response && response.data) {
-          this.form = response.data;
-          if (!this.form.createrName && keepCreater) {
-            this.form.createrName = keepCreater;
-          }
-          if (!this.form.createBy && keepCreateBy) {
-            this.form.createBy = keepCreateBy;
-          }
-          const tkFirst = Array.isArray(val) ? val[0] : val;
-          if ((!this.form.supplier || !this.form.supplier.name) && tkFirst && tkFirst.supplier) {
-            this.$set(this.form, 'supplier', tkFirst.supplier);
-            if (!this.form.supplerId && (tkFirst.supplerId != null && tkFirst.supplerId !== '')) {
-              this.form.supplerId = tkFirst.supplerId;
-            }
-          }
-          this.stkIoBillEntryList = response.data.stkIoBillEntryList || [];
-          this.form.billStatus = '1';
-          this.form.billType = '301';
           this.DialogTkApplyComponentShow = false;
+          this.finishThRefAfterCreate(response.data, ctx);
         }
-      }).catch(() => {
-        this.$message.error("加载科室退库单明细失败");
+      }).catch((err) => {
+        const msg = (err && err.message) || (err && err.response && err.response.data && err.response.data.msg) || '';
+        this.$message.error(msg ? `加载科室退库单明细失败：${msg}` : '加载科室退库单明细失败');
       });
     }
   }

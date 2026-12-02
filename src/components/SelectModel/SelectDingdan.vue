@@ -40,19 +40,19 @@
             </el-col>
             <el-col class="apply-modal-field apply-modal-field--standard">
               <el-form-item label="仓库" prop="warehouseId">
-                <SelectWarehouse v-model="queryParams.warehouseId" />
+                <SelectWarehouse v-model="queryParams.warehouseId" :value2="warehouseLocked" />
               </el-form-item>
             </el-col>
             <el-col class="apply-modal-field apply-modal-field--standard">
               <el-form-item label="供应商" prop="supplierId">
-                <SelectSupplier v-model="queryParams.supplierId" />
+                <SelectSupplier v-model="queryParams.supplierId" :value2="supplierLocked" />
               </el-form-item>
             </el-col>
           </el-row>
           <el-row :gutter="0" class="apply-modal-form-row apply-modal-row-second" type="flex">
             <el-col class="apply-modal-field apply-modal-field--standard">
               <el-form-item label="科室" prop="departmentId">
-                <SelectDepartment v-model="queryParams.departmentId" />
+                <SelectDepartment v-model="queryParams.departmentId" :value2="departmentLocked" />
               </el-form-item>
             </el-col>
             <el-col class="apply-modal-field apply-modal-field--standard">
@@ -303,6 +303,17 @@ export default {
       }
     }
   },
+  computed: {
+    warehouseLocked() {
+      return this.hasDimValue(this.warehouseValue)
+    },
+    supplierLocked() {
+      return this.hasDimValue(this.supplierValue)
+    },
+    departmentLocked() {
+      return this.hasDimValue(this.departmentValue)
+    }
+  },
   mounted() {
     this.show = this.DialogComponentShow
     this.syncQueryFromProps()
@@ -332,6 +343,9 @@ export default {
     }
   },
   methods: {
+    hasDimValue(v) {
+      return v != null && v !== '' && !(typeof v === 'string' && String(v).trim() === '')
+    },
     syncQueryFromProps() {
       this.queryParams.warehouseId = this.warehouseValue
       this.queryParams.supplierId = this.supplierValue

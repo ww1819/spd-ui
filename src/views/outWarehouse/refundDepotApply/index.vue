@@ -242,12 +242,12 @@
     </div>
     </div>
 
-    <!-- 添加或修改退库对话框 -->
-    <!-- 方案 A：常驻挂载 + v-show，关窗先藏再异步 reset -->
+    <!-- 添加或修改退库对话框：常驻挂载 + v-show -->
     <RefundDepotApplyEditDialog
       v-if="editDialogMounted"
       v-show="open"
     />
+    <RefundDepotApplyDeptDialog v-if="tkRefDeptDialogVisible" />
     <RefundDepotApplyChangeLogDialog v-if="entryChangeLogDialog.visible" />
     <RefundDepotApplyJsonDialog v-if="jsonViewer.visible" />
           </div>
@@ -277,6 +277,7 @@ export default {
     SelectDepartment,
     refundDepotOrderPrint,
     RefundDepotApplyEditDialog: () => import('./components/RefundDepotApplyEditDialog'),
+    RefundDepotApplyDeptDialog: () => import('./components/RefundDepotApplyDeptDialog'),
     RefundDepotApplyChangeLogDialog: () => import('./components/RefundDepotApplyChangeLogDialog'),
     RefundDepotApplyJsonDialog: () => import('./components/RefundDepotApplyJsonDialog')
   },
@@ -289,6 +290,10 @@ export default {
       DialogCkApplyComponentShow: false,
       departmentValue: "",
       warehouseValue: "",
+      tkRefDeptDialogVisible: false,
+      tkRefDeptTempId: null,
+      pendingCkApplyIdForTk: null,
+      pendingTkRefDraft: null,
       isShow: true,
       // 选中数组
       ids: [],
@@ -1208,25 +1213,129 @@ export default {
         ...this.queryParams
       }, `warehouse_${new Date().getTime()}.xlsx`)
     },
+    isDimEmpty(v) {
+      return v === null || v === undefined || v === ''
+        || (typeof v === 'string' && String(v).trim() === '');
+    },
+    applyTkRefDraft(data, opts) {
+      const keepCreater = opts && opts.keepCreater;
+      const keepCreateBy = opts && opts.keepCreateBy;
+      const departmentId = opts && opts.departmentId;
+      this.form = data;
+      if (!this.form.createrName && keepCreater) {
+        this.form.createrName = keepCreater;
+      }
+      if (!this.form.createBy && keepCreateBy) {
+        this.form.createBy = keepCreateBy;
+      }
+      if (!this.isDimEmpty(departmentId)) {
+        this.form.departmentId = departmentId;
+      }
+      this.stkIoBillEntryList = data.stkIoBillEntryList || [];
+      this.form.billStatus = '1';
+      this.form.billType = '401';
+      this.DialogCkApplyComponentShow = false;
+      this.tkRefDeptDialogVisible = false;
+      this.tkRefDeptTempId = null;
+      this.pendingCkApplyIdForTk = null;
+      this.pendingTkRefDraft = null;
+    },
+    finishTkRefAfterCreate(responseData, ctx) {
+      if (!responseData) return;
+      if (this.isDimEmpty(responseData.warehouseId)) {
+        this.$message.error('所选出库单无仓库信息，无法引用生成退库单');
+        return;
+      }
+      if (!this.isDimEmpty(ctx.presetWh) && String(ctx.presetWh) !== String(responseData.warehouseId)) {
+        this.$message.error('所选出库单仓库与表头仓库不一致，不能带入');
+        return;
+      }
+      let deptId = responseData.departmentId;
+      if (!this.isDimEmpty(ctx.presetDept) && !this.isDimEmpty(deptId)
+        && String(ctx.presetDept) !== String(deptId)) {
+        this.$message.error('所选出库单科室与表头科室不一致，不能带入');
+        return;
+      }
+      if (this.isDimEmpty(deptId)) {
+        if (!this.isDimEmpty(ctx.presetDept)) {
+          this.applyTkRefDraft(responseData, {
+            keepCreater: ctx.keepCreater,
+            keepCreateBy: ctx.keepCreateBy,
+            departmentId: ctx.presetDept
+          });
+          return;
+        }
+        this.pendingTkRefDraft = {
+          data: responseData,
+          keepCreater: ctx.keepCreater,
+          keepCreateBy: ctx.keepCreateBy
+        };
+        this.pendingCkApplyIdForTk = ctx.ckApplyId;
+        this.tkRefDeptTempId = null;
+        this.tkRefDeptDialogVisible = true;
+        return;
+      }
+      this.applyTkRefDraft(responseData, {
+        keepCreater: ctx.keepCreater,
+        keepCreateBy: ctx.keepCreateBy,
+        departmentId: deptId
+      });
+    },
+    confirmTkRefDept() {
+      if (this.isDimEmpty(this.tkRefDeptTempId)) {
+        this.$message.error('请选择退库科室');
+        return;
+      }
+      const pending = this.pendingTkRefDraft;
+      if (!pending || !pending.data) {
+        this.tkRefDeptDialogVisible = false;
+        return;
+      }
+      this.applyTkRefDraft(pending.data, {
+        keepCreater: pending.keepCreater,
+        keepCreateBy: pending.keepCreateBy,
+        departmentId: this.tkRefDeptTempId
+      });
+    },
+    cancelTkRefDeptPick() {
+      this.pendingTkRefDraft = null;
+      this.pendingCkApplyIdForTk = null;
+      this.tkRefDeptTempId = null;
+      this.tkRefDeptDialogVisible = false;
+    },
+    handleTkRefDeptDialogClose() {
+      if (this.pendingTkRefDraft) {
+        this.pendingTkRefDraft = null;
+        this.pendingCkApplyIdForTk = null;
+        this.tkRefDeptTempId = null;
+      }
+    },
     selectCkApplyData(val) {
-      const ckApplyId = Array.isArray(val) ? val[0].id : val.id;
+      const ckFirst = Array.isArray(val) ? val[0] : val;
+      const ckApplyId = ckFirst && ckFirst.id;
       if (!ckApplyId) return;
+      if (!this.isDimEmpty(this.form.warehouseId) && !this.isDimEmpty(ckFirst.warehouseId)
+        && String(this.form.warehouseId) !== String(ckFirst.warehouseId)) {
+        this.$message.error('所选出库单仓库与表头仓库不一致，不能带入');
+        return;
+      }
+      if (!this.isDimEmpty(this.form.departmentId) && !this.isDimEmpty(ckFirst.departmentId)
+        && String(this.form.departmentId) !== String(ckFirst.departmentId)) {
+        this.$message.error('所选出库单科室与表头科室不一致，不能带入');
+        return;
+      }
 
-      const keepCreater = this.form.createrName;
-      const keepCreateBy = this.form.createBy;
+      const ctx = {
+        ckApplyId,
+        presetWh: this.form.warehouseId,
+        presetDept: this.form.departmentId,
+        keepCreater: this.form.createrName,
+        keepCreateBy: this.form.createBy
+      };
       createTkEntriesByCkApply({ ckApplyId: String(ckApplyId) }).then(response => {
         if (response && response.data) {
-          this.form = response.data;
-          if (!this.form.createrName && keepCreater) {
-            this.form.createrName = keepCreater;
-          }
-          if (!this.form.createBy && keepCreateBy) {
-            this.form.createBy = keepCreateBy;
-          }
-          this.stkIoBillEntryList = response.data.stkIoBillEntryList || [];
-          this.form.billStatus = '1';
-          this.form.billType = '401';
           this.DialogCkApplyComponentShow = false;
+          this.finishTkRefAfterCreate(response.data, ctx);
         }
       }).catch(() => {
         this.$message.error("加载出库单明细失败");
@@ -1237,9 +1346,9 @@ export default {
         this.$message({ message: '已有退库明细时不能引用单据', type: 'warning' });
         return;
       }
-      this.DialogCkApplyComponentShow = true;
       this.warehouseValue = this.form.warehouseId;
       this.departmentValue = this.form.departmentId;
+      this.DialogCkApplyComponentShow = true;
     }
   }
 };

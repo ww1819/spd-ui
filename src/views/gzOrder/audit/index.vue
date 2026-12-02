@@ -237,6 +237,7 @@
     ></SelectMaterialFilter>
 
     <GzOrderAuditRefAcceptDialog v-if="refAcceptOpen" />
+    <GzOrderAuditRefRefundStockDialog v-if="refRsOpen" />
     <GzOrderAuditDeptDialog v-if="refDeptPickOpen" />
     <GzOrderAuditChangeLogDialog v-if="entryChangeLogDialog.visible" />
     <GzOrderAuditJsonDialog v-if="jsonViewer.visible" />
@@ -248,7 +249,7 @@ import { listOrder, getOrder, delOrder, addOrder, updateOrder, auditOrder, check
 import { assertBillHasActiveEntriesForAudit } from '@/utils/billEntryValidate';
 import { mapSerial } from '@/utils/serialTasks';
 import { listDepotInventory } from "@/api/gz/depotInventory";
-import { listAuditedAcceptance, previewAcceptanceRef } from "@/api/gz/refDoc";
+import { listAuditedAcceptance, previewAcceptanceRef, listAuditedRefundStock, listRefundStockLinesForShip } from "@/api/gz/refDoc";
 import SelectWarehouse from '@/components/SelectModel/SelectWarehouse';
 import SelectMaterialFilter from '@/components/SelectModel/SelectMaterialFilter';
 import { parseTime } from "@/utils/ruoyi";
@@ -268,6 +269,7 @@ export default {
     GzOrderAuditEditDialog: () => import('./components/GzOrderAuditEditDialog'),
     GzOrderAuditPrintDialog: () => import('./components/GzOrderAuditPrintDialog'),
     GzOrderAuditRefAcceptDialog: () => import('./components/GzOrderAuditRefAcceptDialog'),
+    GzOrderAuditRefRefundStockDialog: () => import('./components/GzOrderAuditRefRefundStockDialog'),
     GzOrderAuditDeptDialog: () => import('./components/GzOrderAuditDeptDialog'),
     GzOrderAuditChangeLogDialog: () => import('./components/GzOrderAuditChangeLogDialog'),
     GzOrderAuditJsonDialog: () => import('./components/GzOrderAuditJsonDialog')
@@ -349,6 +351,15 @@ export default {
       refDeptPickOpen: false,
       refPendingDepartmentId: null,
       refDeptPickLocked: false,
+      refDeptPickPurpose: 'acceptance',
+      refDeptPickHint: '引用备货单带出明细前，需要先选择出库科室；取消则不增加明细。',
+      refRsOpen: false,
+      refRsTabStatus: '0',
+      refRsList: [],
+      refRsLoading: false,
+      refPickRefundStockId: null,
+      refPickRefundStockNo: null,
+      refPickRefundStock: null,
       // 查询参数
       queryParams: {
         pageNum: 1,
@@ -419,7 +430,8 @@ export default {
         : v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     },
     refMode() {
-      return !!(this.form && this.form.refAcceptanceId);
+      if (this.form && this.form.refAcceptanceId) return true;
+      return (this.gzOrderEntryList || []).some(e => e && (e.refSrcAcceptanceId || e.refSrcRefundStockId));
     },
     headerWhDeptLocked() {
       return !this.action || this.isAuditedForm || this.refMode
@@ -433,7 +445,7 @@ export default {
     },
     refAcceptDisabledTip() {
       if (!this.form || !this.form.warehouseId) return '请先选择出库仓库';
-      if (this.form.refAcceptanceId) return '已绑定验收单，不可再次引用';
+      if (this.form.refAcceptanceId) return '已绑定备货单，不可再次引用';
       if (this.gzOrderEntryList && this.gzOrderEntryList.length > 0) return '已有明细时不可引用，请删除整单后重试';
       return '';
     },
@@ -1459,9 +1471,11 @@ export default {
       if (!this.form.warehouseId) return;
       this.refLoading = true;
       const params = {
-        refWarehouseId: this.form.warehouseId,
-        shipmentRefStatus: parseInt(this.refTabStatus, 10)
+        refWarehouseId: this.form.warehouseId
       };
+      if (this.refTabStatus !== 'all') {
+        params.shipmentRefStatus = parseInt(this.refTabStatus, 10);
+      }
       if (this.form.departmentId) {
         params.applyDepartmentId = this.form.departmentId;
       }
@@ -1472,7 +1486,7 @@ export default {
     },
     openRefAcceptance() {
       if (!this.canOpenRefAcceptance) {
-        this.$message.warning(this.refAcceptDisabledTip || '当前不可引用验收单');
+        this.$message.warning(this.refAcceptDisabledTip || '当前不可引用备货单');
         return;
       }
       this.refPickOrderId = null;
@@ -1483,6 +1497,10 @@ export default {
       this.loadRefAcceptList();
     },
     confirmRefAcceptance() {
+      if (this.refTabStatus === '2') {
+        this.$message.warning('当前页签仅供查阅，不能带入');
+        return;
+      }
       if (!this.refPickOrderId) {
         this.$message.warning('请选择一条验收单');
         return;
@@ -1498,6 +1516,8 @@ export default {
         this.applyRefAcceptanceAfterDeptReady();
         return;
       }
+      this.refDeptPickPurpose = 'acceptance';
+      this.refDeptPickHint = '引用备货单带出明细前，需要先选择出库科室；取消则不增加明细。';
       this.refPendingDepartmentId = null;
       this.refDeptPickLocked = false;
       this.refDeptPickOpen = true;
@@ -1505,6 +1525,12 @@ export default {
     confirmRefDeptPick() {
       if (this.refPendingDepartmentId === null || this.refPendingDepartmentId === undefined || this.refPendingDepartmentId === '') {
         this.$message.warning('请选择科室');
+        return;
+      }
+      if (this.refDeptPickPurpose === 'refundStock') {
+        const deptId = this.refPendingDepartmentId;
+        this.refDeptPickOpen = false;
+        this.applyRefRefundStockAfterDeptReady(deptId);
         return;
       }
       this.form.departmentId = this.refPendingDepartmentId;
@@ -1574,6 +1600,130 @@ export default {
         refSrcAcceptanceNo: r.orderNo || this.refPickOrderNo || '',
         refSrcOrderEntryId: r.orderEntryId != null ? String(r.orderEntryId) : '',
         refSrcBarcodeLineId: r.inhospitalcodeListId != null ? String(r.inhospitalcodeListId) : ''
+      };
+    },
+    onRefRefundStockDialogClose() {
+      this.refDeptPickOpen = false;
+    },
+    onRefRefundStockRowChange(row) {
+      if (!row) return;
+      this.refPickRefundStock = row;
+      this.refPickRefundStockId = row.id;
+      this.refPickRefundStockNo = row.goodsNo;
+    },
+    loadRefRefundStockList() {
+      if (!this.form.warehouseId) return;
+      this.refRsLoading = true;
+      const params = { warehouseId: this.form.warehouseId };
+      if (this.refRsTabStatus !== 'all') {
+        params.shipRefStatus = parseInt(this.refRsTabStatus, 10);
+      }
+      if (this.form.departmentId) {
+        params.departmentId = this.form.departmentId;
+      }
+      listAuditedRefundStock(params).then(res => {
+        this.refRsList = res.data || res.rows || [];
+        this.refRsLoading = false;
+      }).catch(() => { this.refRsLoading = false; });
+    },
+    openRefRefundStock() {
+      if (!this.canOpenRefAcceptance) {
+        this.$message.warning(this.refAcceptDisabledTip || '当前不可引用备货退库单');
+        return;
+      }
+      this.refPickRefundStockId = null;
+      this.refPickRefundStockNo = null;
+      this.refPickRefundStock = null;
+      this.refRsTabStatus = '0';
+      this.refRsOpen = true;
+      this.loadRefRefundStockList();
+    },
+    confirmRefRefundStock() {
+      if (this.refRsTabStatus === '2') {
+        this.$message.warning('当前页签仅供查阅，不能带入');
+        return;
+      }
+      const pick = this.refPickRefundStock;
+      if (!pick || !pick.id) {
+        this.$message.warning('请选择一条退库单');
+        return;
+      }
+      if (this.form.warehouseId && pick.warehouseId && String(this.form.warehouseId) !== String(pick.warehouseId)) {
+        this.$message.warning('退库仓库与表头出库仓库不一致');
+        return;
+      }
+      if (!this.form.warehouseId && !pick.warehouseId) {
+        this.$message.warning('退库单缺少仓库，无法带出库存明细');
+        return;
+      }
+      if (this.form.departmentId && pick.departmentId && String(this.form.departmentId) !== String(pick.departmentId)) {
+        this.$message.warning('退库科室与表头出库科室不一致');
+        return;
+      }
+      this.refDeptPickPurpose = 'refundStock';
+      this.refDeptPickHint = '引用备货退库单后需确认出库科室（已预填退库科室）；取消则不写表头、不带明细。';
+      if (this.form.departmentId) {
+        this.refPendingDepartmentId = this.form.departmentId;
+        this.refDeptPickLocked = true;
+      } else {
+        this.refPendingDepartmentId = pick.departmentId || null;
+        this.refDeptPickLocked = false;
+      }
+      this.refDeptPickOpen = true;
+    },
+    applyRefRefundStockAfterDeptReady(departmentId) {
+      const pick = this.refPickRefundStock || {};
+      const warehouseId = this.form.warehouseId || pick.warehouseId;
+      if (!pick.id || !warehouseId || departmentId === null || departmentId === undefined || departmentId === '') return;
+      listRefundStockLinesForShip(pick.id, warehouseId, this.form.id || undefined).then(res => {
+        const available = res.data || [];
+        if (!available.length) {
+          this.$message.warning('该退库单在当前仓库无可出库明细（无库存或已被其他出库占用）');
+          return;
+        }
+        if (!this.form.warehouseId) {
+          this.form.warehouseId = warehouseId;
+        }
+        this.form.departmentId = departmentId;
+        this.form.refAcceptanceId = null;
+        this.gzOrderEntryList = [];
+        available.forEach(r => this.gzOrderEntryList.push(this.mapRefundStockToOutboundEntry(r, pick)));
+        this.refRsOpen = false;
+        this.$message.success('已带入 ' + available.length + ' 条明细');
+      });
+    },
+    mapRefundStockToOutboundEntry(r, bill) {
+      const m = r.material || {};
+      const qty = r.qty != null ? r.qty : 1;
+      const price = r.price != null ? r.price : 0;
+      let amt = r.amt;
+      if (amt == null && price != null) {
+        amt = this.calcLineAmt(price, qty);
+      }
+      const srcBill = bill || this.refPickRefundStock || {};
+      return {
+        materialId: r.materialId,
+        materialName: m.name || r.materialName || '',
+        speci: m.speci || r.speci || '',
+        model: m.model || r.model || '',
+        qty,
+        price,
+        amt,
+        batchNo: r.batchNo,
+        batchNumber: r.batchNumber,
+        beginTime: r.beginTime,
+        endTime: r.endTime,
+        inHospitalCode: r.inHospitalCode,
+        masterBarcode: r.masterBarcode,
+        secondaryBarcode: r.secondaryBarcode,
+        supplierId: r.supplierId,
+        stockQty: qty,
+        factoryName: (m.fdFactory && m.fdFactory.factoryName) || r.factoryName || '',
+        supplierName: r.supplierName || (m.supplier && m.supplier.name) || '',
+        material: r.material,
+        refSrcRefundStockId: String(srcBill.id != null ? srcBill.id : (r.parenId || '')),
+        refSrcRefundStockNo: srcBill.goodsNo || '',
+        refSrcRefundStockEntryId: r.id != null ? String(r.id) : ''
       };
     },
     /** 新增按钮操作 */

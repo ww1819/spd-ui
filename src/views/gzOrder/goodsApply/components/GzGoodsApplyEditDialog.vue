@@ -86,7 +86,8 @@
                   <span class="apply-modal-detail-title">退货明细信息</span>
                   <template v-if="action">
                     <el-button type="primary" icon="el-icon-plus" size="small" class="spd-btn spd-btn--primary" :disabled="isAuditedForm" @click="checkMaterialBtn">添加</el-button>
-                    <el-button size="small" class="spd-btn spd-btn--secondary" :disabled="isAuditedForm" v-hasPermi="['gz:refDoc:query']" @click="openRefAcceptanceTh">引用验收单</el-button>
+                    <el-button size="small" class="spd-btn spd-btn--secondary" :disabled="isAuditedForm || warehouseSupplierLocked" title="引用备货验收单" v-hasPermi="['gz:refDoc:query']" @click="openRefAcceptanceTh">引用备货单</el-button>
+                    <el-button size="small" class="spd-btn spd-btn--secondary" :disabled="isAuditedForm || warehouseSupplierLocked" title="需先选仓库；未选供应商时确定后退库单再选供应商" v-hasPermi="['gz:refDoc:query']" @click="openRefRefundStockTh">引用备货退库单</el-button>
                     <el-button type="danger" icon="el-icon-delete" size="small" :disabled="isAuditedForm" @click="handleDeleteGzRefundGoodsEntry">删除</el-button>
                     <el-button type="primary" icon="el-icon-check" size="small" class="spd-btn spd-btn--primary" :loading="saveSubmitting" :disabled="isAuditedForm || submitBusy" @click="submitForm">保 存</el-button>
                     <el-button type="primary" size="small" class="spd-btn spd-btn--primary" :loading="auditSubmitting" :disabled="isAuditedForm || hasDialogUnsavedChanges || !form.id || submitBusy" @click="handleDialogAudit">审 核</el-button>

@@ -6,7 +6,8 @@
       <el-tabs v-model="refTabStatus" @tab-click="loadRefAcceptList">
         <el-tab-pane label="未引用" name="0" />
         <el-tab-pane label="部分引用" name="1" />
-        <el-tab-pane label="已引用" name="2" />
+        <el-tab-pane label="全部引用" name="2" />
+        <el-tab-pane label="全部单据" name="all" />
       </el-tabs>
       <el-table :data="refAcceptList" v-loading="refLoading" highlight-current-row
                 @current-change="onRefAcceptRowChange"
@@ -19,7 +20,7 @@
         <el-table-column label="可引条码数" width="100" align="center" prop="refAvailableCount"/>
         <el-table-column label="引用状态" width="90" align="center">
           <template slot-scope="scope">
-            <span v-if="scope.row.shipmentRefStatus === 2">已引用</span>
+            <span v-if="scope.row.shipmentRefStatus === 2">全部引用</span>
             <span v-else-if="scope.row.shipmentRefStatus === 1">部分引用</span>
             <span v-else>未引用</span>
           </template>
@@ -30,7 +31,7 @@
       </el-table>
       <span slot="footer" class="dialog-footer">
         <el-button class="spd-btn spd-btn--secondary" @click="refAcceptOpen = false">取 消</el-button>
-        <el-button type="primary" class="spd-btn spd-btn--primary" @click="confirmRefAcceptance">确 定</el-button>
+        <el-button type="primary" class="spd-btn spd-btn--primary" :disabled="refTabStatus === '2'" :title="refTabStatus === '2' ? '当前页签仅供查阅，不能带入' : ''" @click="confirmRefAcceptance">确 定</el-button>
       </span>
     </el-dialog>
 </template>

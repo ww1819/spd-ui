@@ -229,6 +229,8 @@
     ></SelectGzDepotInventory>
 
     <GzGoodsApplyRefAccDialog v-if="refAccThOpen" />
+    <GzGoodsApplyRefRsDialog v-if="refRsThOpen" />
+    <GzGoodsApplySupplierDialog v-if="refSupplierPickOpen" />
 
     <!-- 隐藏的打印组件（用于直接打印，不显示对话框） -->
     <div v-show="false">
@@ -241,7 +243,7 @@
 import { listGoods, getGoods, delGoods, addGoods, updateGoods, auditGoods } from "@/api/gz/goods";
 import { assertBillHasActiveEntriesForAudit } from '@/utils/billEntryValidate';
 import { listDepotInventory } from "@/api/gz/depotInventory";
-import { listAuditedAcceptance, listAcceptanceDepotLines } from "@/api/gz/refDoc";
+import { listAuditedAcceptance, listAcceptanceDepotLines, listAuditedRefundStock, listRefundStockLinesForTh } from "@/api/gz/refDoc";
 import { parseTime } from "@/utils/ruoyi";
 import SelectWarehouse from "@/components/SelectModel/SelectWarehouse";
 import SelectGzDepotInventory from '@/components/SelectModel/SelectGzDepotInventory';
@@ -260,7 +262,9 @@ export default {
     SelectGzDepotInventory,
     gzOrderPrint,
     GzGoodsApplyEditDialog: () => import('./components/GzGoodsApplyEditDialog'),
-    GzGoodsApplyRefAccDialog: () => import('./components/GzGoodsApplyRefAccDialog')
+    GzGoodsApplyRefAccDialog: () => import('./components/GzGoodsApplyRefAccDialog'),
+    GzGoodsApplyRefRsDialog: () => import('./components/GzGoodsApplyRefRsDialog'),
+    GzGoodsApplySupplierDialog: () => import('./components/GzGoodsApplySupplierDialog')
   },
   data() {
     return {
@@ -289,10 +293,18 @@ export default {
       mainListSelectionTick: 0,
       _lastSidebarNavTick: null,
       refAccThOpen: false,
+      refAccThTabStatus: '0',
+
       refAccThList: [],
       refAccThLoading: false,
       refPickAccOrderId: null,
       refPickAccOrderNo: null,
+      refRsThOpen: false,
+      refRsThList: [],
+      refRsThLoading: false,
+      refPickRs: null,
+      refSupplierPickOpen: false,
+      refPendingSupplierId: null,
       // 总条数
       total: 0,
       totalInfo: { totalAmt: 0 },
@@ -1133,14 +1145,29 @@ export default {
       }
       this.refPickAccOrderId = null;
       this.refPickAccOrderNo = null;
+      this.refAccThTabStatus = '0';
       this.refAccThOpen = true;
+      this.loadRefAccThList();
+    },
+    loadRefAccThList() {
       this.refAccThLoading = true;
-      listAuditedAcceptance({ pageNum: 1, pageSize: 100 }).then(res => {
+      const q = { pageNum: 1, pageSize: 100 };
+      if (this.form.warehouseId) {
+        q.refWarehouseId = this.form.warehouseId;
+      }
+      if (this.refAccThTabStatus !== 'all') {
+        q.thRefStatus = parseInt(this.refAccThTabStatus, 10);
+      }
+      listAuditedAcceptance(q).then(res => {
         this.refAccThList = res.data || res.rows || [];
         this.refAccThLoading = false;
       }).catch(() => { this.refAccThLoading = false; });
     },
     confirmRefAcceptanceTh() {
+      if (this.refAccThTabStatus === '2') {
+        this.$message.warning('当前页签仅供查阅，不能带入');
+        return;
+      }
       if (!this.refPickAccOrderId) {
         this.$message.warning('请选择验收单');
         return;
@@ -1186,6 +1213,107 @@ export default {
         refSrcAcceptanceNo: r.orderNo || this.refPickAccOrderNo || '',
         refSrcOrderEntryId: r.orderEntryId != null ? String(r.orderEntryId) : '',
         refSrcBarcodeLineId: r.inhospitalcodeListId != null ? String(r.inhospitalcodeListId) : ''
+      };
+    },
+    onRefRefundStockThRowChange(row) {
+      if (row) this.refPickRs = row;
+    },
+    loadRefRsThList() {
+      if (!this.form.warehouseId) return;
+      this.refRsThLoading = true;
+      listAuditedRefundStock({ warehouseId: this.form.warehouseId }).then(res => {
+        this.refRsThList = res.data || res.rows || [];
+        this.refRsThLoading = false;
+      }).catch(() => { this.refRsThLoading = false; });
+    },
+    openRefRefundStockTh() {
+      if (!this.form.warehouseId) {
+        this.$message.warning('请先选择仓库');
+        return;
+      }
+      if (this.gzRefundGoodsEntryList && this.gzRefundGoodsEntryList.length > 0) {
+        this.$message.warning('已有明细时请先清空再引用');
+        return;
+      }
+      this.refPickRs = null;
+      this.refRsThOpen = true;
+      this.loadRefRsThList();
+    },
+    confirmRefRefundStockTh() {
+      const row = this.refPickRs;
+      if (!row || !row.id) {
+        this.$message.warning('请选择一条退库单');
+        return;
+      }
+      if (row.warehouseId && String(row.warehouseId) !== String(this.form.warehouseId)) {
+        this.$message.warning('退库仓库与表头仓库不一致');
+        return;
+      }
+      if (this.form.supplerId) {
+        this.applyRefRefundStockTh(this.form.supplerId);
+        return;
+      }
+      this.refPendingSupplierId = null;
+      this.refSupplierPickOpen = true;
+    },
+    confirmRefThSupplierPick() {
+      if (this.refPendingSupplierId === null || this.refPendingSupplierId === undefined || this.refPendingSupplierId === '') {
+        this.$message.warning('请选择供应商');
+        return;
+      }
+      const supplierId = this.refPendingSupplierId;
+      this.refSupplierPickOpen = false;
+      this.applyRefRefundStockTh(supplierId);
+    },
+    applyRefRefundStockTh(supplierId) {
+      const row = this.refPickRs || {};
+      if (!row.id || !this.form.warehouseId || !supplierId) return;
+      listRefundStockLinesForTh(row.id, this.form.warehouseId, supplierId, this.form.id || undefined).then(res => {
+        const rows = res.data || [];
+        if (!rows.length) {
+          this.$message.warning('该退库单在当前仓库无与供应商一致的可退货库存');
+          return;
+        }
+        if (!this.form.supplerId) {
+          this.form.supplerId = supplierId;
+        }
+        rows.forEach(r => this.gzRefundGoodsEntryList.push(this.mapRefundStockToThEntry(r, row)));
+        this.refRsThOpen = false;
+        this.$message.success('已带入 ' + rows.length + ' 条明细');
+      });
+    },
+    mapRefundStockToThEntry(r, bill) {
+      const m = r.material || {};
+      const qty = r.qty != null ? String(r.qty) : '1';
+      const price = r.price != null ? r.price : '';
+      let amt = r.amt;
+      if (amt == null && price && qty) {
+        amt = this.calcLineAmt(price, qty);
+      }
+      const srcBill = bill || this.refPickRs || {};
+      return {
+        materialId: r.materialId,
+        material: r.material,
+        materialName: m.name || r.materialName || '',
+        materialCode: m.code || '',
+        speci: m.speci || r.speci || '',
+        model: m.model || r.model || '',
+        qty,
+        price,
+        amt,
+        batchNo: r.batchNo,
+        batchNumber: r.batchNumber,
+        beginTime: r.beginTime,
+        endTime: r.endTime,
+        inHospitalCode: r.inHospitalCode,
+        masterBarcode: r.masterBarcode,
+        secondaryBarcode: r.secondaryBarcode,
+        supplierId: r.supplierId,
+        supplierName: r.supplierName || (m.supplier && m.supplier.name) || '',
+        factoryName: (m.fdFactory && m.fdFactory.factoryName) || r.factoryName || '',
+        refSrcRefundStockId: String(srcBill.id != null ? srcBill.id : (r.parenId || '')),
+        refSrcRefundStockNo: srcBill.goodsNo || '',
+        refSrcRefundStockEntryId: r.id != null ? String(r.id) : ''
       };
     },
     /** 新增按钮操作 */

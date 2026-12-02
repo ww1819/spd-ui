@@ -54,12 +54,12 @@
             </el-col>
             <el-col class="apply-modal-field apply-modal-field--standard">
               <el-form-item label="仓库" prop="warehouseId" label-width="70px">
-                <SelectWarehouse v-model="queryParams.warehouseId" :value2="isShow" />
+                <SelectWarehouse v-model="queryParams.warehouseId" :value2="warehouseLocked" />
               </el-form-item>
             </el-col>
             <el-col class="apply-modal-field apply-modal-field--standard">
               <el-form-item label="科室" prop="departmentId" label-width="70px">
-                <SelectDepartment v-model="queryParams.departmentId" />
+                <SelectDepartment v-model="queryParams.departmentId" :value2="departmentLocked" />
               </el-form-item>
             </el-col>
           </el-row>
@@ -96,6 +96,8 @@
               size="small"
               class="spd-btn spd-btn--primary"
               icon="el-icon-check"
+              :disabled="refSheetConfirmDisabled"
+              :title="refSheetConfirmDisabled ? '当前页签仅供查阅，不能带入' : ''"
               @click="checkBtn"
             >确 定</el-button>
           </div>
@@ -108,7 +110,8 @@
           <el-tab-pane name="lineVoid">
             <span slot="label" title="已引用出库一部分后，对剩余未引用数量做明细作废">部分作废</span>
           </el-tab-pane>
-          <el-tab-pane label="已作废" name="wholeVoid" />
+          <el-tab-pane label="全部作废" name="wholeVoid" />
+          <el-tab-pane label="全部单据" name="all" />
         </el-tabs>
 
         <div
@@ -339,6 +342,7 @@ import SelectWarehouse from '@/components/SelectModel/SelectWarehouse'
 import SelectDepartment from '@/components/SelectModel/SelectDepartment'
 import { listDepPurchaseApplyForCk } from '@/api/warehouse/outWarehouse'
 import { getPurchase, voidDepPurchaseApplyWhole } from '@/api/department/purchase'
+import { DOC_REF_SHEET_DEFAULT, isDocRefSheetViewOnly } from '@/utils/docRefStatus'
 
 export default {
   name: 'SelectDepPurchaseApply',
@@ -361,7 +365,6 @@ export default {
       show: false,
       loading: false,
       selectRow: [],
-      isShow: true,
       showSearch: true,
       total: 0,
       depApplyList: [],
@@ -376,8 +379,19 @@ export default {
         srcAggBillNo: null,
         warehouseId: null,
         departmentId: null,
-        ckRefSheet: 'none'
+        ckRefSheet: DOC_REF_SHEET_DEFAULT
       }
+    }
+  },
+  computed: {
+    refSheetConfirmDisabled() {
+      return isDocRefSheetViewOnly(this.queryParams.ckRefSheet)
+    },
+    warehouseLocked() {
+      return this.hasDimValue(this.warehouseValue)
+    },
+    departmentLocked() {
+      return this.hasDimValue(this.departmentValue)
     }
   },
   mounted() {
@@ -401,6 +415,9 @@ export default {
     }
   },
   methods: {
+    hasDimValue(v) {
+      return v != null && v !== '' && !(typeof v === 'string' && String(v).trim() === '')
+    },
     syncOpenFromProp() {
       this.show = !!this.DialogComponentShow
       this.queryParams.warehouseId = this.warehouseValue
@@ -456,6 +473,10 @@ export default {
       this.$emit('closeDialog')
     },
     checkBtn() {
+      if (this.refSheetConfirmDisabled) {
+        this.$message({ message: '当前页签仅供查阅，不能带入', type: 'warning' })
+        return
+      }
       if (!this.selectRow || this.selectRow.length === 0) {
         this.$message({ message: '请先选择科室申购单', type: 'warning' })
         return

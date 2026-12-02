@@ -92,9 +92,20 @@
                       size="small"
                       class="spd-btn spd-btn--secondary"
                       :disabled="!canOpenRefAcceptance"
+                      title="引用备货验收单"
                       v-hasPermi="['gz:refDoc:query']"
                       @click="openRefAcceptance"
-                    >引用验收单</el-button>
+                    >引用备货单</el-button>
+                    <el-button
+                      v-if="isOutbound"
+                      type="primary"
+                      size="small"
+                      class="spd-btn spd-btn--secondary"
+                      :disabled="!canOpenRefAcceptance"
+                      title="确定后确认出库科室，再带出退库可出库明细"
+                      v-hasPermi="['gz:refDoc:query']"
+                      @click="openRefRefundStock"
+                    >引用备货退库单</el-button>
                     <el-button type="primary" size="small" class="spd-btn spd-btn--primary" :loading="auditSubmitting" :disabled="isAuditedForm || hasDialogUnsavedChanges || !form.id || submitBusy" @click="handleDialogAudit">审 核</el-button>
                     <el-button type="primary" icon="el-icon-printer" size="small" class="spd-btn spd-btn--secondary" :disabled="hasDialogUnsavedChanges || !form.id || !isAuditedForm" @click="handleDialogPrint">打 印</el-button>
                     <el-button size="small" class="spd-btn spd-btn--secondary" icon="el-icon-document" @click="openEntryChangeLog">变更记录</el-button>
