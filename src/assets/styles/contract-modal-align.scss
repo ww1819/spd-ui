@@ -4,37 +4,60 @@
 $contract-modal-pages: contract-page, contract-audit-page;
 
 @each $page in $contract-modal-pages {
+  /* 与到货验收「添加入库」一致：弹窗打开去掉底边距，避免底部多出灰边 */
   .app-container.#{$page}.is-modal-open {
     padding-bottom: 0 !important;
   }
 
-  .app-container.#{$page} .local-modal-mask {
+  /*
+   * 仅主弹窗遮罩（排除 HT-添加明细 嵌套层），且只在 is-modal-open 时生效。
+   * 禁止对遮罩写 display:!important，否则会压过 v-show，导致未点新增也露出弹层。
+   */
+  .app-container.#{$page}.is-modal-open > .local-modal-mask:not(.material-filter-mask--nested),
+  .app-container.#{$page}.is-modal-open .local-modal-mask:not(.material-filter-mask--nested) {
     left: -8px !important;
     right: -8px !important;
-    top: 0 !important;
-    bottom: 0 !important;
+    top: -8px !important;
+    bottom: -8px !important;
     width: auto !important;
     height: auto !important;
     position: absolute !important;
+    z-index: 1000 !important;
+    align-items: stretch !important;
+    justify-content: stretch !important;
+    padding: 8px !important;
+    box-sizing: border-box !important;
     overflow: hidden !important;
+    background: rgba(0, 0, 0, 0.35) !important;
   }
 
-  .app-container.#{$page} .local-modal-content {
-    background: #fff;
-    width: 100%;
-    height: 100%;
-    min-height: 100%;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    box-sizing: border-box;
+  .app-container.#{$page}.is-modal-open .local-modal-mask.is-nested-material-open:not(.material-filter-mask--nested) {
+    padding: 0 !important;
   }
 
-  .app-container.#{$page} .local-modal-content.apply-modal-root-content {
-    position: relative;
-    padding-bottom: 0;
-    overflow: hidden;
-    background: #fff;
+  .app-container.#{$page}.is-modal-open .local-modal-mask:not(.material-filter-mask--nested) > .local-modal-content,
+  .app-container.#{$page}.is-modal-open .local-modal-mask:not(.material-filter-mask--nested) .local-modal-content.apply-modal-root-content {
+    position: relative !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding-bottom: 0 !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    background: #fff !important;
+    border-radius: 6px !important;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18) !important;
+    box-sizing: border-box !important;
+  }
+
+  .app-container.#{$page}.is-modal-open .local-modal-mask.is-nested-material-open .local-modal-content.apply-modal-root-content {
+    border-radius: 0 !important;
+    box-shadow: none !important;
   }
 
   .app-container.#{$page} .modal-header {
@@ -66,11 +89,14 @@ $contract-modal-pages: contract-page, contract-audit-page;
     color: #fff !important;
   }
 
+  /*
+   * 标题栏 ↔ 字段区：标题下约 5px 白缝；字段区带上下边框，不贴死标题栏
+   */
   .app-container.#{$page} .local-modal-content > .el-form.modal-form-compact:not(.material-filter-form) {
     flex: 1;
     min-height: 0;
     overflow: hidden;
-    padding: 8px 0 0 !important;
+    padding: 5px 0 8px !important;
     margin-bottom: 0;
     display: flex;
     flex-direction: column;
@@ -87,13 +113,16 @@ $contract-modal-pages: contract-page, contract-audit-page;
     padding: 12px 8px !important;
     border-radius: 0 !important;
     border: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-top: 1px solid #e8ecf1 !important;
     border-bottom: 1px solid #e8ecf1 !important;
     box-shadow: none !important;
     background: #fff !important;
   }
 
   .app-container.#{$page} .local-modal-content .apply-modal-query-panel .el-row {
-    margin-bottom: 10px;
+    margin-bottom: 8px;
   }
 
   .app-container.#{$page} .local-modal-content .apply-modal-query-panel .el-row:last-child {
@@ -292,51 +321,96 @@ $contract-modal-pages: contract-page, contract-audit-page;
     line-height: 20px !important;
   }
 
+  /* 合同明细不展示合计行 */
   .app-container.#{$page} .local-modal-content .modal-detail-section .el-table.apply-detail-table > .el-table__footer-wrapper,
   .app-container.#{$page} .local-modal-content .modal-detail-section .el-table.apply-detail-table .el-table__fixed-footer-wrapper {
-    display: block !important;
-    visibility: visible !important;
-    opacity: 1 !important;
-    background-color: #f1f5f9 !important;
-    position: relative;
-    z-index: 30 !important;
+    display: none !important;
   }
 
-  .app-container.#{$page} .local-modal-content .modal-detail-section .apply-detail-table .el-table__footer-wrapper tr {
-    height: 38px !important;
-  }
-
-  .app-container.#{$page} .local-modal-content .modal-detail-section .apply-detail-table .el-table__footer-wrapper td,
-  .app-container.#{$page} .local-modal-content .modal-detail-section .apply-detail-table .el-table__footer-wrapper td.el-table__cell {
-    height: 38px !important;
-    min-height: 38px !important;
-    padding: 6px 0 !important;
-    line-height: 24px !important;
+  /*
+   * HT-添加明细：仅在父弹窗已打开「添加明细」时铺满。
+   * 同样禁止对遮罩 display:!important，否则未点添加也会盖住主弹窗。
+   */
+  .app-container.#{$page}.is-modal-open .local-modal-mask.is-nested-material-open .apply-modal-root-content > .material-filter-mask.material-filter-mask--nested {
+    position: absolute !important;
+    left: 0 !important;
+    right: 0 !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
     box-sizing: border-box !important;
-    background-color: #f1f5f9 !important;
-    color: #334155 !important;
-    font-size: 13px !important;
-    font-weight: 600 !important;
-    border-top: 1px solid #e2e8f0 !important;
-    border-bottom: none !important;
+    z-index: 3100 !important;
+    background: #fff !important;
+    align-items: stretch !important;
+    justify-content: stretch !important;
+    overflow: hidden !important;
+    border-radius: 0 !important;
   }
 
-  .app-container.#{$page} .local-modal-content .modal-detail-section .apply-detail-table .el-table__footer-wrapper td .cell {
-    color: #334155 !important;
-    font-size: 13px !important;
-    font-weight: 600 !important;
-    line-height: 24px !important;
-    text-align: center !important;
+  html body .app-container.#{$page}.is-modal-open .local-modal-mask.is-nested-material-open .apply-modal-root-content > .material-filter-mask.material-filter-mask--nested > .local-modal-content.material-filter-modal--nested.apply-inbound-nested-modal {
+    width: 100% !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    background: #fff !important;
   }
 
-  .app-container.#{$page} .apply-modal-root-content > .material-filter-mask.material-filter-mask--nested {
-    position: absolute;
-    left: 0;
-    right: -8px;
-    top: 0;
-    bottom: 0;
-    width: auto;
-    box-sizing: border-box;
-    z-index: 3100;
+  .app-container.#{$page} .apply-modal-root-content > .material-filter-mask.material-filter-mask--nested .modal-header {
+    padding: 6px 8px !important;
+    background: #ebeef5 !important;
+    min-height: 40px !important;
+    border-bottom: 1px solid #ebeef5 !important;
+  }
+
+  html body .app-container.#{$page} .apply-inbound-nested-modal > .material-filter-form.modal-form-compact {
+    padding: 8px 0 12px !important;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #fff !important;
+    box-sizing: border-box !important;
+  }
+
+  html body .app-container.#{$page} .apply-inbound-nested-modal .material-filter-form > .apply-modal-query-panel {
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    padding: 12px 8px !important;
+    border-radius: 0 !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-top: 1px solid #e8ecf1 !important;
+    border-bottom: 1px solid #e8ecf1 !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+    background: #fff !important;
+  }
+
+  .app-container.#{$page} .apply-inbound-nested-modal .apply-modal-toolbar.list-toolbar {
+    margin-top: 4px !important;
+    margin-bottom: 4px !important;
+    padding: 8px 14px !important;
+    background: #fff !important;
+    border-radius: 0 !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-top: 1px solid #e8ecf1 !important;
+    border-bottom: 1px solid #e8ecf1 !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+  }
+
+  .app-container.#{$page} .apply-inbound-nested-modal .material-filter-form > .apply-table-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-bottom: 0;
   }
 }

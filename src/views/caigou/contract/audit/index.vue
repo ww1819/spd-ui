@@ -159,12 +159,19 @@ export default {
       form: {
         id: null,
         billNo: '',
+        contractType: 'renew',
         contractNo: '',
+        contractName: '',
         contractAmt: undefined,
         supplierId: null,
         billDate: null,
         contractStartDate: null,
         contractEndDate: null,
+        bidNo: '',
+        contactName: '',
+        contactPhone: '',
+        companyAddress: '',
+        socialCreditCode: '',
         createByName: '',
         billStatus: '',
         remark: ''
@@ -321,19 +328,6 @@ export default {
     handleDetailSelectionChange(selection) { this.detailSelection = selection || [] },
     onUnitPriceInput() {},
     submitForm() {},
-    getSummaries(param) {
-      const { columns } = param
-      const sums = columns.map(() => '')
-      let placed = false
-      columns.forEach((column, index) => {
-        if (column.type === 'selection') return
-        if (!placed && (column.property === 'index' || column.label === '序号')) {
-          sums[index] = '合计'
-          placed = true
-        }
-      })
-      return sums
-    },
     handleView(row) {
       if (!row || row.id == null) return
       getContract(row.id).then((res) => {
@@ -342,12 +336,19 @@ export default {
         this.form = {
           id: data.id || null,
           billNo: data.billNo || '',
+          contractType: data.contractType || 'renew',
           contractNo: data.contractNo || '',
+          contractName: data.contractName || '',
           contractAmt: data.contractAmt,
           supplierId: data.supplierId || null,
           billDate: data.billDate || null,
           contractStartDate: data.contractStartDate || null,
           contractEndDate: data.contractEndDate || null,
+          bidNo: data.bidNo || '',
+          contactName: data.contactName || '',
+          contactPhone: data.contactPhone || '',
+          companyAddress: data.companyAddress || '',
+          socialCreditCode: data.socialCreditCode || '',
           createByName: data.createByName || '',
           billStatus: data.billStatus,
           remark: data.remark || ''

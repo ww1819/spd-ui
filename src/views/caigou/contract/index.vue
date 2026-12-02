@@ -197,12 +197,19 @@ export default {
       return {
         id: null,
         billNo: '',
+        contractType: 'renew',
         contractNo: '',
+        contractName: '',
         contractAmt: undefined,
         supplierId: null,
         billDate: this.getEndDate(),
         contractStartDate: null,
         contractEndDate: null,
+        bidNo: '',
+        contactName: '',
+        contactPhone: '',
+        companyAddress: '',
+        socialCreditCode: '',
         createByName: '',
         billStatus: '0',
         remark: ''
@@ -357,12 +364,19 @@ export default {
       this.form = {
         id: data.id || null,
         billNo: data.billNo || '',
+        contractType: data.contractType || 'renew',
         contractNo: data.contractNo || '',
+        contractName: data.contractName || '',
         contractAmt: data.contractAmt,
         supplierId: data.supplierId || null,
         billDate: data.billDate || this.getEndDate(),
         contractStartDate: data.contractStartDate || null,
         contractEndDate: data.contractEndDate || null,
+        bidNo: data.bidNo || '',
+        contactName: data.contactName || '',
+        contactPhone: data.contactPhone || '',
+        companyAddress: data.companyAddress || '',
+        socialCreditCode: data.socialCreditCode || '',
         createByName: nick,
         billStatus: data.billStatus,
         remark: data.remark || ''
@@ -460,29 +474,23 @@ export default {
     handleDetailSelectionChange(selection) {
       this.detailSelection = selection || []
     },
-    getSummaries(param) {
-      const { columns } = param
-      const sums = columns.map(() => '')
-      let placed = false
-      columns.forEach((column, index) => {
-        if (column.type === 'selection') return
-        if (!placed && (column.property === 'index' || column.label === '序号')) {
-          sums[index] = '合计'
-          placed = true
-        }
-      })
-      return sums
-    },
     buildSavePayload() {
       return {
         id: this.form.id || undefined,
         billNo: this.form.billNo || undefined,
+        contractType: this.form.contractType || 'renew',
         contractNo: this.form.contractNo,
+        contractName: this.form.contractName,
         contractAmt: this.form.contractAmt,
         supplierId: this.form.supplierId,
         billDate: this.form.billDate,
         contractStartDate: this.form.contractStartDate,
         contractEndDate: this.form.contractEndDate,
+        bidNo: this.form.bidNo,
+        contactName: this.form.contactName,
+        contactPhone: this.form.contactPhone,
+        companyAddress: this.form.companyAddress,
+        socialCreditCode: this.form.socialCreditCode,
         remark: this.form.remark,
         entryList: (this.detailList || []).map((d, idx) => ({
           materialId: d.materialId,

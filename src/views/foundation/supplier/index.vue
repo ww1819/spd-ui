@@ -1104,19 +1104,45 @@ export default {
   padding: 0;
 }
 
-::v-deep .local-modal-content{
+/* 对齐产品档案维护弹窗：通栏头 + Tab + 底栏 */
+::v-deep .local-modal-content.supplier-modal-content{
   background: #fff;
-  border-radius: 6px;
-  width: 100% !important;
-  max-width: 1900px !important;
-  min-width: 1700px !important;
-  max-height: 92%;
-  min-height: 870px;
+  border-radius: 8px;
+  width: min(1440px, calc(100vw - 48px)) !important;
+  max-width: 1440px !important;
+  min-width: 960px !important;
+  height: calc(100vh - 64px);
+  max-height: calc(100vh - 64px);
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 24px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+  padding: 0;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+}
+
+::v-deep .local-modal-content.supplier-modal-content > .supplier-detail-tabs{
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+::v-deep .local-modal-content.supplier-modal-content > .supplier-detail-tabs > .el-tabs__header{
+  flex-shrink: 0;
+  margin: 0;
+  background: #fff;
+  padding: 0 16px;
+  border-bottom: 1px solid #E5E6EB;
+}
+
+::v-deep .local-modal-content.supplier-modal-content > .supplier-detail-tabs > .el-tabs__content{
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
+  background: #F5F7FA;
 }
 
 .supplier-type-container {
@@ -1167,22 +1193,23 @@ export default {
   border-color: #66b1ff;
 }
 
-::v-deep .modal-footer-fixed{
-  position: sticky;
-  bottom: 0;
-  left: 0;
-  right: 0;
+::v-deep .modal-footer-fixed.supplier-modal-footer{
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 16px;
   background: #fff;
-  padding: 16px 24px;
-  text-align: center;
-  border-top: 1px solid #EBEEF5;
-  margin-top: 20px;
+  border-top: 1px solid #E5E6EB;
+  margin-top: 0;
   z-index: 10;
-  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.05);
+  box-shadow: none;
 }
 
-::v-deep .modal-footer-fixed .el-button{
-  margin: 0 8px;
+::v-deep .modal-footer-fixed.supplier-modal-footer .el-button{
+  margin: 0;
+  min-width: 72px;
 }
 
 ::v-deep .change-log-drawer-mask{

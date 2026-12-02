@@ -16,6 +16,19 @@
               </el-form-item>
             </el-col>
             <el-col class="apply-modal-field apply-modal-field--compact">
+              <el-form-item label="合同类型" prop="contractType" class="apply-modal-label-required">
+                <el-select
+                  v-model="form.contractType"
+                  :disabled="formReadonly"
+                  placeholder="合同类型"
+                  class="header-field-select-compact"
+                >
+                  <el-option label="续签" value="renew" />
+                  <el-option label="新签" value="new" />
+                </el-select>
+              </el-form-item>
+            </el-col>
+            <el-col class="apply-modal-field apply-modal-field--compact">
               <el-form-item label="供应商" prop="supplierId" class="form-item-header-supplier apply-modal-label-required">
                 <SelectSupplier
                   v-model="form.supplierId"
@@ -23,24 +36,6 @@
                   :value2="formReadonly || detailList.length > 0"
                   placeholder="供应商"
                   class="header-field-select-compact"
-                />
-              </el-form-item>
-            </el-col>
-            <el-col class="apply-modal-field apply-modal-field--standard">
-              <el-form-item label="合同编号" prop="contractNo" class="apply-modal-label-required">
-                <el-input v-model="form.contractNo" :disabled="formReadonly" maxlength="64" clearable placeholder="合同编号" />
-              </el-form-item>
-            </el-col>
-            <el-col class="apply-modal-field apply-modal-field--standard">
-              <el-form-item label="合同金额" prop="contractAmt" class="apply-modal-label-required">
-                <el-input-number
-                  v-model="form.contractAmt"
-                  :disabled="formReadonly"
-                  :precision="2"
-                  :min="0"
-                  :controls="false"
-                  class="contract-amt-input"
-                  placeholder="合同金额"
                 />
               </el-form-item>
             </el-col>
@@ -64,6 +59,29 @@
             </el-col>
           </el-row>
           <el-row :gutter="0" class="apply-modal-form-row apply-modal-row-second" type="flex">
+            <el-col class="apply-modal-field apply-modal-field--standard">
+              <el-form-item label="合同名称" prop="contractName">
+                <el-input v-model="form.contractName" :disabled="formReadonly" maxlength="200" clearable placeholder="合同名称" />
+              </el-form-item>
+            </el-col>
+            <el-col class="apply-modal-field apply-modal-field--standard">
+              <el-form-item label="合同编号" prop="contractNo" class="apply-modal-label-required">
+                <el-input v-model="form.contractNo" :disabled="formReadonly" maxlength="64" clearable placeholder="合同编号" />
+              </el-form-item>
+            </el-col>
+            <el-col class="apply-modal-field apply-modal-field--standard">
+              <el-form-item label="合同金额" prop="contractAmt" class="apply-modal-label-required">
+                <el-input-number
+                  v-model="form.contractAmt"
+                  :disabled="formReadonly"
+                  :precision="2"
+                  :min="0"
+                  :controls="false"
+                  class="contract-amt-input"
+                  placeholder="合同金额"
+                />
+              </el-form-item>
+            </el-col>
             <el-col class="apply-modal-field apply-modal-field--date">
               <el-form-item label="开始日期" prop="contractStartDate" class="apply-modal-label-required">
                 <el-date-picker
@@ -88,6 +106,33 @@
                   style="width: 100%"
                   clearable
                 />
+              </el-form-item>
+            </el-col>
+            <el-col class="apply-modal-field apply-modal-field--standard">
+              <el-form-item label="中标号" prop="bidNo">
+                <el-input v-model="form.bidNo" :disabled="formReadonly" maxlength="64" clearable placeholder="中标号" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <el-row :gutter="0" class="apply-modal-form-row apply-modal-row-third" type="flex">
+            <el-col class="apply-modal-field apply-modal-field--standard">
+              <el-form-item label="联系人" prop="contactName">
+                <el-input v-model="form.contactName" :disabled="formReadonly" maxlength="64" clearable placeholder="联系人" />
+              </el-form-item>
+            </el-col>
+            <el-col class="apply-modal-field apply-modal-field--standard">
+              <el-form-item label="联系电话" prop="contactPhone">
+                <el-input v-model="form.contactPhone" :disabled="formReadonly" maxlength="32" clearable placeholder="联系电话" />
+              </el-form-item>
+            </el-col>
+            <el-col class="apply-modal-field apply-modal-field--remark">
+              <el-form-item label="公司地址" prop="companyAddress">
+                <el-input v-model="form.companyAddress" :disabled="formReadonly" maxlength="200" clearable placeholder="公司地址" />
+              </el-form-item>
+            </el-col>
+            <el-col class="apply-modal-field apply-modal-field--remark">
+              <el-form-item label="社会统一代码" prop="socialCreditCode" label-width="98px">
+                <el-input v-model="form.socialCreditCode" :disabled="formReadonly" maxlength="64" clearable placeholder="社会统一代码" />
               </el-form-item>
             </el-col>
             <el-col class="apply-modal-field apply-modal-field--remark">
@@ -122,8 +167,6 @@
               :data="detailList"
               class="apply-detail-table"
               border
-              show-summary
-              :summary-method="getSummaries"
               :height="detailTableHeight"
               @selection-change="handleDetailSelectionChange"
             >
@@ -185,8 +228,8 @@
       </el-form>
 
       <SelectMaterialFilter
+        v-if="dialogMaterialShow"
         :nested="true"
-        v-show="dialogMaterialShow"
         :DialogComponentShow="dialogMaterialShow"
         :supplierValue="form.supplierId"
         :excludeMaterialIds="excludeMaterialIds"
@@ -217,6 +260,7 @@ export default {
   data() {
     return {
       formRules: {
+        contractType: [{ required: true, message: '请选择合同类型', trigger: 'change' }],
         supplierId: [{ required: true, message: '请选择供应商', trigger: 'change' }],
         contractNo: [{ required: true, message: '请填写合同编号', trigger: 'blur' }],
         contractAmt: [{ required: true, message: '请填写合同金额', trigger: 'blur' }],
