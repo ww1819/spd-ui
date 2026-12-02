@@ -292,7 +292,7 @@ export default {
       form: {},
       rules: {
         name: [
-          { required: true, message: "供应商名称不能为空", trigger: "blur" }
+          { required: true, message: "名称不能为空", trigger: "blur" }
         ]
       }
     };
@@ -1108,9 +1108,9 @@ export default {
 ::v-deep .local-modal-content.supplier-modal-content.supplier-drawer-panel{
   background: #fff;
   border-radius: 0;
-  width: min(920px, 72vw) !important;
-  max-width: 920px !important;
-  min-width: 640px !important;
+  width: min(1080px, 78vw) !important;
+  max-width: 1080px !important;
+  min-width: 720px !important;
   height: 100% !important;
   max-height: 100% !important;
   min-height: 0;
