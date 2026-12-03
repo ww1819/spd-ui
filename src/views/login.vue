@@ -53,6 +53,20 @@
             <svg-icon slot="prefix" icon-class="password" class="el-input__icon input-icon" />
           </el-input>
         </el-form-item>
+        <el-form-item v-if="showCaptcha" prop="code">
+          <el-input
+            v-model="loginForm.code"
+            auto-complete="off"
+            placeholder="图形验证码"
+            style="width: 63%"
+            @keyup.enter.native="handleLogin"
+          >
+            <svg-icon slot="prefix" icon-class="validCode" class="el-input__icon input-icon" />
+          </el-input>
+          <div class="login-code">
+            <img :src="codeUrl" class="login-code-img" @click="getCode" />
+          </div>
+        </el-form-item>
         <el-checkbox v-model="loginForm.rememberMe" style="margin:0px 0px 25px 0px;">记住密码</el-checkbox>
         <el-form-item style="width:100%;">
           <el-button
@@ -221,11 +235,28 @@ export default {
             trigger: 'change'
           }
         ],
-        code: [{ required: true, trigger: "change", message: "请输入验证码" }]
+        code: [
+          {
+            validator: (rule, value, callback) => {
+              if (!this.showCaptcha) {
+                callback()
+                return
+              }
+              if (!value || String(value).trim() === '') {
+                callback(new Error('请输入图形验证码'))
+              } else {
+                callback()
+              }
+            },
+            trigger: 'change'
+          }
+        ]
       },
       loading: false,
-      // 验证码开关
-      captchaEnabled: true,
+      // 参数「始终开启验证码」
+      captchaAlways: false,
+      // 密码错误达阈值后须验证码
+      captchaRequired: false,
       // 注册开关
       register: false,
       redirect: undefined,
@@ -249,6 +280,10 @@ export default {
     licenseBuilderEnabled() {
       const s = process.env.VUE_APP_LICENSE_BUILDER_SECRET
       return !!(s != null && String(s).trim() !== '')
+    },
+    /** 始终开启，或连续密码错误达到阈值后显示 */
+    showCaptcha() {
+      return this.captchaAlways || this.captchaRequired
     }
   },
   watch: {
@@ -257,6 +292,11 @@ export default {
         this.redirect = route.query && route.query.redirect;
       },
       immediate: true
+    },
+    showCaptcha(val) {
+      if (val && !this.codeUrl) {
+        this.getCode()
+      }
     }
   },
   created() {
@@ -299,12 +339,12 @@ export default {
     },
     getCode() {
       getCodeImg().then(res => {
-        this.captchaEnabled = res.captchaEnabled === undefined ? true : res.captchaEnabled;
-        if (this.captchaEnabled) {
+        this.captchaAlways = res.captchaEnabled === true;
+        if (res.img) {
           this.codeUrl = "data:image/gif;base64," + res.img;
           this.loginForm.uuid = res.uuid;
         }
-      });
+      }).catch(() => {});
     },
     getCookie() {
       const username = Cookies.get("username");
@@ -488,10 +528,18 @@ export default {
             } else {
               this.$router.push({ path: redirectPath }).catch(() => {})
             }
-          }).catch(() => {
+          }).catch(err => {
             this.loading = false;
-            if (this.captchaEnabled) {
-              this.getCode();
+            const data = (err && err.responseData) || {}
+            if (data.captchaRequired === true || data.accountLocked === true) {
+              this.captchaRequired = true
+            }
+            if (typeof data.retryCount === 'number' && data.retryCount >= 3) {
+              this.captchaRequired = true
+            }
+            if (this.showCaptcha) {
+              this.loginForm.code = ''
+              this.getCode()
             }
           });
         }

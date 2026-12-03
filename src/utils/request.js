@@ -137,7 +137,9 @@ service.interceptors.response.use(res => {
       if (!hideError) {
         showErrorMessage(msg)
       }
-      return Promise.reject(new Error(msg))
+      const err500 = new Error(msg)
+      err500.responseData = res.data
+      return Promise.reject(err500)
     } else if (code === 601) {
       Message({ message: msg, type: 'warning' })
       return Promise.reject(new Error(msg))
@@ -166,8 +168,10 @@ service.interceptors.response.use(res => {
       if (!hideError) {
         Notification.error({ title: msg })
       }
-      // 携带服务端 msg，避免业务页 catch 只能看到字符串 'error'
-      return Promise.reject(new Error(msg))
+      // 携带服务端 msg / 扩展字段（如登录 captchaRequired）
+      const err = new Error(msg)
+      err.responseData = res.data
+      return Promise.reject(err)
     } else {
       return res.data
     }
