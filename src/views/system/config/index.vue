@@ -211,8 +211,8 @@ export default {
                 return;
               }
               if (this.form.configKey === "sys.index.sidebarLogo") {
-                if (value !== "1" && value !== "2") {
-                  callback(new Error("侧边栏Logo参数值只能为 1 或 2"));
+                if (value !== "0" && value !== "1" && value !== "2") {
+                  callback(new Error("侧边栏Logo参数值只能为 0（隐藏）、1 或 2"));
                 } else {
                   callback();
                 }

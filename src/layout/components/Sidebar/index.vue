@@ -2,7 +2,7 @@
   <div
     class="sidebar-hover-root"
     :class="{
-      'has-logo': showLogo,
+      'has-logo': reserveLogoSlot,
       'is-collapse': isCollapse,
       'is-dark': sideTheme === 'theme-dark',
       'is-light': sideTheme === 'theme-light' || sideTheme === 'theme-sky',
@@ -14,7 +14,8 @@
     }"
     :style="sidebarStyle"
   >
-    <logo v-if="showLogo" :collapse="isCollapse" />
+    <!-- 参数 0：隐藏图片但保留 84px 占位，菜单不顶上去 -->
+    <logo v-if="reserveLogoSlot" :collapse="isCollapse" :show-image="showLogoImage" />
     <el-scrollbar wrap-class="scrollbar-wrapper" class="sidebar-hover-scroll">
       <div class="hover-nav-list">
         <div
@@ -56,19 +57,38 @@ import MegaMenuPanel from '../MegaMenuPanel'
 import hoverNav from '@/layout/mixin/hoverNav'
 import { menuIcon, menuTitle } from '@/utils/nav-menu'
 import variables from '@/assets/styles/variables.scss'
+import { getConfigKey } from '@/api/system/config'
+
+/** 参数键：0=隐藏侧栏顶部 Logo；1/2=显示对应打包图 */
+const SIDEBAR_LOGO_CONFIG_KEY = 'sys.index.sidebarLogo'
 
 export default {
   name: 'Sidebar',
   components: { Logo, MegaMenuPanel },
   mixins: [hoverNav],
+  data() {
+    return {
+      // 与参数 sys.index.sidebarLogo 同步；0=藏图留白，1/2=显示对应图
+      configSidebarLogo: '1',
+      logoConfigLoaded: false
+    }
+  },
   computed: {
     ...mapState(['settings']),
     ...mapGetters(['sidebarRouters', 'sidebar']),
     navRouters() {
       return this.sidebarRouters
     },
-    showLogo() {
-      return this.$store.state.settings.sidebarLogo
+    /** 布局「显示 Logo」：控制是否保留顶部 Logo 槽位 */
+    reserveLogoSlot() {
+      return !!this.$store.state.settings.sidebarLogo
+    },
+    /** 参数非 0 时才画图片；0 时槽位仍在、图片不显示 */
+    showLogoImage() {
+      if (!this.logoConfigLoaded) {
+        return true
+      }
+      return String(this.configSidebarLogo) !== '0'
     },
     variables() {
       return variables
@@ -125,9 +145,35 @@ export default {
       }
     }
   },
+  created() {
+    this.loadSidebarLogoConfig()
+  },
   methods: {
     menuIcon,
     menuTitle,
+    readConfigValue(res) {
+      if (!res) return ''
+      // success(String) → 值在 msg；success(Object) → 值在 data
+      const data = res.data
+      if (data != null && data !== true && String(data).trim() !== '') {
+        return String(data).trim()
+      }
+      const msg = res.msg
+      if (msg != null && msg !== '操作成功' && String(msg).trim() !== '') {
+        return String(msg).trim()
+      }
+      return ''
+    },
+    loadSidebarLogoConfig() {
+      getConfigKey(SIDEBAR_LOGO_CONFIG_KEY).then(res => {
+        const v = this.readConfigValue(res)
+        this.configSidebarLogo = (v === '0' || v === '1' || v === '2') ? v : '1'
+        this.logoConfigLoaded = true
+      }).catch(() => {
+        this.configSidebarLogo = '1'
+        this.logoConfigLoaded = true
+      })
+    },
     onItemClick(item, index, evt) {
       if (this.isNavLeaf(item)) {
         this.goLeaf(item)

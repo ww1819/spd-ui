@@ -26,7 +26,7 @@
           <el-input
             v-else
             v-model="form.configValue"
-            :placeholder="form.configKey === 'sys.index.sidebarLogo' ? '请输入 1（默认）或 2（aisipute-wide2）' : '请输入参数键值'"
+            :placeholder="form.configKey === 'sys.index.sidebarLogo' ? '0=隐藏；1=默认；2=aisipute-wide2' : '请输入参数键值'"
           />
         </el-form-item>
         <el-form-item label="系统内置" prop="configType">

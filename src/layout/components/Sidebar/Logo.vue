@@ -13,7 +13,12 @@
     :style="logoStyle"
   >
     <transition name="sidebarLogoFade">
-      <router-link :key="collapse ? 'collapse' : 'expand'" class="sidebar-logo-link" to="/">
+      <router-link
+        v-if="showImage"
+        :key="collapse ? 'collapse' : 'expand'"
+        class="sidebar-logo-link"
+        to="/"
+      >
         <img
           :src="collapse ? markLogo : logo"
           class="sidebar-logo"
@@ -31,7 +36,7 @@ import logoWide2 from '@/assets/logo/aisipute-wide2.png'
 import variables from '@/assets/styles/variables.scss'
 import { getConfigKey } from '@/api/system/config'
 
-/** 参数键：sys.index.sidebarLogo；1=默认 aisipute-wide.png，2=aisipute-wide2.png */
+/** 参数键：sys.index.sidebarLogo；0=藏图留白；1=默认图；2=aisipute-wide2 */
 const SIDEBAR_LOGO_CONFIG_KEY = 'sys.index.sidebarLogo'
 
 export default {
@@ -40,6 +45,11 @@ export default {
     collapse: {
       type: Boolean,
       required: true
+    },
+    /** false 时保留 84px 槽位但不显示图片（参数值为 0） */
+    showImage: {
+      type: Boolean,
+      default: true
     }
   },
   data() {
@@ -75,11 +85,21 @@ export default {
     this.loadSidebarLogo()
   },
   methods: {
+    readConfigValue(res) {
+      if (!res) return ''
+      const data = res.data
+      if (data != null && data !== true && String(data).trim() !== '') {
+        return String(data).trim()
+      }
+      const msg = res.msg
+      if (msg != null && msg !== '操作成功' && String(msg).trim() !== '') {
+        return String(msg).trim()
+      }
+      return ''
+    },
     loadSidebarLogo() {
       getConfigKey(SIDEBAR_LOGO_CONFIG_KEY).then(res => {
-        // 若依 getConfigKey：参数值放在 msg
-        const val = res && res.msg != null ? res.msg : ''
-        const v = String(val).trim()
+        const v = this.readConfigValue(res)
         this.logoVariant = v === '2' ? '2' : '1'
       }).catch(() => {
         this.logoVariant = '1'
