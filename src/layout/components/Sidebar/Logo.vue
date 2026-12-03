@@ -13,9 +13,14 @@
     :style="logoStyle"
   >
     <transition name="sidebarLogoFade">
-      <router-link :key="collapse ? 'collapse' : 'expand'" class="sidebar-logo-link" to="/">
+      <router-link
+        :key="collapse ? 'collapse' : 'expand'"
+        class="sidebar-logo-link"
+        :class="{ 'logo-hidden': !logoEnabled }"
+        to="/"
+      >
         <img
-          :src="collapse ? markLogo : logo"
+          :src="displayLogoSrc"
           class="sidebar-logo"
           :class="{ 'is-mark': collapse }"
           :alt="logoAlt"
@@ -31,8 +36,38 @@ import logoWide2 from '@/assets/logo/aisipute-wide2.png'
 import variables from '@/assets/styles/variables.scss'
 import { getConfigKey } from '@/api/system/config'
 
-/** 参数键：sys.index.sidebarLogo；1=默认 aisipute-wide.png，2=aisipute-wide2.png */
-const SIDEBAR_LOGO_CONFIG_KEY = 'sys.index.sidebarLogo'
+/** 打包图变体：1=默认 / 2=宽图 */
+const SIDEBAR_LOGO_VARIANT_KEY = 'sys.index.sidebarLogo'
+/** 自定义上传图相对路径 */
+const SIDEBAR_LOGO_URL_KEY = 'sys.index.sidebarLogoUrl'
+/** 是否显示图片（关则留占位） */
+const SIDEBAR_LOGO_ENABLED_KEY = 'sys.index.sidebarLogoEnabled'
+
+function readConfigMsg(res) {
+  if (!res) return ''
+  if (res.data != null && String(res.data).trim() !== '' && res.data !== true) {
+    return String(res.data).trim()
+  }
+  // 若依 String 重载时常把值放在 msg
+  if (res.msg != null && res.msg !== '操作成功') {
+    return String(res.msg).trim()
+  }
+  if (res.data != null) {
+    return String(res.data).trim()
+  }
+  return ''
+}
+
+function parseEnabled(val) {
+  const v = String(val == null ? '' : val).trim().toLowerCase()
+  if (v === '' || v === 'true' || v === '1' || v === 'y' || v === 'yes') {
+    return true
+  }
+  if (v === 'false' || v === '0' || v === 'n' || v === 'no') {
+    return false
+  }
+  return true
+}
 
 export default {
   name: 'SidebarLogo',
@@ -44,7 +79,9 @@ export default {
   },
   data() {
     return {
-      logoVariant: '1'
+      logoVariant: '1',
+      logoUrl: '',
+      logoEnabled: true
     }
   },
   computed: {
@@ -55,34 +92,64 @@ export default {
       return this.$store.state.settings.sideTheme || 'theme-dark'
     },
     logoStyle() {
-      // 与侧栏渐变衔接：Logo 区透明，露出父级渐变；浅色主题单独铺白底
       if (this.sideTheme === 'theme-light') {
         return { backgroundColor: this.variables.menuLightBackground, backgroundImage: 'none' }
       }
       return { backgroundColor: 'transparent', backgroundImage: 'none' }
     },
-    markLogo() {
-      return `${process.env.BASE_URL || '/'}favicon.png`
-    },
-    logo() {
+    packedLogo() {
       return String(this.logoVariant) === '2' ? logoWide2 : logoDefault
     },
+    customLogoSrc() {
+      const raw = String(this.logoUrl || '').trim()
+      if (!raw) return ''
+      if (/^https?:\/\//i.test(raw) || raw.startsWith('data:')) {
+        return raw
+      }
+      const base = process.env.VUE_APP_BASE_API || ''
+      if (raw.startsWith(base)) {
+        return raw
+      }
+      return base + (raw.startsWith('/') ? raw : '/' + raw)
+    },
+    displayLogoSrc() {
+      if (this.customLogoSrc) {
+        return this.customLogoSrc
+      }
+      if (this.collapse) {
+        return `${process.env.BASE_URL || '/'}favicon.png`
+      }
+      return this.packedLogo
+    },
     logoAlt() {
+      if (this.customLogoSrc) {
+        return '系统 Logo'
+      }
       return String(this.logoVariant) === '2' ? '九州通医药集团' : '艾思普特'
     }
   },
   created() {
     this.loadSidebarLogo()
+    this.$root.$on('sidebar-logo-reload', this.loadSidebarLogo)
+  },
+  beforeDestroy() {
+    this.$root.$off('sidebar-logo-reload', this.loadSidebarLogo)
   },
   methods: {
     loadSidebarLogo() {
-      getConfigKey(SIDEBAR_LOGO_CONFIG_KEY).then(res => {
-        // 若依 getConfigKey：参数值放在 msg
-        const val = res && res.msg != null ? res.msg : ''
-        const v = String(val).trim()
-        this.logoVariant = v === '2' ? '2' : '1'
-      }).catch(() => {
-        this.logoVariant = '1'
+      Promise.all([
+        getConfigKey(SIDEBAR_LOGO_VARIANT_KEY).catch(() => null),
+        getConfigKey(SIDEBAR_LOGO_URL_KEY).catch(() => null),
+        getConfigKey(SIDEBAR_LOGO_ENABLED_KEY).catch(() => null)
+      ]).then(([variantRes, urlRes, enabledRes]) => {
+        const variant = readConfigMsg(variantRes)
+        this.logoVariant = variant === '2' ? '2' : '1'
+        this.logoUrl = readConfigMsg(urlRes)
+        this.logoEnabled = parseEnabled(readConfigMsg(enabledRes))
+        this.$store.dispatch('settings/changeSetting', {
+          key: 'sidebarLogo',
+          value: this.logoEnabled
+        })
       })
     }
   }
@@ -133,6 +200,11 @@ export default {
     padding: 8px 12px;
     box-sizing: border-box;
     line-height: 1;
+
+    &.logo-hidden {
+      visibility: hidden;
+      pointer-events: none;
+    }
 
     & .sidebar-logo {
       display: block;

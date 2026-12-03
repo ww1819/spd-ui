@@ -23,6 +23,19 @@
               :value="item.customerId"
             />
           </el-select>
+          <image-upload
+            v-else-if="form.configKey === 'sys.index.sidebarLogoUrl'"
+            v-model="form.configValue"
+            :limit="1"
+            :file-size="2"
+          />
+          <el-switch
+            v-else-if="form.configKey === 'sys.index.sidebarLogoEnabled'"
+            :value="enabledSwitchValue"
+            active-text="显示"
+            inactive-text="隐藏"
+            @change="onEnabledSwitch"
+          />
           <el-input
             v-else
             v-model="form.configValue"
@@ -56,6 +69,19 @@ export default {
   name: 'ConfigEditDialog',
   mixins: [createHostProxyMixin(vm => vm.$options && vm.$options.name === 'Config')],
   dicts: ['sys_yes_no'],
-  inheritAttrs: false
+  inheritAttrs: false,
+  computed: {
+    enabledSwitchValue() {
+      const v = String(this.form && this.form.configValue != null ? this.form.configValue : 'true').trim().toLowerCase()
+      return !(v === 'false' || v === '0' || v === 'n' || v === 'no')
+    }
+  },
+  methods: {
+    onEnabledSwitch(val) {
+      if (this.form) {
+        this.form.configValue = val ? 'true' : 'false'
+      }
+    }
+  }
 }
 </script>

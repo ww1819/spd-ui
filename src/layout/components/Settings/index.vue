@@ -68,10 +68,27 @@
           <el-switch v-model="fixedHeader" class="drawer-switch" />
         </div>
 
-        <!-- DEMO 临时隐藏「显示 Logo」开关，避免演示中误开 -->
-        <div class="drawer-item" v-if="false">
+        <div class="drawer-item">
           <span>显示 Logo</span>
-          <el-switch v-model="sidebarLogo" class="drawer-switch" />
+          <el-switch
+            v-model="sidebarLogo"
+            class="drawer-switch"
+            :disabled="!canEditLogo"
+            @change="onSidebarLogoEnabledChange"
+          />
+        </div>
+
+        <div class="drawer-item drawer-item--block logo-upload-block">
+          <span>侧栏 Logo</span>
+          <p v-if="!canEditLogo" class="logo-perm-tip">需参数编辑权限；也可由管理员在「参数设置」配置</p>
+          <div :class="{ 'is-logo-upload-disabled': !canEditLogo }">
+            <image-upload
+              v-model="sidebarLogoUrl"
+              :limit="1"
+              :file-size="2"
+              @input="onSidebarLogoUrlChange"
+            />
+          </div>
         </div>
 
         <div class="drawer-item">
@@ -96,6 +113,24 @@ import imgMedical from '@/assets/images/medical.svg'
 import imgTeal from '@/assets/images/teal.svg'
 import imgSky from '@/assets/images/sky.svg'
 import imgBrand from '@/assets/images/brand.svg'
+import { getConfigKey, updateConfigByKey } from '@/api/system/config'
+
+const LOGO_URL_KEY = 'sys.index.sidebarLogoUrl'
+const LOGO_ENABLED_KEY = 'sys.index.sidebarLogoEnabled'
+
+function readConfigMsg(res) {
+  if (!res) return ''
+  if (res.data != null && String(res.data).trim() !== '' && res.data !== true) {
+    return String(res.data).trim()
+  }
+  if (res.msg != null && res.msg !== '操作成功') {
+    return String(res.msg).trim()
+  }
+  if (res.data != null) {
+    return String(res.data).trim()
+  }
+  return ''
+}
 
 export default {
   components: { ThemePicker },
@@ -103,6 +138,8 @@ export default {
     return {
       theme: this.$store.state.settings.theme,
       sideTheme: this.$store.state.settings.sideTheme,
+      sidebarLogoUrl: '',
+      logoSaving: false,
       sideThemeOptions: [
         { value: 'theme-dark', label: '深色', img: imgDark },
         { value: 'theme-light', label: '浅色', img: imgLight },
@@ -118,6 +155,9 @@ export default {
       get() {
         return this.$store.state.settings.showSettings
       }
+    },
+    canEditLogo() {
+      return this.$auth && this.$auth.hasPermi('system:config:edit')
     },
     fixedHeader: {
       get() {
@@ -184,6 +224,16 @@ export default {
       }
     },
   },
+  watch: {
+    visible(val) {
+      if (val) {
+        this.loadLogoSettings()
+      }
+    }
+  },
+  created() {
+    this.loadLogoSettings()
+  },
   methods: {
     themeChange(val) {
       this.$store.dispatch('settings/changeSetting', {
@@ -199,8 +249,68 @@ export default {
       })
       this.sideTheme = val;
     },
+    loadLogoSettings() {
+      getConfigKey(LOGO_URL_KEY).then(res => {
+        this.sidebarLogoUrl = readConfigMsg(res)
+      }).catch(() => {
+        this.sidebarLogoUrl = ''
+      })
+      getConfigKey(LOGO_ENABLED_KEY).then(res => {
+        const v = readConfigMsg(res).toLowerCase()
+        const enabled = !(v === 'false' || v === '0' || v === 'n' || v === 'no')
+        this.$store.dispatch('settings/changeSetting', {
+          key: 'sidebarLogo',
+          value: enabled
+        })
+      }).catch(() => {})
+    },
+    ensureCanEditLogo() {
+      if (this.canEditLogo) {
+        return true
+      }
+      this.$modal.msgWarning('需参数编辑权限，或到「参数设置」由管理员配置')
+      this.loadLogoSettings()
+      this.$root.$emit('sidebar-logo-reload')
+      return false
+    },
+    onSidebarLogoEnabledChange(val) {
+      if (!this.ensureCanEditLogo()) {
+        return
+      }
+      this.logoSaving = true
+      updateConfigByKey({
+        configKey: LOGO_ENABLED_KEY,
+        configValue: val ? 'true' : 'false'
+      }).then(() => {
+        this.$modal.msgSuccess('已更新全局 Logo 显示')
+        this.$root.$emit('sidebar-logo-reload')
+      }).catch(() => {
+        this.loadLogoSettings()
+      }).finally(() => {
+        this.logoSaving = false
+      })
+    },
+    onSidebarLogoUrlChange(val) {
+      if (!this.ensureCanEditLogo()) {
+        return
+      }
+      const next = val == null ? '' : String(val)
+      this.logoSaving = true
+      updateConfigByKey({
+        configKey: LOGO_URL_KEY,
+        configValue: next
+      }).then(() => {
+        this.$modal.msgSuccess(next ? '已更新全局 Logo 图片' : '已清除自定义 Logo')
+        this.$root.$emit('sidebar-logo-reload')
+      }).catch(() => {
+        this.loadLogoSettings()
+      }).finally(() => {
+        this.logoSaving = false
+      })
+    },
     saveSetting() {
       this.$modal.loading("正在保存到本地，请稍候...");
+      // sidebarLogo 全局配置，不写入本机 layout-setting，避免覆盖服务端
       this.$cache.local.set(
         "layout-setting",
         `{
@@ -209,7 +319,6 @@ export default {
             "sidebarOpened":${this.sidebarOpened},
             "tagsView":${this.tagsView},
             "fixedHeader":${this.fixedHeader},
-            "sidebarLogo":${this.sidebarLogo},
             "dynamicTitle":${this.dynamicTitle},
             "sideTheme":"${this.sideTheme}",
             "theme":"${this.theme}"
@@ -307,6 +416,31 @@ export default {
 
     .drawer-item--block {
       display: block;
+    }
+
+    .logo-upload-block {
+      ::v-deep .component-upload-image {
+        margin-top: 8px;
+      }
+
+      ::v-deep .el-upload--picture-card,
+      ::v-deep .el-upload-list--picture-card .el-upload-list__item {
+        width: 80px;
+        height: 80px;
+        line-height: 80px;
+      }
+
+      .is-logo-upload-disabled {
+        pointer-events: none;
+        opacity: 0.55;
+      }
+    }
+
+    .logo-perm-tip {
+      margin: 6px 0 0;
+      font-size: 12px;
+      color: #e6a23c;
+      line-height: 1.4;
     }
 
     .nav-position-options {
