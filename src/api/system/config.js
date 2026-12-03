@@ -43,15 +43,6 @@ export function updateConfig(data) {
   })
 }
 
-// 按键名更新白名单参数（侧栏 Logo 等）
-export function updateConfigByKey(data) {
-  return request({
-    url: '/system/config/updateByKey',
-    method: 'put',
-    data: data
-  })
-}
-
 // 删除参数配置
 export function delConfig(configId) {
   return request({

@@ -55,8 +55,7 @@ const state = {
   tagsView: storageSetting.tagsView === undefined ? tagsView : storageSetting.tagsView,
   // 产品要求顶部菜单栏固定；旧缓存 fixedHeader:false 一并迁到 true
   fixedHeader: true,
-  // 侧栏 Logo 显隐以服务端为准，不读本机 layout-setting，避免覆盖全局
-  sidebarLogo: sidebarLogo,
+  sidebarLogo: storageSetting.sidebarLogo === undefined ? sidebarLogo : storageSetting.sidebarLogo,
   dynamicTitle: storageSetting.dynamicTitle === undefined ? dynamicTitle : storageSetting.dynamicTitle
 }
 const mutations = {

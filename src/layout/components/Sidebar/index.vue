@@ -68,8 +68,8 @@ export default {
       return this.sidebarRouters
     },
     showLogo() {
-      // 始终渲染 Logo 占位区（高度 / has-logo）；显隐由 Logo.vue 读服务端 Enabled 控制
-      return true
+      // DEMO 临时隐藏左上角 logo（演示结束后改回：return this.$store.state.settings.sidebarLogo）
+      return false
     },
     variables() {
       return variables

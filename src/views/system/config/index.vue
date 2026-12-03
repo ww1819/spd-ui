@@ -147,7 +147,7 @@
 </template>
 
 <script>
-import { listConfig, getConfig, delConfig, addConfig, updateConfig, updateConfigByKey, refreshCache } from "@/api/system/config";
+import { listConfig, getConfig, delConfig, addConfig, updateConfig, refreshCache } from "@/api/system/config";
 import { getCustomerOptions } from "@/api/login";
 
 export default {
@@ -213,19 +213,6 @@ export default {
               if (this.form.configKey === "sys.index.sidebarLogo") {
                 if (value !== "1" && value !== "2") {
                   callback(new Error("侧边栏Logo参数值只能为 1 或 2"));
-                } else {
-                  callback();
-                }
-                return;
-              }
-              if (this.form.configKey === "sys.index.sidebarLogoUrl") {
-                callback();
-                return;
-              }
-              if (this.form.configKey === "sys.index.sidebarLogoEnabled") {
-                const v = String(value == null ? "" : value).trim().toLowerCase();
-                if (v !== "true" && v !== "false" && v !== "1" && v !== "0") {
-                  callback(new Error("侧栏Logo开关只能为 true 或 false"));
                 } else {
                   callback();
                 }
@@ -425,30 +412,17 @@ export default {
     submitForm: function() {
       this.$refs["form"].validate(valid => {
         if (valid) {
-          const logoKeys = ['sys.index.sidebarLogoUrl', 'sys.index.sidebarLogoEnabled', 'sys.index.sidebarLogo'];
-          const isLogoKey = logoKeys.indexOf(this.form.configKey) !== -1;
-          const afterSave = () => {
-            this.$modal.msgSuccess("修改成功");
-            this.open = false;
-            this.getList();
-            this.notifySidebarLogoIfNeeded();
-          };
           if (this.form.configId != undefined) {
-            if (isLogoKey) {
-              // 走按键更新，支持清空 URL（通用 update 会跳过空 config_value）
-              updateConfigByKey({
-                configKey: this.form.configKey,
-                configValue: this.form.configValue == null ? '' : String(this.form.configValue)
-              }).then(afterSave);
-            } else {
-              updateConfig(this.form).then(afterSave);
-            }
+            updateConfig(this.form).then(response => {
+              this.$modal.msgSuccess("修改成功");
+              this.open = false;
+              this.getList();
+            });
           } else {
             addConfig(this.form).then(response => {
               this.$modal.msgSuccess("新增成功");
               this.open = false;
               this.getList();
-              this.notifySidebarLogoIfNeeded();
             });
           }
         }
@@ -474,18 +448,7 @@ export default {
     handleRefreshCache() {
       refreshCache().then(() => {
         this.$modal.msgSuccess("刷新成功");
-        this.$root.$emit('sidebar-logo-reload');
       });
-    },
-    notifySidebarLogoIfNeeded() {
-      const key = this.form && this.form.configKey;
-      if (
-        key === 'sys.index.sidebarLogo' ||
-        key === 'sys.index.sidebarLogoUrl' ||
-        key === 'sys.index.sidebarLogoEnabled'
-      ) {
-        this.$root.$emit('sidebar-logo-reload');
-      }
     }
   }
 };
