@@ -68,7 +68,8 @@
           <el-switch v-model="fixedHeader" class="drawer-switch" />
         </div>
 
-        <div class="drawer-item">
+        <!-- DEMO 临时隐藏「显示 Logo」开关，避免演示中误开 -->
+        <div class="drawer-item" v-if="false">
           <span>显示 Logo</span>
           <el-switch v-model="sidebarLogo" class="drawer-switch" />
         </div>

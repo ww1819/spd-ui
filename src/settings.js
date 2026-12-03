@@ -31,8 +31,9 @@ module.exports = {
 
   /**
    * 是否显示logo
+   * DEMO 临时关闭；演示结束后改回 true
    */
-  sidebarLogo: true,
+  sidebarLogo: false,
 
   /**
    * 是否显示动态标题

@@ -68,7 +68,8 @@ export default {
       return this.sidebarRouters
     },
     showLogo() {
-      return this.$store.state.settings.sidebarLogo
+      // DEMO 临时隐藏左上角 logo（演示结束后改回：return this.$store.state.settings.sidebarLogo）
+      return false
     },
     variables() {
       return variables
