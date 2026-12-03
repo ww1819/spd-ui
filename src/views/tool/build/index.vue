@@ -1,13 +1,11 @@
 ﻿<template>
   <div class="container">
     <div class="left-board">
-      <!-- DEMO 临时隐藏 logo；演示结束后恢复 img -->
-      <div class="logo-wrapper" v-if="false">
+      <div class="logo-wrapper">
         <div class="logo">
           <img :src="logo" alt="logo"> Form Generator
         </div>
       </div>
-      <div class="logo-wrapper" style="padding:12px 16px;font-weight:600;">Form Generator</div>
       <el-scrollbar class="left-scrollbar">
         <div class="components-list">
           <div class="components-title">
