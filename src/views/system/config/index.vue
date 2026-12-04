@@ -64,6 +64,7 @@
         <el-button type="primary" icon="el-icon-plus" size="small" class="spd-btn spd-btn--primary" @click="handleAdd" v-hasPermi="['system:config:add']">新增</el-button>
         <el-button type="warning" icon="el-icon-download" size="small" class="spd-btn" @click="handleExport" v-hasPermi="['system:config:export']">导出</el-button>
         <el-button type="info" icon="el-icon-refresh" size="small" class="spd-btn spd-btn--info" @click="handleRefreshCache" v-hasPermi="['system:config:remove']">刷新缓存</el-button>
+        <el-button type="success" icon="el-icon-coin" size="small" class="spd-btn" @click="openSqlInitDialog" v-hasPermi="['system:config:edit', 'monitor:sqlinit:run']">结构补全</el-button>
       </div>
       <div class="list-toolbar-right">
         <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
@@ -143,11 +144,34 @@
       v-if="editDialogMounted"
       v-show="open"
     />
+
+    <el-dialog title="数据结构补全" :visible.sync="sqlInitOpen" width="720px" append-to-body @open="loadSqlInitStatus">
+      <el-alert
+        title="不停服执行 material 幂等脚本。默认增量；全量需确认。可能耗时数分钟。"
+        type="info"
+        :closable="false"
+        show-icon
+        class="mb12"
+      />
+      <el-descriptions :column="2" border size="small" v-loading="sqlInitStatusLoading">
+        <el-descriptions-item label="配置版本">{{ sqlInitStatus.schemaVersion || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="已应用版本">{{ sqlInitStatus.appliedVersion || '(无)' }}</el-descriptions-item>
+        <el-descriptions-item label="任务">{{ sqlInitStatus.running ? '执行中' : '空闲' }}</el-descriptions-item>
+        <el-descriptions-item label="一致">{{ sqlInitStatus.versionMatched ? '是' : '否' }}</el-descriptions-item>
+      </el-descriptions>
+      <pre class="sql-init-pre">{{ sqlInitResultText }}</pre>
+      <div slot="footer" class="dialog-footer">
+        <el-button type="primary" :loading="sqlInitRunning" @click="runSqlInit(false)">增量补全</el-button>
+        <el-button type="warning" :loading="sqlInitRunning" @click="runSqlInit(true)">全量补全</el-button>
+        <el-button @click="sqlInitOpen = false">关 闭</el-button>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script>
-import { listConfig, getConfig, delConfig, addConfig, updateConfig, refreshCache } from "@/api/system/config";
+import { listConfig, getConfig, delConfig, addConfig, updateConfig, updateConfigByKey, refreshCache } from "@/api/system/config";
+import { getSqlInitStatus, runSqlInit as postSqlInitRun } from "@/api/monitor/sqlInit";
 import { getCustomerOptions } from "@/api/login";
 
 export default {
@@ -180,6 +204,11 @@ export default {
       open: false,
       // 方案 A：首次打开后保持挂载
       editDialogMounted: false,
+      sqlInitOpen: false,
+      sqlInitStatusLoading: false,
+      sqlInitRunning: false,
+      sqlInitStatus: {},
+      sqlInitLastResult: null,
       beginDate: undefined,
       endDate: undefined,
       mainTableHeight: 400,
@@ -211,8 +240,21 @@ export default {
                 return;
               }
               if (this.form.configKey === "sys.index.sidebarLogo") {
-                if (value !== "0" && value !== "1" && value !== "2") {
-                  callback(new Error("侧边栏Logo参数值只能为 0（隐藏）、1 或 2"));
+                if (value !== "1" && value !== "2") {
+                  callback(new Error("侧边栏Logo参数值只能为 1 或 2"));
+                } else {
+                  callback();
+                }
+                return;
+              }
+              if (this.form.configKey === "sys.index.sidebarLogoUrl") {
+                callback();
+                return;
+              }
+              if (this.form.configKey === "sys.index.sidebarLogoEnabled") {
+                const v = String(value == null ? "" : value).trim().toLowerCase();
+                if (v !== "true" && v !== "false" && v !== "1" && v !== "0") {
+                  callback(new Error("侧栏Logo开关只能为 true 或 false"));
                 } else {
                   callback();
                 }
@@ -412,17 +454,29 @@ export default {
     submitForm: function() {
       this.$refs["form"].validate(valid => {
         if (valid) {
+          const logoKeys = ['sys.index.sidebarLogoUrl', 'sys.index.sidebarLogoEnabled', 'sys.index.sidebarLogo'];
+          const isLogoKey = logoKeys.indexOf(this.form.configKey) !== -1;
+          const afterSave = () => {
+            this.$modal.msgSuccess("修改成功");
+            this.open = false;
+            this.getList();
+            this.notifySidebarLogoIfNeeded();
+          };
           if (this.form.configId != undefined) {
-            updateConfig(this.form).then(response => {
-              this.$modal.msgSuccess("修改成功");
-              this.open = false;
-              this.getList();
-            });
+            if (isLogoKey) {
+              updateConfigByKey({
+                configKey: this.form.configKey,
+                configValue: this.form.configValue == null ? '' : String(this.form.configValue)
+              }).then(afterSave);
+            } else {
+              updateConfig(this.form).then(afterSave);
+            }
           } else {
             addConfig(this.form).then(response => {
               this.$modal.msgSuccess("新增成功");
               this.open = false;
               this.getList();
+              this.notifySidebarLogoIfNeeded();
             });
           }
         }
@@ -448,7 +502,62 @@ export default {
     handleRefreshCache() {
       refreshCache().then(() => {
         this.$modal.msgSuccess("刷新成功");
+        this.$root.$emit('sidebar-logo-reload');
       });
+    },
+    notifySidebarLogoIfNeeded() {
+      const key = this.form && this.form.configKey;
+      if (
+        key === 'sys.index.sidebarLogo' ||
+        key === 'sys.index.sidebarLogoUrl' ||
+        key === 'sys.index.sidebarLogoEnabled'
+      ) {
+        this.$root.$emit('sidebar-logo-reload');
+      }
+    },
+    openSqlInitDialog() {
+      this.sqlInitOpen = true;
+    },
+    loadSqlInitStatus() {
+      this.sqlInitStatusLoading = true;
+      getSqlInitStatus().then(res => {
+        this.sqlInitStatus = res.data || {};
+        if (this.sqlInitStatus.lastManualResult) {
+          this.sqlInitLastResult = this.sqlInitStatus.lastManualResult;
+        }
+      }).finally(() => {
+        this.sqlInitStatusLoading = false;
+      });
+    },
+    runSqlInit(forceFull) {
+      const tip = forceFull
+        ? '将执行全量 material 脚本，可能耗时较长。确认继续？'
+        : '将执行增量结构补全。确认继续？';
+      this.$modal.confirm(tip).then(() => {
+        this.sqlInitRunning = true;
+        this.$modal.loading(forceFull ? '正在全量补全…' : '正在增量补全…');
+        return postSqlInitRun(forceFull);
+      }).then(res => {
+        this.sqlInitLastResult = res.data || res;
+        this.$modal.msgSuccess(res.msg || '执行完成');
+        this.loadSqlInitStatus();
+      }).catch(() => {
+        this.loadSqlInitStatus();
+      }).finally(() => {
+        this.sqlInitRunning = false;
+        this.$modal.closeLoading();
+      });
+    }
+  },
+  computed: {
+    sqlInitResultText() {
+      const r = this.sqlInitLastResult || (this.sqlInitStatus && this.sqlInitStatus.lastManualResult);
+      if (!r) return '暂无手工执行记录';
+      try {
+        return JSON.stringify(r, null, 2);
+      } catch (e) {
+        return String(r);
+      }
     }
   }
 };
@@ -457,5 +566,16 @@ export default {
 <style scoped>
 .app-container.config-page .list-query-panel .el-form .apply-query-date.el-date-editor {
   width: 150px;
+}
+.mb12 { margin-bottom: 12px; }
+.sql-init-pre {
+  margin-top: 12px;
+  max-height: 280px;
+  overflow: auto;
+  background: #f5f7fa;
+  padding: 10px;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-all;
 }
 </style>
