@@ -3771,12 +3771,26 @@ export default {
 ::v-deep .material-modal-content .modal-header.material-modal-header .modal-title{
   color: var(--spd-side-theme-on, #fff);
 }
-::v-deep .material-modal-content .modal-header.material-modal-header .material-modal-x{
-  color: var(--spd-side-theme-on, #fff);
-  opacity: 0.85;
+::v-deep .material-modal-content .modal-header.material-modal-header .close-btn.material-modal-close-btn,
+::v-deep .material-modal-content .modal-header.material-modal-header .close-btn.material-modal-close-btn span{
+  border: none !important;
+  background: transparent !important;
+  color: #fff !important;
+  opacity: 0.95;
+  padding: 0 6px !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  min-width: auto !important;
+  line-height: 22px !important;
+  font-size: 14px !important;
 }
-::v-deep .material-modal-content .modal-header.material-modal-header .material-modal-x:hover{
-  color: var(--spd-side-theme-on, #fff);
+::v-deep .material-modal-content .modal-header.material-modal-header .close-btn.material-modal-close-btn:hover,
+::v-deep .material-modal-content .modal-header.material-modal-header .close-btn.material-modal-close-btn:focus,
+::v-deep .material-modal-content .modal-header.material-modal-header .close-btn.material-modal-close-btn:hover span,
+::v-deep .material-modal-content .modal-header.material-modal-header .close-btn.material-modal-close-btn:focus span{
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
   opacity: 1;
 }
 
@@ -3805,14 +3819,9 @@ export default {
   background: #EFF6FF;
 }
 
-::v-deep .material-modal-close-btn{
-  border-radius: 6px;
-  min-width: 64px;
-}
-
-::v-deep .material-modal-close-btn:hover,
-::v-deep .material-modal-close-btn:focus{
-  opacity: 0.9;
+::v-deep .material-modal-header .material-modal-close-btn{
+  border-radius: 4px;
+  min-width: auto !important;
 }
 
 ::v-deep .local-modal-content.material-modal-content > .el-tabs{

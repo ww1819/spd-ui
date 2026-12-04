@@ -4,32 +4,41 @@
     <div class="local-modal-content supplier-modal-content supplier-drawer-panel">
       <div class="modal-header supplier-modal-header">
         <div class="modal-title">{{ title }}</div>
-        <el-button size="small" class="close-btn" @click="cancel">关闭</el-button>
+        <el-button size="mini" class="close-btn" @click="cancel">关闭</el-button>
       </div>
 
       <el-tabs v-model="activeTab" class="supplier-detail-tabs" @tab-click="onTabClick">
         <el-tab-pane name="form">
           <span slot="label"><span class="supplier-tab-label">基础信息</span></span>
           <div class="supplier-tab-pane-body">
-            <el-form ref="form" :model="form" :rules="rules" label-width="90px" size="small" class="supplier-form-grid">
+            <el-form ref="form" :model="form" :rules="rules" label-width="110px" size="small" class="supplier-form-grid">
                   <div class="supplier-form-compact">
                     <el-form-item label="编码" prop="code">
                       <el-input v-model="form.code" :disabled="isDisabled" placeholder="编码（不填自动生成）" />
                     </el-form-item>
-                    <el-form-item label="名称" prop="name">
+                    <el-form-item label="名称" prop="name" class="supplier-label-red">
                       <el-input v-model="form.name" placeholder="请输入名称" @input="supplierNameChange" />
                     </el-form-item>
                     <el-form-item label="名称简码" prop="referredCode">
                       <el-input v-model="form.referredCode" placeholder="可随名称自动生成" />
                     </el-form-item>
-                    <el-form-item label="公司简称" prop="companyReferred">
-                      <el-input v-model="form.companyReferred" placeholder="公司简称" />
+                    <el-form-item label="社会统一代码" prop="taxNumber" class="supplier-label-red">
+                      <el-input v-model="form.taxNumber" placeholder="请输入社会统一代码" />
                     </el-form-item>
                     <el-form-item label="法人" prop="legalPerson">
                       <el-input v-model="form.legalPerson" placeholder="法人" />
                     </el-form-item>
-                    <el-form-item label="税号" prop="taxNumber">
-                      <el-input v-model="form.taxNumber" placeholder="请输入税号" />
+                    <el-form-item label="注册资金" prop="regMoney" class="supplier-reg-money">
+                      <div class="supplier-reg-money-wrap">
+                        <el-input v-model="form.regMoney" placeholder="注册资金" />
+                        <span class="supplier-reg-money-unit">万</span>
+                      </div>
+                    </el-form-item>
+                    <el-form-item label="银行账号" prop="bankAccount">
+                      <el-input v-model="form.bankAccount" placeholder="银行账号" />
+                    </el-form-item>
+                    <el-form-item label="地址" prop="address">
+                      <el-input v-model="form.address" placeholder="地址" />
                     </el-form-item>
                     <el-form-item label="资质有效期" prop="validTime">
                       <el-date-picker
@@ -40,20 +49,11 @@
                         clearable
                       />
                     </el-form-item>
+                    <el-form-item label="业务员" prop="contacts">
+                      <el-input v-model="form.contacts" placeholder="业务员" />
+                    </el-form-item>
                     <el-form-item label="证件号" prop="certNumber">
                       <el-input v-model="form.certNumber" placeholder="证件号" />
-                    </el-form-item>
-                    <el-form-item label="注册资金" prop="regMoney">
-                      <el-input v-model="form.regMoney" placeholder="注册资金" />
-                    </el-form-item>
-                    <el-form-item label="地址" prop="address">
-                      <el-input v-model="form.address" placeholder="地址" />
-                    </el-form-item>
-                    <el-form-item label="银行账号" prop="bankAccount">
-                      <el-input v-model="form.bankAccount" placeholder="银行账号" />
-                    </el-form-item>
-                    <el-form-item label="联系人" prop="contacts">
-                      <el-input v-model="form.contacts" placeholder="联系人" />
                     </el-form-item>
                     <el-form-item label="联系电话" prop="contactsPhone">
                       <el-input v-model="form.contactsPhone" placeholder="联系电话" />
@@ -70,6 +70,9 @@
                     <el-form-item label="传真" prop="fax">
                       <el-input v-model="form.fax" placeholder="传真" />
                     </el-form-item>
+                  </div>
+
+                  <div class="supplier-form-compact">
                     <el-form-item label="公司负责人" prop="companyPerson">
                       <el-input v-model="form.companyPerson" placeholder="公司负责人" />
                     </el-form-item>
@@ -93,22 +96,8 @@
                         :placeholder="hisIdPlaceholder"
                       />
                     </el-form-item>
-                  </div>
-
-                  <el-form-item label="供应商类型" prop="supplierType" class="supplier-form-full">
-                    <div class="supplier-type-buttons">
-                      <span
-                        v-for="type in supplierTypeOptions"
-                        :key="type.value"
-                        :class="['supplier-type-btn', { 'active': form.supplierTypeList && form.supplierTypeList.includes(type.value) }]"
-                        @click="toggleSupplierType(type.value)"
-                      >{{ type.label }}</span>
-                    </div>
-                  </el-form-item>
-
-                  <div class="supplier-form-compact">
-                    <el-form-item label="状态" prop="supplierStatus">
-                      <el-select v-model="form.supplierStatus" placeholder="状态" clearable>
+                    <el-form-item label="状态" prop="supplierStatus" class="supplier-label-red">
+                      <el-select v-model="form.supplierStatus" placeholder="状态">
                         <el-option
                           v-for="d in dict.type.is_use_status"
                           :key="d.value"
@@ -118,6 +107,17 @@
                       </el-select>
                     </el-form-item>
                   </div>
+
+                  <el-form-item label="供应商类型" prop="supplierType" class="supplier-form-full supplier-form-full--type">
+                    <div class="supplier-type-buttons">
+                      <span
+                        v-for="type in supplierTypeOptions"
+                        :key="type.value"
+                        :class="['supplier-type-btn', { 'active': form.supplierTypeList && form.supplierTypeList.includes(type.value) }]"
+                        @click="toggleSupplierType(type.value)"
+                      >{{ type.label }}</span>
+                    </div>
+                  </el-form-item>
             </el-form>
           </div>
         </el-tab-pane>
@@ -254,13 +254,15 @@ export default {
 
 <style scoped>
 .supplier-modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 6px 12px;
-  background: var(--spd-side-theme, #2563EB);
-  min-height: 40px;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  /* 与仓库明细抽屉标题栏完全一致 */
+  padding: 14px 16px;
+  background: var(--spd-side-theme, #2C569A);
+  border-bottom: 1px solid var(--spd-side-theme, #2C569A);
+  box-sizing: border-box;
 }
 
 .supplier-modal-header .modal-title {
@@ -270,12 +272,18 @@ export default {
   line-height: 1.4;
 }
 
+/* 关闭按钮高度贴合标题文字，避免把标题栏撑高 */
 .supplier-modal-header .close-btn,
 .supplier-modal-header .close-btn >>> span {
   border: none !important;
   background: transparent !important;
   color: #fff !important;
   opacity: 0.95;
+  padding: 0 6px !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  line-height: 22px !important;
+  font-size: 14px !important;
 }
 
 .supplier-modal-header .close-btn:hover,
@@ -358,7 +366,8 @@ export default {
 }
 
 .supplier-form-compact >>> .el-form-item {
-  width: 250px;
+  /* label 110 + 控件 160 */
+  width: 270px;
   margin-right: 0;
   margin-bottom: 12px;
   flex-shrink: 0;
@@ -371,6 +380,25 @@ export default {
 .supplier-form-grid >>> .el-form-item__label {
   line-height: 32px;
   padding-bottom: 0;
+  white-space: nowrap;
+}
+
+/* 红色标签：名称/状态必填；社会统一代码仅提示色、可不填 */
+.supplier-form-grid >>> .el-form-item.supplier-label-red > .el-form-item__label {
+  color: #EF4444 !important;
+}
+
+.supplier-reg-money-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.supplier-reg-money-unit {
+  flex-shrink: 0;
+  color: #606266;
+  font-size: 13px;
+  line-height: 32px;
 }
 
 .supplier-form-grid >>> .el-form-item__content {
@@ -405,9 +433,18 @@ export default {
   max-width: 160px !important;
 }
 
-/* 经营范围 / 备注：单独整行、多行输入铺满 */
+/* 注册资金：输入框略缩，右侧留「万」 */
+.supplier-form-grid >>> .supplier-reg-money .supplier-reg-money-wrap .el-input:not(.el-textarea) {
+  width: 140px !important;
+  min-width: 140px !important;
+  max-width: 140px !important;
+}
+
+/* 经营范围 / 备注：右缘与第三列输入框右缘对齐（270×3 + 间距10×2） */
 .supplier-form-full {
-  width: 100%;
+  width: 830px;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .supplier-form-full >>> .el-form-item__content {
@@ -418,6 +455,11 @@ export default {
 .supplier-form-full >>> .el-textarea .el-textarea__inner {
   width: 100% !important;
   max-width: none !important;
+}
+
+.supplier-form-full--type {
+  width: 830px;
+  max-width: 100%;
 }
 
 .supplier-form-grid >>> .el-textarea__inner {

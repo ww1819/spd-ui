@@ -4,7 +4,7 @@
       <div class="local-modal-content material-modal-content" :class="{ 'material-modal-view': isViewMode, 'zq-material-limited-modal': zqTcmLimitedEdit }">
         <div class="modal-header material-modal-header">
           <div class="modal-title">{{ isViewMode ? '耗材档案详情' : title }}</div>
-          <i class="el-icon-close material-modal-x" @click="cancel" />
+          <el-button size="mini" class="close-btn material-modal-close-btn" @click="cancel">关闭</el-button>
         </div>
         <el-tabs v-model="activeTab" class="material-detail-tabs" @tab-click="onTabClick">
           <!-- 基础信息 -->
@@ -1022,17 +1022,29 @@ export default {
   line-height: 1.4;
 }
 
-.material-modal-x {
-  font-size: 16px;
-  color: var(--spd-side-theme-on, #fff);
-  opacity: 0.85;
-  cursor: pointer;
-  padding: 4px;
-  line-height: 1;
+/* 关闭按钮高度贴合标题，避免撑高标题栏；悬停红色 */
+.material-modal-header .close-btn.material-modal-close-btn,
+.material-modal-header .close-btn.material-modal-close-btn >>> span {
+  border: none !important;
+  background: transparent !important;
+  color: #fff !important;
+  opacity: 0.95;
+  padding: 0 6px !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  min-width: auto !important;
+  line-height: 22px !important;
+  font-size: 14px !important;
+  border-radius: 4px !important;
 }
 
-.material-modal-x:hover {
-  color: var(--spd-side-theme-on, #fff);
+.material-modal-header .close-btn.material-modal-close-btn:hover,
+.material-modal-header .close-btn.material-modal-close-btn:focus,
+.material-modal-header .close-btn.material-modal-close-btn:hover >>> span,
+.material-modal-header .close-btn.material-modal-close-btn:focus >>> span {
+  background: #f56c6c !important;
+  border-color: #f56c6c !important;
+  color: #fff !important;
   opacity: 1;
 }
 

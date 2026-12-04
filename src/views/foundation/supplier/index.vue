@@ -42,7 +42,7 @@
                 />
                 <el-input
                   v-model="queryParams.taxNumber"
-                  placeholder="税号"
+                  placeholder="社会统一代码"
                   clearable
                   class="supplier-query-control"
                   @keyup.enter.native="handleQuery"
@@ -157,7 +157,7 @@
               <el-table-column label="HIS供应商ID" align="center" prop="hisId" width="140" sortable="custom" show-overflow-tooltip />
               <el-table-column label="供应商名称" align="center" prop="name" min-width="200" sortable="custom" show-overflow-tooltip />
               <el-table-column label="名称简码" align="center" prop="referredCode" width="120" sortable="custom" show-overflow-tooltip />
-              <el-table-column label="税号" align="center" prop="taxNumber" width="150" sortable="custom" show-overflow-tooltip />
+              <el-table-column label="社会统一代码" align="center" prop="taxNumber" width="180" sortable="custom" show-overflow-tooltip />
               <el-table-column label="资质有效期" align="center" prop="validTime" width="140" sortable="custom" show-overflow-tooltip />
               <el-table-column label="状态" align="center" prop="supplierStatus" width="110" sortable="custom" show-overflow-tooltip>
                 <template slot-scope="scope">
@@ -165,9 +165,8 @@
                 </template>
               </el-table-column>
               <el-table-column label="供应商类型" align="center" prop="supplierType" min-width="130" sortable="custom" show-overflow-tooltip />
-              <el-table-column label="公司简称" align="center" prop="companyReferred" width="150" sortable="custom" show-overflow-tooltip />
               <el-table-column label="法人" align="center" prop="legalPerson" width="120" sortable="custom" show-overflow-tooltip />
-              <el-table-column label="联系人" align="center" prop="contacts" width="120" sortable="custom" show-overflow-tooltip />
+              <el-table-column label="业务员" align="center" prop="contacts" width="120" sortable="custom" show-overflow-tooltip />
               <el-table-column label="地址" align="center" prop="address" min-width="200" show-overflow-tooltip />
               <el-table-column label="联系电话" align="center" prop="contactsPhone" width="150" sortable="custom" show-overflow-tooltip />
               <el-table-column label="操作" align="center" class-name="apply-action-col" width="240">
@@ -308,6 +307,9 @@ export default {
       rules: {
         name: [
           { required: true, message: "名称不能为空", trigger: "blur" }
+        ],
+        supplierStatus: [
+          { required: true, message: "状态不能为空", trigger: "change" }
         ]
       }
     };
@@ -1123,10 +1125,10 @@ export default {
 ::v-deep .local-modal-content.supplier-modal-content.supplier-drawer-panel{
   background: #fff;
   border-radius: 0;
-  /* 三列：250×3 + 间距 + 左右内边距 ≈ 820 */
-  width: min(860px, 72vw) !important;
-  max-width: 860px !important;
-  min-width: 780px !important;
+  /* 三列：270×3 + 间距 + 左右内边距（label 110 适配社会统一代码） */
+  width: min(900px, 72vw) !important;
+  max-width: 900px !important;
+  min-width: 820px !important;
   height: 100% !important;
   max-height: 100% !important;
   min-height: 0;

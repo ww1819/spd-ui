@@ -36,6 +36,7 @@
                   :value2="formReadonly || detailList.length > 0"
                   placeholder="供应商"
                   class="header-field-select-compact"
+                  @input="onContractSupplierChange"
                 />
               </el-form-item>
             </el-col>
@@ -247,6 +248,7 @@
 import { createHostProxyMixin } from '@/mixins/hostProxyMixin'
 import SelectMaterialFilter from '@/components/SelectModel/SelectMaterialFilter'
 import SelectSupplier from '@/components/SelectModel/SelectSupplier'
+import { getSupplier } from '@/api/foundation/supplier'
 
 export default {
   name: 'ContractEditDialog',
@@ -268,6 +270,29 @@ export default {
         contractStartDate: [{ required: true, message: '请选择合同开始日期', trigger: 'change' }],
         contractEndDate: [{ required: true, message: '请选择合同结束日期', trigger: 'change' }]
       }
+    }
+  },
+  methods: {
+    /** 选中供应商后回填档案联系人/电话/地址/社会统一代码；档案为空则留空可手填 */
+    onContractSupplierChange(supplierId) {
+      if (this.formReadonly) return
+      if (!supplierId) {
+        this.form.contactName = ''
+        this.form.contactPhone = ''
+        this.form.companyAddress = ''
+        this.form.socialCreditCode = ''
+        return
+      }
+      getSupplier(supplierId)
+        .then((res) => {
+          const s = res && res.data ? res.data : null
+          if (!s) return
+          this.form.contactName = s.contacts || ''
+          this.form.contactPhone = s.contactsPhone || ''
+          this.form.companyAddress = s.address || ''
+          this.form.socialCreditCode = s.taxNumber || ''
+        })
+        .catch(() => {})
     }
   }
 }

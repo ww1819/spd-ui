@@ -99,11 +99,36 @@
             <el-tag :type="billStatusTagType(scope.row.billStatus)" size="small">{{ billStatusLabel(scope.row.billStatus) }}</el-tag>
           </template>
         </el-table-column>
+        <el-table-column label="审核人" align="center" prop="auditByName" min-width="100" show-overflow-tooltip resizable>
+          <template slot-scope="scope"><span>{{ scope.row.auditByName || '--' }}</span></template>
+        </el-table-column>
+        <el-table-column label="审核日期" align="center" prop="auditDate" min-width="160" show-overflow-tooltip resizable sortable>
+          <template slot-scope="scope"><span>{{ scope.row.auditDate || '--' }}</span></template>
+        </el-table-column>
+        <el-table-column label="预览" align="center" width="80" class-name="small-padding">
+          <template slot-scope="scope">
+            <el-button size="small" type="text" icon="el-icon-view" style="padding: 0 5px; margin: 0;" @click="handleView(scope.row)">预览</el-button>
+          </template>
+        </el-table-column>
         <el-table-column label="操作" align="center" width="140" fixed="right" class-name="apply-action-col small-padding fixed-width">
           <template slot-scope="scope">
             <span style="white-space: nowrap; display: inline-block;">
-              <el-button size="small" type="text" icon="el-icon-view" style="padding: 0 5px; margin: 0;" @click="handleView(scope.row)">查看</el-button>
-              <el-button v-if="isEditableStatus(scope.row.billStatus)" size="small" type="text" icon="el-icon-edit" style="padding: 0 5px; margin: 0;" @click="handleUpdate(scope.row)">修改</el-button>
+              <el-button
+                v-if="isEditableStatus(scope.row.billStatus)"
+                size="small"
+                type="text"
+                icon="el-icon-edit"
+                style="padding: 0 5px; margin: 0;"
+                @click="handleUpdate(scope.row)"
+              >修改</el-button>
+              <el-button
+                v-if="isDeletableStatus(scope.row.billStatus)"
+                size="small"
+                type="text"
+                icon="el-icon-delete"
+                style="padding: 0 5px; margin: 0;"
+                @click="handleDeleteRow(scope.row)"
+              >删除</el-button>
             </span>
           </template>
         </el-table-column>
@@ -236,6 +261,10 @@ export default {
     isEditableStatus(status) {
       const s = String(status == null ? '' : status)
       return s === '0' || s === '1'
+    },
+    /** 已审核不可删，与后端 deletePurchaseContractByIds 一致 */
+    isDeletableStatus(status) {
+      return String(status == null ? '' : status) !== '2'
     },
     formatAmt(v) {
       if (v == null || v === '') return '--'
@@ -558,6 +587,18 @@ export default {
     handleDelete() {
       if (!this.ids.length) return
       this.$modal.confirm('确认删除选中的合同？').then(() => delContract(this.ids.join(','))).then(() => {
+        this.$modal.msgSuccess('删除成功')
+        this.getList()
+      }).catch(() => {})
+    },
+    handleDeleteRow(row) {
+      if (!row || row.id == null) return
+      if (!this.isDeletableStatus(row.billStatus)) {
+        this.$modal.msgWarning('已审核的单据不可删除')
+        return
+      }
+      const billNo = row.billNo || row.id
+      this.$modal.confirm('确认删除合同「' + billNo + '」？').then(() => delContract(String(row.id))).then(() => {
         this.$modal.msgSuccess('删除成功')
         this.getList()
       }).catch(() => {})
