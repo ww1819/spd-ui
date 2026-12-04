@@ -53,3 +53,12 @@ export function delContract(ids) {
     method: 'delete'
   })
 }
+
+/** 保存合同 PDF 路径（文件本体先走 /common/upload） */
+export function uploadContractPdf(data) {
+  return request({
+    url: '/caigou/contract/pdf',
+    method: 'put',
+    data
+  })
+}

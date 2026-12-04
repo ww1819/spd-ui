@@ -1,5 +1,5 @@
 <template>
-  <div class="app-container list-page contract-page" :class="{ 'is-modal-open': open }">
+  <div class="app-container list-page contract-page" :class="{ 'is-modal-open': open || pdfUpload.open }">
     <div class="form-fields-container list-query-panel" v-show="showSearch">
       <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" class="query-form">
         <el-row :gutter="16" class="query-row-first">
@@ -105,12 +105,22 @@
         <el-table-column label="审核日期" align="center" prop="auditDate" min-width="160" show-overflow-tooltip resizable sortable>
           <template slot-scope="scope"><span>{{ scope.row.auditDate || '--' }}</span></template>
         </el-table-column>
-        <el-table-column label="预览" align="center" width="80" class-name="small-padding">
+        <el-table-column label="预览" align="center" width="200" class-name="small-padding">
           <template slot-scope="scope">
-            <el-button size="small" type="text" icon="el-icon-view" style="padding: 0 5px; margin: 0;" @click="handleView(scope.row)">预览</el-button>
+            <span style="white-space: nowrap; display: inline-block;">
+              <el-button size="small" type="text" icon="el-icon-view" style="padding: 0 4px; margin: 0;" @click="handlePreviewPdf(scope.row)">预览</el-button>
+              <el-button size="small" type="text" icon="el-icon-upload2" style="padding: 0 4px; margin: 0;" @click="handleOpenPdfUpload(scope.row)">上传</el-button>
+              <el-button size="small" type="text" icon="el-icon-download" style="padding: 0 4px; margin: 0;" @click="handleDownloadPdf(scope.row)">下载</el-button>
+            </span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" width="140" fixed="right" class-name="apply-action-col small-padding fixed-width">
+        <el-table-column
+          label="操作"
+          align="center"
+          header-align="center"
+          width="140"
+          class-name="apply-action-col small-padding fixed-width"
+        >
           <template slot-scope="scope">
             <span style="white-space: nowrap; display: inline-block;">
               <el-button
@@ -140,12 +150,72 @@
     </div>
 
     <ContractEditDialog v-if="editDialogMounted" v-show="open" />
+
+    <!-- 与新增合同同壳：盖住右侧页面；上传/预览同一页；左侧菜单仍在壳外可点 -->
+    <div v-show="pdfUpload.open" class="local-modal-mask contract-pdf-modal-mask">
+      <div class="local-modal-content apply-modal-root-content contract-pdf-modal-content">
+        <div class="modal-header">
+          <div class="modal-title">{{ pdfUpload.mode === 'preview' ? '预览合同 PDF' : '上传合同 PDF' }}</div>
+          <el-button size="small" class="close-btn" @click="closePdfUpload">关闭</el-button>
+        </div>
+        <div class="contract-pdf-modal-body">
+          <div class="contract-pdf-upload-meta">
+            单号：{{ pdfUpload.billNo || '--' }}
+            <span v-if="pdfUpload.fileName">｜文件：{{ pdfUpload.fileName }}</span>
+          </div>
+          <template v-if="pdfUpload.mode === 'preview'">
+            <iframe
+              v-if="pdfUpload.previewUrl"
+              class="contract-pdf-preview-frame"
+              :src="pdfUpload.previewUrl"
+              title="合同PDF预览"
+            />
+            <div v-else class="contract-pdf-preview-empty">暂无合同 PDF</div>
+          </template>
+          <template v-else>
+            <el-row :gutter="0" class="list-toolbar apply-modal-toolbar contract-pdf-toolbar">
+              <div class="list-toolbar-left">
+                <el-button
+                  type="primary"
+                  size="small"
+                  class="spd-btn spd-btn--primary"
+                  icon="el-icon-check"
+                  :loading="pdfUpload.isUploading"
+                  @click="submitPdfUpload"
+                >确 定</el-button>
+              </div>
+            </el-row>
+            <el-upload
+              ref="pdfUpload"
+              class="contract-pdf-uploader"
+              drag
+              :limit="1"
+              accept=".pdf,application/pdf"
+              :headers="pdfUpload.headers"
+              :action="pdfUpload.url"
+              :disabled="pdfUpload.isUploading"
+              :auto-upload="false"
+              :before-upload="beforePdfUpload"
+              :on-progress="handlePdfUploadProgress"
+              :on-success="handlePdfUploadSuccess"
+              :on-error="handlePdfUploadError"
+              :on-exceed="handlePdfUploadExceed"
+            >
+              <i class="el-icon-upload" />
+              <div class="el-upload__text">将 PDF 拖到此处，或<em>点击选择</em></div>
+              <div class="el-upload__tip" slot="tip">仅支持 PDF，单文件不超过 50MB</div>
+            </el-upload>
+          </template>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script>
 import SelectSupplier from '@/components/SelectModel/SelectSupplier'
-import { listContract, getContract, addContract, updateContract, submitContract, delContract } from '@/api/caigou/contract'
+import { getToken } from '@/utils/auth'
+import { listContract, getContract, addContract, updateContract, submitContract, delContract, uploadContractPdf } from '@/api/caigou/contract'
 
 export default {
   name: 'PurchaseContract',
@@ -178,6 +248,17 @@ export default {
         { label: '已审核', value: '2' }
       ],
       form: this.emptyForm(),
+      pdfUpload: {
+        open: false,
+        mode: 'upload',
+        billNo: '',
+        fileName: '',
+        previewUrl: '',
+        contractId: null,
+        isUploading: false,
+        headers: { Authorization: 'Bearer ' + getToken() },
+        url: process.env.VUE_APP_BASE_API + '/common/upload'
+      },
       queryParams: {
         pageNum: 1,
         pageSize: 10,
@@ -602,7 +683,186 @@ export default {
         this.$modal.msgSuccess('删除成功')
         this.getList()
       }).catch(() => {})
+    },
+    buildPdfPreviewUrl(filePath) {
+      if (!filePath) return ''
+      const path = String(filePath).trim()
+      if (/^https?:\/\//i.test(path)) return path
+      const base = (process.env.VUE_APP_BASE_API || '').replace(/\/$/, '')
+      return path.startsWith('/') ? (base + path) : (base + '/' + path)
+    },
+    handlePreviewPdf(row) {
+      if (!row || row.id == null) return
+      if (!row.pdfFilePath) {
+        this.$modal.msgWarning('尚未上传合同 PDF')
+        return
+      }
+      this.pdfUpload.mode = 'preview'
+      this.pdfUpload.contractId = row.id
+      this.pdfUpload.billNo = row.billNo || ''
+      this.pdfUpload.fileName = row.pdfFileName || ''
+      this.pdfUpload.previewUrl = this.buildPdfPreviewUrl(row.pdfFilePath)
+      this.pdfUpload.isUploading = false
+      this.pdfUpload.open = true
+    },
+    handleOpenPdfUpload(row) {
+      if (!row || row.id == null) return
+      this.pdfUpload.mode = 'upload'
+      this.pdfUpload.contractId = row.id
+      this.pdfUpload.billNo = row.billNo || ''
+      this.pdfUpload.fileName = row.pdfFileName || ''
+      this.pdfUpload.previewUrl = ''
+      this.pdfUpload.isUploading = false
+      this.pdfUpload.headers = { Authorization: 'Bearer ' + getToken() }
+      this.pdfUpload.open = true
+      this.$nextTick(() => {
+        if (this.$refs.pdfUpload && this.$refs.pdfUpload.clearFiles) {
+          this.$refs.pdfUpload.clearFiles()
+        }
+      })
+    },
+    closePdfUpload() {
+      this.pdfUpload.open = false
+      this.pdfUpload.mode = 'upload'
+      this.pdfUpload.isUploading = false
+      this.pdfUpload.contractId = null
+      this.pdfUpload.billNo = ''
+      this.pdfUpload.fileName = ''
+      this.pdfUpload.previewUrl = ''
+      this.$nextTick(() => {
+        if (this.$refs.pdfUpload && this.$refs.pdfUpload.clearFiles) {
+          this.$refs.pdfUpload.clearFiles()
+        }
+      })
+    },
+    beforePdfUpload(file) {
+      const name = (file && file.name) || ''
+      const isPdf = /\.pdf$/i.test(name) || (file && file.type === 'application/pdf')
+      if (!isPdf) {
+        this.$modal.msgError('仅支持上传 PDF 格式合同文件')
+        return false
+      }
+      const isLt50M = !file || file.size / 1024 / 1024 < 50
+      if (!isLt50M) {
+        this.$modal.msgError('上传文件大小不能超过 50MB')
+        return false
+      }
+      return true
+    },
+    handlePdfUploadExceed() {
+      this.$modal.msgWarning('一次只能上传一个 PDF 文件')
+    },
+    handlePdfUploadProgress() {
+      this.pdfUpload.isUploading = true
+    },
+    handlePdfUploadError() {
+      this.pdfUpload.isUploading = false
+      this.$modal.msgError('PDF 上传失败')
+    },
+    handlePdfUploadSuccess(response) {
+      this.pdfUpload.isUploading = false
+      if (!response || response.code !== 200) {
+        this.$modal.msgError((response && response.msg) || 'PDF 上传失败')
+        if (this.$refs.pdfUpload && this.$refs.pdfUpload.clearFiles) {
+          this.$refs.pdfUpload.clearFiles()
+        }
+        return
+      }
+      const filePath = response.fileName || response.url
+      const fileName = response.originalFilename || response.newFileName || 'contract.pdf'
+      if (!filePath) {
+        this.$modal.msgError('未获取到上传文件路径')
+        return
+      }
+      uploadContractPdf({
+        id: this.pdfUpload.contractId,
+        pdfFileName: fileName,
+        pdfFilePath: filePath
+      })
+        .then(() => {
+          this.$modal.msgSuccess('合同 PDF 上传成功')
+          this.closePdfUpload()
+          this.getList()
+        })
+        .catch(() => {
+          if (this.$refs.pdfUpload && this.$refs.pdfUpload.clearFiles) {
+            this.$refs.pdfUpload.clearFiles()
+          }
+        })
+    },
+    submitPdfUpload() {
+      const upload = this.$refs.pdfUpload
+      if (!upload) return
+      const files = (upload.uploadFiles || []).filter((f) => f && f.status !== 'success')
+      if (!files.length) {
+        this.$modal.msgWarning('请先选择 PDF 文件')
+        return
+      }
+      upload.submit()
+    },
+    handleDownloadPdf(row) {
+      if (!row || !row.pdfFilePath) {
+        this.$modal.msgWarning('尚未上传合同 PDF')
+        return
+      }
+      this.$download.resource(row.pdfFilePath)
     }
   }
 }
 </script>
+
+<style scoped>
+.contract-pdf-modal-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.contract-pdf-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px 14px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.contract-pdf-upload-meta {
+  color: #606266;
+  font-size: 13px;
+  margin-bottom: 10px;
+  flex: 0 0 auto;
+}
+.contract-pdf-toolbar {
+  flex: 0 0 auto;
+  margin-bottom: 10px;
+}
+.contract-pdf-uploader {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.contract-pdf-uploader >>> .el-upload,
+.contract-pdf-uploader >>> .el-upload-dragger {
+  width: 100%;
+}
+.contract-pdf-uploader >>> .el-upload-dragger {
+  height: 220px;
+}
+.contract-pdf-preview-frame {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  border: 1px solid #e4e7ed;
+  border-radius: 4px;
+  background: #f5f7fa;
+}
+.contract-pdf-preview-empty {
+  flex: 1 1 auto;
+  min-height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #909399;
+  border: 1px dashed #dcdfe6;
+  border-radius: 4px;
+}
+</style>
