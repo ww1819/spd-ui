@@ -114,9 +114,10 @@
           border
           stripe
           @selection-change="handleSelectionChange"
+          @row-dblclick="handleDetailRowDblclick"
         >
-          <el-table-column type="selection" width="55" align="center" header-align="center" fixed="left" class-name="report-select-col" />
-          <el-table-column label="序号" align="center" prop="index" width="70" fixed="left" show-overflow-tooltip resizable />
+          <el-table-column type="selection" width="55" align="center" header-align="center" class-name="report-select-col" />
+          <el-table-column label="序号" align="center" prop="index" width="55" show-overflow-tooltip resizable class-name="report-index-col" />
           <el-table-column label="单号" align="center" prop="billNo" min-width="150" show-overflow-tooltip resizable>
             <template slot-scope="scope"><span>{{ scope.row.billNo || '--' }}</span></template>
           </el-table-column>
@@ -174,7 +175,7 @@
           <el-table-column label="审核日期" align="center" prop="auditDate" min-width="160" show-overflow-tooltip resizable>
             <template slot-scope="scope"><span>{{ formatDateTime(scope.row.auditDate) }}</span></template>
           </el-table-column>
-          <el-table-column label="预览" align="center" width="90" class-name="small-padding" fixed="right">
+          <el-table-column label="预览" align="center" width="90" class-name="small-padding report-preview-col">
             <template slot-scope="scope">
               <el-button
                 v-if="hasContractPdf(scope.row)"
@@ -196,13 +197,15 @@
           :data="summaryList"
           class="report-detail-main-table"
           :row-key="summaryRowKey"
+          :row-class-name="summaryRowClassName"
           :height="mainTableHeight"
           border
           stripe
           @selection-change="handleSelectionChange"
+          @row-dblclick="handleSummaryRowDblclick"
         >
           <el-table-column type="selection" width="55" align="center" header-align="center" class-name="report-select-col" />
-          <el-table-column label="序号" align="center" prop="index" width="80" show-overflow-tooltip resizable />
+          <el-table-column label="序号" align="center" prop="index" width="55" show-overflow-tooltip resizable class-name="report-index-col" />
           <el-table-column label="供应商" align="center" prop="supplierName" min-width="220" show-overflow-tooltip resizable>
             <template slot-scope="scope"><span>{{ scope.row.supplierName || '--' }}</span></template>
           </el-table-column>
@@ -211,12 +214,17 @@
           </el-table-column>
         </el-table>
 
-        <div class="apply-pagination-wrap apply-pager-bar" ref="paginationWrap">
+        <div
+          class="apply-pagination-wrap apply-pager-bar"
+          ref="paginationWrap"
+          style="padding: 8px 14px; margin: 0; box-sizing: border-box;"
+        >
           <div class="pagination-summary" />
           <pagination
             :total="total"
             :page.sync="queryParams.pageNum"
             :limit.sync="queryParams.pageSize"
+            :pager-count="7"
             @pagination="getList"
           />
         </div>
@@ -268,25 +276,21 @@ export default {
     }
   },
   mounted() {
-    this.$nextTick(() => {
-      this.updateMainTableHeight()
-      requestAnimationFrame(() => this.getList())
-    })
+    this.scheduleLayoutRefresh()
+    requestAnimationFrame(() => this.getList())
     window.addEventListener('resize', this.onWindowResize)
   },
   beforeDestroy() {
     window.removeEventListener('resize', this.onWindowResize)
   },
   watch: {
-    showSearch() { this.$nextTick(() => this.updateMainTableHeight()) },
-    total() { this.$nextTick(() => this.updateMainTableHeight()) },
+    showSearch() { this.scheduleLayoutRefresh() },
+    total() { this.scheduleLayoutRefresh() },
     activeTab() {
-      this.$nextTick(() => {
-        this.updateMainTableHeight()
-        this.doLayoutCurrentTable()
-      })
+      this.scheduleLayoutRefresh()
+      this.$nextTick(() => this.doLayoutCurrentTable())
     },
-    pdfPreviewOpen() { this.$nextTick(() => this.updateMainTableHeight()) }
+    pdfPreviewOpen() { this.scheduleLayoutRefresh() }
   },
   methods: {
     summaryRowKey(row) {
@@ -337,17 +341,38 @@ export default {
     doLayoutCurrentTable() {
       const table = this.activeTab === 'summary' ? this.$refs.summaryTable : this.$refs.detailTable
       if (table && table.doLayout) table.doLayout()
+      this.$nextTick(() => this.syncReportTableSticky())
     },
+    syncReportTableSticky() {
+      const table = this.activeTab === 'summary' ? this.$refs.summaryTable : this.$refs.detailTable
+      const root = table && table.$el
+      if (!root) return
+      const bodyWrap = root.querySelector('.el-table__body-wrapper')
+      if (!bodyWrap) return
+      const sw = Math.max(0, bodyWrap.offsetWidth - bodyWrap.clientWidth)
+      root.style.setProperty('--report-v-scrollbar', `${sw}px`)
+    },
+    /** 与到货验收一致：按翻页真实高度铺满，滑动条贴底栏（勿再额外 +8） */
     updateMainTableHeight() {
       const panel = this.$refs.tablePanel
       const pagWrap = this.$refs.paginationWrap
       if (!panel || !panel.getBoundingClientRect) return
       const panelH = panel.clientHeight || panel.getBoundingClientRect().height
       if (!panelH) return
-      const pagH = Math.max((pagWrap && pagWrap.offsetHeight) || 0, 56) + 8
+      const pagH = Math.max((pagWrap && (pagWrap.offsetHeight || pagWrap.getBoundingClientRect().height)) || 0, 48)
       const height = Math.max(200, Math.floor(panelH - pagH))
       if (Math.abs(this.mainTableHeight - height) >= 2) this.mainTableHeight = height
       this.$nextTick(() => this.doLayoutCurrentTable())
+    },
+    scheduleLayoutRefresh() {
+      const run = () => this.updateMainTableHeight()
+      this.$nextTick(() => {
+        run()
+        requestAnimationFrame(() => {
+          run()
+          ;[50, 120, 300].forEach((ms) => setTimeout(run, ms))
+        })
+      })
     },
     onTabClick() {
       this.queryParams.pageNum = 1
@@ -360,6 +385,30 @@ export default {
       if (!row || !this.selectedRows || !this.selectedRows.length) return ''
       const hit = this.selectedRows.some((r) => r && r.id === row.id)
       return hit ? 'report-row-selected' : ''
+    },
+    summaryRowClassName({ row }) {
+      if (!row || !this.selectedRows || !this.selectedRows.length) return ''
+      const key = this.summaryRowKey(row)
+      const hit = this.selectedRows.some((r) => r && this.summaryRowKey(r) === key)
+      return hit ? 'report-row-selected' : ''
+    },
+    /** 双击行切换勾选；再双击取消 */
+    handleDetailRowDblclick(row, column) {
+      if (!row) return
+      if (column && (column.type === 'selection' || column.label === '预览')) return
+      const table = this.$refs.detailTable
+      if (!table || typeof table.toggleRowSelection !== 'function') return
+      const selected = (this.selectedRows || []).some((r) => r && r.id === row.id)
+      table.toggleRowSelection(row, !selected)
+    },
+    handleSummaryRowDblclick(row, column) {
+      if (!row) return
+      if (column && column.type === 'selection') return
+      const table = this.$refs.summaryTable
+      if (!table || typeof table.toggleRowSelection !== 'function') return
+      const key = this.summaryRowKey(row)
+      const selected = (this.selectedRows || []).some((r) => r && this.summaryRowKey(r) === key)
+      table.toggleRowSelection(row, !selected)
     },
     getList() {
       this.loading = true
@@ -378,7 +427,7 @@ export default {
         this.total = (res && res.total) || 0
       }).finally(() => {
         this.loading = false
-        this.$nextTick(() => this.updateMainTableHeight())
+        this.scheduleLayoutRefresh()
       })
     },
     handleQuery() {
@@ -452,29 +501,31 @@ export default {
 </script>
 
 <style scoped>
+/* 外层：顶边略紧（Tab 上移），左/右/底 8px 对齐到货验收 */
 .contract-report-shell {
   display: flex !important;
   flex-direction: column !important;
-  height: calc(100vh - 92px) !important;
-  max-height: calc(100vh - 92px) !important;
-  padding-top: 8px !important;
+  height: calc(100vh - 84px) !important;
+  max-height: calc(100vh - 84px) !important;
+  min-height: calc(100vh - 84px) !important;
+  padding-top: 4px !important;
   padding-left: 8px !important;
   padding-right: 8px !important;
-  padding-bottom: 0 !important;
+  padding-bottom: 8px !important;
   box-sizing: border-box !important;
   overflow: hidden !important;
-  min-height: 0 !important;
   position: relative;
 }
 .inventory-tabs-compact {
-  margin-top: 0;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
   flex: 0 0 auto;
 }
 .inventory-tabs-compact >>> .el-tabs__header {
   margin: 0 0 4px !important;
 }
 .inventory-tabs-compact >>> .el-tabs__nav-wrap {
-  margin-bottom: 0;
+  margin-bottom: 0 !important;
 }
 .inventory-tabs-compact >>> .el-tabs__item {
   font-weight: 700 !important;
@@ -482,8 +533,8 @@ export default {
 .contract-report-shell >>> .app-container.contract-report-page {
   flex: 1 1 auto !important;
   min-height: 0 !important;
-  height: 100% !important;
-  max-height: 100% !important;
+  height: auto !important;
+  max-height: none !important;
   padding: 0 !important;
   display: flex !important;
   flex-direction: column !important;
@@ -493,14 +544,15 @@ export default {
 .contract-report-page .list-query-panel,
 .contract-report-page .form-fields-container {
   margin-top: 0 !important;
-  margin-bottom: 4px !important;
+  margin-bottom: 0 !important;
   margin-left: 0 !important;
   margin-right: 0 !important;
   flex: 0 0 auto;
 }
+/* 搜索区与工具栏、工具栏与表格：与到货验收 list-toolbar 上下各 6px 一致 */
 .contract-report-page .ctk-list-toolbar.list-toolbar {
-  margin-top: 0 !important;
-  margin-bottom: 4px !important;
+  margin-top: 6px !important;
+  margin-bottom: 6px !important;
   flex: 0 0 auto;
   flex-wrap: nowrap !important;
   align-items: center !important;
@@ -565,12 +617,13 @@ export default {
   background: #fff;
   border: 1px solid #e8ecf1;
   border-radius: 10px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
   overflow: hidden;
 }
 .contract-report-page .table-container .report-detail-main-table {
   flex: 0 0 auto;
   margin: 0 !important;
+  margin-bottom: 0 !important;
   border-radius: 10px 10px 0 0;
   box-shadow: none !important;
 }
@@ -612,39 +665,165 @@ export default {
   word-break: normal;
   padding: 0 4px;
 }
-.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr:hover > td {
+/* sticky 固定选择框/序号/预览：避免 el-table fixed 分表导致悬停不高亮 */
+.contract-report-page .table-container >>> .report-detail-main-table.el-table {
+  position: relative;
+}
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body-wrapper {
+  z-index: 5 !important;
+  overflow: auto !important;
+  position: relative !important;
+}
+.contract-report-page .table-container >>> .report-detail-main-table th.report-select-col,
+.contract-report-page .table-container >>> .report-detail-main-table td.report-select-col,
+.contract-report-page .table-container >>> .report-detail-main-table th.el-table-column--selection,
+.contract-report-page .table-container >>> .report-detail-main-table td.el-table-column--selection {
+  position: sticky !important;
+  left: 0 !important;
+  z-index: 3;
+  width: 55px !important;
+  min-width: 55px !important;
+  max-width: 55px !important;
+  box-sizing: border-box !important;
+}
+.contract-report-page .table-container >>> .report-detail-main-table th.report-index-col,
+.contract-report-page .table-container >>> .report-detail-main-table td.report-index-col {
+  position: sticky !important;
+  left: 55px !important;
+  z-index: 3;
+  width: 55px !important;
+  min-width: 55px !important;
+  max-width: 55px !important;
+  box-sizing: border-box !important;
+}
+.contract-report-page .table-container >>> .report-detail-main-table td.report-select-col,
+.contract-report-page .table-container >>> .report-detail-main-table td.el-table-column--selection,
+.contract-report-page .table-container >>> .report-detail-main-table td.report-index-col {
+  background-color: #fff !important;
+  border-right: 1px solid #e2e8f0;
+}
+.contract-report-page .table-container >>> .report-detail-main-table th.report-select-col,
+.contract-report-page .table-container >>> .report-detail-main-table th.el-table-column--selection,
+.contract-report-page .table-container >>> .report-detail-main-table th.report-index-col {
+  z-index: 4;
+  background-color: #f1f5f9 !important;
+  border-right: 1px solid #e2e8f0;
+}
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr.el-table__row--striped td.report-select-col,
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr.el-table__row--striped td.el-table-column--selection,
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr.el-table__row--striped td.report-index-col {
+  background-color: #fafafa !important;
+}
+.contract-report-page .table-container >>> .report-detail-main-table th.report-preview-col,
+.contract-report-page .table-container >>> .report-detail-main-table td.report-preview-col {
+  position: sticky !important;
+  z-index: 3;
+  box-sizing: border-box !important;
+}
+.contract-report-page .table-container >>> .report-detail-main-table td.report-preview-col {
+  right: 0 !important;
+  background-color: #fff !important;
+  border-left: 1px solid #e2e8f0;
+}
+.contract-report-page .table-container >>> .report-detail-main-table th.report-preview-col {
+  right: var(--report-v-scrollbar, 0px) !important;
+  z-index: 4;
+  background-color: #f1f5f9 !important;
+  border-left: 1px solid #e2e8f0;
+}
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr.el-table__row--striped td.report-preview-col {
+  background-color: #fafafa !important;
+}
+
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr > td,
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr > td .cell {
+  transition: none !important;
+}
+/* 整行悬停含 sticky 列 */
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr:hover > td,
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr:hover > td .cell,
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr:hover > td.report-select-col,
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr:hover > td.el-table-column--selection,
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr:hover > td.report-index-col,
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr:hover > td.report-preview-col {
   background-color: #D6EBFF !important;
 }
-.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr.report-row-selected > td {
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr.report-row-selected > td,
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr.report-row-selected > td .cell,
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr.report-row-selected > td.report-select-col,
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr.report-row-selected > td.el-table-column--selection,
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr.report-row-selected > td.report-index-col,
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr.report-row-selected > td.report-preview-col {
   background-color: #B8DAFF !important;
 }
-.contract-report-page .table-container >>> .report-detail-main-table .el-table__body-wrapper::-webkit-scrollbar {
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr.report-row-selected:hover > td,
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr.report-row-selected:hover > td .cell,
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr.report-row-selected:hover > td.report-select-col,
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr.report-row-selected:hover > td.el-table-column--selection,
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr.report-row-selected:hover > td.report-index-col,
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body tr.report-row-selected:hover > td.report-preview-col {
+  background-color: #A0CBFF !important;
+}
+/* 横向滚动条：贴表格底、翻页栏之上（对齐库存查询/到货验收） */
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body-wrapper::-webkit-scrollbar,
+.contract-report-page .table-container >>> .el-table__body-wrapper::-webkit-scrollbar {
   width: 8px !important;
   height: 12px !important;
 }
-.apply-pager-bar {
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body-wrapper::-webkit-scrollbar:horizontal,
+.contract-report-page .table-container >>> .el-table__body-wrapper::-webkit-scrollbar:horizontal {
+  height: 12px !important;
+}
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body-wrapper::-webkit-scrollbar-track,
+.contract-report-page .table-container >>> .el-table__body-wrapper::-webkit-scrollbar-track {
+  background: #e8e8e8 !important;
+  border-radius: 4px !important;
+}
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__body-wrapper::-webkit-scrollbar-thumb,
+.contract-report-page .table-container >>> .el-table__body-wrapper::-webkit-scrollbar-thumb {
+  background: #909090 !important;
+  border-radius: 4px !important;
+}
+
+/* 底部分页：上下留白各 8px，无顶部分割线，滑动条落在明细框底（对齐到货验收） */
+.contract-report-page .apply-pagination-wrap,
+.contract-report-page .apply-pagination-wrap.apply-pager-bar {
+  flex: 0 0 auto !important;
+  margin: 0 !important;
+  padding: 8px 14px !important;
+  border: none !important;
+  border-top: none !important;
+  border-radius: 0 0 10px 10px;
   display: flex !important;
   align-items: center !important;
-  justify-content: space-between;
+  justify-content: space-between !important;
   flex-wrap: nowrap !important;
-  flex: 0 0 auto !important;
-  gap: 12px !important;
-  min-height: 40px !important;
-  margin-top: 4px !important;
-  margin-bottom: 0 !important;
-  padding: 4px 0 6px !important;
-  box-sizing: border-box;
-  border-top: 1px solid #e2e8f0;
+  gap: 0 12px !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  box-sizing: border-box !important;
+  background: #fff !important;
+  line-height: 1 !important;
+  z-index: 2 !important;
+  overflow: hidden !important;
 }
-.apply-pager-bar .pagination-summary {
-  flex: 1 1 auto;
+.contract-report-page .apply-pagination-wrap .pagination-summary {
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 13px;
+  color: #606266;
+  line-height: 28px !important;
+  flex: 1 1 auto !important;
   min-width: 120px;
-  margin-left: 14px;
 }
-.apply-pager-bar .pagination-container {
-  margin-top: 0 !important;
-  margin-bottom: 0 !important;
+.contract-report-page .apply-pagination-wrap .pagination-container {
+  position: relative !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
   margin-left: auto !important;
-  padding: 0 4px !important;
+  padding: 0 !important;
+  background: transparent !important;
 }
 </style>
