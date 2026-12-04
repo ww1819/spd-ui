@@ -132,6 +132,15 @@
                     <el-button type="primary" icon="el-icon-check" size="small" @click="submitForm">保 存</el-button>
                   </el-col>
                 </div>
+                <el-col :span="1.5">
+                  <el-button
+                    type="primary"
+                    size="small"
+                    icon="el-icon-plus"
+                    @click="handleModalNewBill"
+                    v-hasPermi="['department:purchase:add']"
+                  >新增单据</el-button>
+                </el-col>
               </el-row>
 
               <div class="table-wrapper">
@@ -242,6 +251,18 @@ export default {
   mixins: [createHostProxyMixin(vm => vm.$options && vm.$options.name === 'DPurchase')],
   components: { SelectWarehouse, SelectDepartment },
   dicts: ['purchase_status', 'urgency_level'],
-  inheritAttrs: false
+  inheritAttrs: false,
+  methods: {
+    /** 显式转发，避免 hostProxy 未挂上时点击无效或只清数据不切态 */
+    handleModalNewBill() {
+      let p = this.$parent
+      while (p && !(p.$options && p.$options.name === 'DPurchase')) {
+        p = p.$parent
+      }
+      if (p && typeof p.handleModalNewBill === 'function') {
+        return p.handleModalNewBill()
+      }
+    }
+  }
 }
 </script>

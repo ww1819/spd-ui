@@ -86,6 +86,14 @@
                     <el-button type="danger" size="small" icon="el-icon-delete" @click="handleDeleteConsumeEntry">删除</el-button>
                     <el-button type="primary" icon="el-icon-check" size="small" class="spd-btn spd-btn--primary" :loading="submitLoading" :disabled="submitLoading" @click="submitForm">保 存</el-button>
                   </template>
+                  <el-button
+                    type="primary"
+                    size="small"
+                    class="spd-btn spd-btn--primary"
+                    icon="el-icon-plus"
+                    :disabled="submitLoading"
+                    @click="handleModalNewBill"
+                  >新增单据</el-button>
                 </div>
               </el-row>
 
@@ -321,6 +329,18 @@ export default {
   mixins: [createHostProxyMixin(vm => vm.$options && vm.$options.name === 'BatchConsume')],
   components: { SelectDepartment, SelectUser, SelectDepInventory },
   dicts: ['biz_status','way_status'],
-  inheritAttrs: false
+  inheritAttrs: false,
+  methods: {
+    /** 显式转发，避免 hostProxy 未挂上时点击无效或只清数据不切态 */
+    handleModalNewBill() {
+      let p = this.$parent
+      while (p && !(p.$options && p.$options.name === 'BatchConsume')) {
+        p = p.$parent
+      }
+      if (p && typeof p.handleModalNewBill === 'function') {
+        return p.handleModalNewBill()
+      }
+    }
+  }
 }
 </script>

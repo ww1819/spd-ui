@@ -190,10 +190,11 @@
     </div>
     </div>
 
-    <!-- 方案 A：常驻挂载 + v-show，关窗先藏再异步 reset -->
+    <!-- 方案 A：常驻挂载 + v-show，关窗先藏再异步 reset；key 用于弹窗内新增单据原地重挂 -->
     <DApplyEditDialog
       v-if="editDialogMounted"
       v-show="open"
+      :key="editDialogKey"
     />
     <DApplyTemplateDialog v-if="templateDialogVisible" />
     <DApplyRenameTemplateDialog v-if="renameTemplateDialogVisible" />
@@ -305,6 +306,8 @@ export default {
       open: false,
       // 方案 A：首次打开后保持挂载
       editDialogMounted: false,
+      /** 弹窗实例 key：新增单据时原地重挂，避免仍停在「查看科室申领」 */
+      editDialogKey: 0,
       // 引用模板弹窗（制单模板，非打印设置）
       templateDialogVisible: false,
       templateNameSearch: '',
@@ -2391,6 +2394,38 @@ export default {
           }
         }
       });
+    },
+    /** 弹窗内新增单据：不关弹窗；清空当前单并按列表「新增」初始化，切到添加科室申领 */
+    handleModalNewBill() {
+      const hasContent = !!(this.form && this.form.id)
+        || (Array.isArray(this.basApplyEntryList) && this.basApplyEntryList.length > 0);
+      const startNew = () => {
+        this.checkedBasApplyEntry = [];
+        this.action = true;
+        this.title = '添加科室申领';
+        this.handleAdd();
+        this.form.id = null;
+        this.form.applyBillNo = null;
+        this.$set(this.form, 'applyBillStatus', '1');
+        this.$set(this.form, 'billType', 1);
+        this.editDialogKey += 1;
+        this.$nextTick(() => {
+          this.action = true;
+          this.title = '添加科室申领';
+          this.$set(this.form, 'applyBillStatus', '1');
+          this.$set(this.form, 'billType', 1);
+          if (typeof this.calculateTotals === 'function') {
+            this.calculateTotals();
+          }
+        });
+      };
+      if (!hasContent) {
+        startNew();
+        return;
+      }
+      this.$modal.confirm('将清空当前单据并开始新增，是否继续？').then(() => {
+        setTimeout(() => startNew(), 100);
+      }).catch(() => {});
     },
     /** 删除按钮操作 */
     handleDelete(row) {

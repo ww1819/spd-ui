@@ -242,10 +242,11 @@
     </div>
     </div>
 
-    <!-- 添加或修改退库对话框：常驻挂载 + v-show -->
+    <!-- 添加或修改退库对话框：常驻挂载 + v-show；key 用于弹窗内新增单据原地重挂 -->
     <RefundDepotApplyEditDialog
       v-if="editDialogMounted"
       v-show="open"
+      :key="editDialogKey"
     />
     <RefundDepotApplyDeptDialog v-if="tkRefDeptDialogVisible" />
     <RefundDepotApplyChangeLogDialog v-if="entryChangeLogDialog.visible" />
@@ -330,6 +331,8 @@ export default {
       open: false,
       // 方案 A：首次打开后保持挂载
       editDialogMounted: false,
+      /** 弹窗实例 key：新增单据时原地重挂，避免仍停在「查看退库」 */
+      editDialogKey: 0,
       //是否显示
       action: true,
       entryChangeLogDialog: {
@@ -1113,6 +1116,38 @@ export default {
           }
         }
       });
+    },
+    /** 弹窗内新增单据：不关弹窗；清空当前单并按列表「新增」初始化，切到添加退库 */
+    handleModalNewBill() {
+      if (this.submitLoading) {
+        return;
+      }
+      const hasContent = !!(this.form && this.form.id)
+        || (Array.isArray(this.stkIoBillEntryList) && this.stkIoBillEntryList.length > 0);
+      const startNew = () => {
+        this.checkedStkIoBillEntry = [];
+        this.action = true;
+        this.title = '添加退库';
+        this.handleAdd();
+        this.form.id = null;
+        this.form.billNo = null;
+        this.$set(this.form, 'billStatus', '1');
+        this.$set(this.form, 'billType', '401');
+        this.editDialogKey += 1;
+        this.$nextTick(() => {
+          this.action = true;
+          this.title = '添加退库';
+          this.$set(this.form, 'billStatus', '1');
+          this.$set(this.form, 'billType', '401');
+        });
+      };
+      if (!hasContent) {
+        startNew();
+        return;
+      }
+      this.$modal.confirm('将清空当前单据并开始新增，是否继续？').then(() => {
+        setTimeout(() => startNew(), 100);
+      }).catch(() => {});
     },
     /** 删除按钮操作 */
     handleDelete(row) {

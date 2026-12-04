@@ -91,6 +91,14 @@
                     <el-button type="danger" icon="el-icon-delete" size="small" @click="handleDeleteBasApplyEntry">删除</el-button>
                     <el-button type="primary" icon="el-icon-check" size="small" class="spd-btn spd-btn--primary" @click="submitForm">保 存</el-button>
                   </template>
+                  <el-button
+                    type="primary"
+                    size="small"
+                    class="spd-btn spd-btn--primary"
+                    icon="el-icon-plus"
+                    @click="handleModalNewBill"
+                    v-hasPermi="['department:dApply:add']"
+                  >新增单据</el-button>
                 </div>
               </el-row>
 
@@ -256,6 +264,18 @@ export default {
   mixins: [createHostProxyMixin(vm => vm.$options && vm.$options.name === 'DApply')],
   components: { SelectDepartment, SelectDepartmentApplyAvailableStock },
   dicts: ['biz_status', 'way_status'],
-  inheritAttrs: false
+  inheritAttrs: false,
+  methods: {
+    /** 显式转发，避免 hostProxy 未挂上时点击无效或只清数据不切态 */
+    handleModalNewBill() {
+      let p = this.$parent
+      while (p && !(p.$options && p.$options.name === 'DApply')) {
+        p = p.$parent
+      }
+      if (p && typeof p.handleModalNewBill === 'function') {
+        return p.handleModalNewBill()
+      }
+    }
+  }
 }
 </script>

@@ -116,6 +116,15 @@
               :disabled="!form.id || String(form.billStatus) !== '2'"
               @click="handleModalPrint"
             >打印</el-button>
+            <el-button
+              type="primary"
+              size="small"
+              class="spd-btn spd-btn--primary"
+              icon="el-icon-plus"
+              :disabled="submitLoading"
+              @click="handleModalNewBill"
+              v-hasPermi="['outWarehouse:apply:add']"
+            >新增单据</el-button>
             <template v-if="action">
               <el-button size="small" class="spd-btn spd-btn--secondary" icon="el-icon-ref" :disabled="stkIoBillEntryList.length > 0" @click="refDeptApply">引用仓库申请单</el-button>
               <el-button size="small" class="spd-btn spd-btn--secondary" icon="el-icon-ref" :disabled="stkIoBillEntryList.length > 0" @click="refDepPurchaseApply">引用科室申购单</el-button>
@@ -418,6 +427,16 @@ export default {
     onRecipientSelectVisible(visible) {
       if (visible) {
         this.recipientUserOptions = this.allRecipientUsers
+      }
+    },
+    /** 显式转发，避免 hostProxy 未挂上时点击无效或只清数据不切态 */
+    handleModalNewBill() {
+      let p = this.$parent
+      while (p && !(p.$options && p.$options.name === 'Apply')) {
+        p = p.$parent
+      }
+      if (p && typeof p.handleModalNewBill === 'function') {
+        return p.handleModalNewBill()
       }
     },
     /** 姓名/账号/简码/拼音首字母模糊（不区分大小写） */

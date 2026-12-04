@@ -248,10 +248,11 @@
     </div>
     </div>
 
-    <!-- 方案 A：常驻挂载 + v-show，关窗先藏再异步 reset -->
+    <!-- 方案 A：常驻挂载 + v-show，关窗先藏再异步 reset；key 用于弹窗内新增单据原地重挂 -->
     <OutWarehouseApplyEditDialog
       v-if="editDialogMounted"
       v-show="open"
+      :key="editDialogKey"
     />
 
     <!-- 3、使用组件 -->
@@ -408,6 +409,8 @@ export default {
       open: false,
       // 方案 A：首次打开后保持挂载
       editDialogMounted: false,
+      /** 弹窗实例 key：新增单据时原地重挂，避免仍停在「查看出库」 */
+      editDialogKey: 0,
       //是否显示
       action: true,
       entryChangeLogDialog: {
@@ -2077,6 +2080,41 @@ export default {
         return;
       }
       this.handlePrint(this.form, true);
+    },
+    /** 弹窗内新增单据：不关弹窗；清空当前单并按列表「新增」初始化，切到添加出库 */
+    handleModalNewBill() {
+      if (this.submitLoading) {
+        return;
+      }
+      const hasContent = !!(this.form && this.form.id)
+        || (Array.isArray(this.stkIoBillEntryList) && this.stkIoBillEntryList.length > 0);
+      const startNew = () => {
+        this.checkedStkIoBillEntry = [];
+        this.action = true;
+        this.title = '添加出库';
+        this.handleAdd();
+        this.form.id = null;
+        this.form.billNo = null;
+        this.$set(this.form, 'billStatus', '1');
+        this.$set(this.form, 'billType', '201');
+        this.editDialogKey += 1;
+        this.$nextTick(() => {
+          this.action = true;
+          this.title = '添加出库';
+          this.$set(this.form, 'billStatus', '1');
+          this.$set(this.form, 'billType', '201');
+          if (typeof this.refreshDetailSummary === 'function') {
+            this.refreshDetailSummary();
+          }
+        });
+      };
+      if (!hasContent) {
+        startNew();
+        return;
+      }
+      this.$modal.confirm('将清空当前单据并开始新增，是否继续？').then(() => {
+        setTimeout(() => startNew(), 100);
+      }).catch(() => {});
     },
     /** 删除按钮操作 */
     handleDelete(row) {
