@@ -273,11 +273,11 @@ $text: #3a4350;
 }
 
 .mega-menu-heading {
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 650;
   color: $ink;
   letter-spacing: 0.04em;
-  line-height: 22px;
+  line-height: 24px;
 }
 
 .mega-menu-inner {
@@ -297,18 +297,18 @@ $text: #3a4350;
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 650;
   color: $ink;
-  line-height: 22px;
+  line-height: 24px;
   margin-bottom: 8px;
   padding: 0 0 8px;
   border-bottom: 1px solid rgba(28, 36, 48, 0.08);
 }
 
 .mega-group-icon {
-  width: 15px;
-  height: 15px;
+  width: 17px;
+  height: 17px;
   flex-shrink: 0;
   color: var(--current-color, #2563eb);
   fill: currentColor;
@@ -337,7 +337,7 @@ $text: #3a4350;
 .mega-group-title--link:hover {
   background: color-mix(in srgb, var(--current-color, #2563eb) 12%, #fff);
   color: var(--current-color, #2563eb);
-  font-size: 15px;
+  font-size: 17px;
   transform: scale(1.06);
 }
 
@@ -354,8 +354,8 @@ $text: #3a4350;
 
 .mega-link {
   display: block;
-  font-size: 13px;
-  line-height: 20px;
+  font-size: 15px;
+  line-height: 22px;
   color: $muted;
   text-decoration: none;
   padding: 7px 10px;
@@ -373,7 +373,7 @@ $text: #3a4350;
 .mega-link:hover {
   background: color-mix(in srgb, var(--current-color, #2563eb) 14%, #fff);
   color: var(--current-color, #2563eb);
-  font-size: 15px;
+  font-size: 17px;
   transform: scale(1.06);
 }
 
@@ -384,7 +384,7 @@ $text: #3a4350;
 }
 
 .mega-link.is-active:hover {
-  font-size: 15px;
+  font-size: 17px;
   transform: scale(1.06);
 }
 </style>

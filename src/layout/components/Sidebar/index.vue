@@ -206,13 +206,13 @@ export default {
 .hover-nav-item {
   display: flex;
   align-items: center;
-  height: 44px;
+  height: 48px;
   padding: 0 18px 0 20px;
   margin: 0;
   border-radius: 0;
   cursor: pointer;
   user-select: none;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 400;
   position: relative;
   transition: background-color 0.15s ease, color 0.15s ease;
@@ -221,7 +221,9 @@ export default {
 .hover-nav-icon {
   flex-shrink: 0;
   margin-right: 10px;
-  font-size: 16px;
+  font-size: 18px;
+  width: 1em;
+  height: 1em;
   background: none;
 }
 
@@ -231,14 +233,14 @@ export default {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 14px;
-  line-height: 22px;
+  font-size: 16px;
+  line-height: 24px;
   letter-spacing: 0.02em;
 }
 
 .hover-nav-arrow {
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .is-dark .hover-nav-item {

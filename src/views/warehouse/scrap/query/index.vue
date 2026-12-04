@@ -112,6 +112,10 @@ body.inventory-query-fixed .out-warehouse-query-page .inv-detail-main-table .el-
 .inventory-tabs-compact >>> .el-tabs__nav-wrap {
   margin-bottom: 0;
 }
+.inventory-tabs-compact >>> .el-tabs__item {
+  font-size: 14px !important;
+  font-weight: 700 !important;
+}
 .out-warehouse-query-page >>> .app-container.first-inventory-page,
 .out-warehouse-query-page >>> .app-container.list-page {
   flex: 1 1 auto !important;

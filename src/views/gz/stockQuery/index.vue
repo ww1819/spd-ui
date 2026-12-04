@@ -641,6 +641,10 @@ html body .app-container.gz-stock-query .gz-stock-main-table .el-table__fixed-he
 .inventory-tabs-compact >>> .el-tabs__nav-wrap {
   margin-bottom: 0;
 }
+.inventory-tabs-compact >>> .el-tabs__item {
+  font-size: 14px !important;
+  font-weight: 700 !important;
+}
 .gz-stock-query-page >>> .app-container.first-inventory-page {
   flex: 1 1 auto !important;
   height: auto !important;

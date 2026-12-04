@@ -85,6 +85,10 @@ body.inventory-query-fixed .main-container {
 .inventory-tabs-compact >>> .el-tabs__nav-wrap {
   margin-bottom: 0;
 }
+.inventory-tabs-compact >>> .el-tabs__item {
+  font-size: 14px !important;
+  font-weight: 700 !important;
+}
 .yj-statement-page >>> .app-container.first-inventory-page,
 .yj-statement-page >>> .app-container.list-page {
   flex: 1 1 auto !important;

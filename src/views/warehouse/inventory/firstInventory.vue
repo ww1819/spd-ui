@@ -1780,11 +1780,12 @@ export default {
   font-weight: 600;
 }
 
-/* 单价/单位/库存数量/金额/批号 表头色（需压过通用表头色） */
+/* 单价/单位/库存数量/金额/批号 表头色（需压过通用表头色；字重同合同明细表） */
 .first-inventory-page .inv-detail-main-table th.col-header-accent > .cell,
 .first-inventory-page .inv-detail-main-table .el-table__header-wrapper th.col-header-accent .cell,
 .first-inventory-page .inv-detail-main-table .el-table__fixed-header-wrapper th.col-header-accent .cell {
   color: #513AEF !important;
+  font-weight: 700 !important;
 }
 
 /* 主列表：收紧单元格左右间距 */
@@ -1914,14 +1915,15 @@ export default {
   white-space: nowrap;
 }
 
-/* 表头行高对齐耗材产品档案明细框（42px）；caret 仍用原组件，靠 flex 与序号齐平 */
+/* 表头字号/字重对齐合同明细表（可见文字 14px / 700）；行高仍 42px */
 .first-inventory-page .inv-detail-main-table .el-table__header-wrapper th,
-.first-inventory-page .inv-detail-main-table .el-table__header-wrapper th.el-table__cell {
+.first-inventory-page .inv-detail-main-table .el-table__header-wrapper th.el-table__cell,
+.first-inventory-page .inv-detail-main-table .el-table__fixed-header-wrapper th,
+.first-inventory-page .inv-detail-main-table .el-table__fixed-header-wrapper th.el-table__cell {
   background-color: #f1f5f9 !important;
   color: #334155 !important;
-  font-size: 13px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.02em;
+  font-size: 14px !important;
+  font-weight: 700 !important;
   border-right-color: #e2e8f0 !important;
   border-bottom-color: #e2e8f0 !important;
   padding-top: 0 !important;
@@ -1932,13 +1934,14 @@ export default {
 .first-inventory-page .inv-detail-main-table .el-table__header th.gutter {
   background-color: #f1f5f9 !important;
 }
-.first-inventory-page .inv-detail-main-table .el-table__header-wrapper th .cell {
+.first-inventory-page .inv-detail-main-table .el-table__header-wrapper th .cell,
+.first-inventory-page .inv-detail-main-table .el-table__fixed-header-wrapper th .cell {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
   color: #334155 !important;
-  font-size: 13px !important;
-  font-weight: 600 !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
   text-align: center !important;
   height: 42px !important;
   line-height: 20px !important;

@@ -46,6 +46,8 @@ export default {
       activeName: 'first',
       /** 避免 replace query 触发 $route 时重复回写 */
       syncingTabFromRoute: false,
+      /** 本页路由 path；keep-alive 切走后禁止用本页标题覆盖其他页签 */
+      selfRoutePath: '',
       visitedTabs: {
         first: true,
         second: false,
@@ -57,11 +59,13 @@ export default {
     };
   },
   created() {
+    this.selfRoutePath = this.$route.path;
     this.applyOutQueryTabFromRoute(this.$route);
     this.markTabVisited(this.activeName);
   },
   watch: {
     $route(to) {
+      if (!to || to.path !== this.selfRoutePath) return;
       this.applyOutQueryTabFromRoute(to);
     },
     activeName(val) {
@@ -72,6 +76,7 @@ export default {
     }
   },
   activated() {
+    this.selfRoutePath = this.$route.path;
     document.body.classList.add('inventory-query-fixed');
     this.ensureTopTagMenuTitle();
   },
@@ -79,6 +84,7 @@ export default {
     document.body.classList.remove('inventory-query-fixed');
   },
   mounted() {
+    this.selfRoutePath = this.$route.path;
     document.body.classList.add('inventory-query-fixed');
     this.$nextTick(() => {
       this.syncRouteTabQuery(this.activeName);
@@ -89,6 +95,10 @@ export default {
     document.body.classList.remove('inventory-query-fixed');
   },
   methods: {
+    isSelfRoute(route) {
+      const r = route || this.$route;
+      return !!(this.selfRoutePath && r && r.path === this.selfRoutePath);
+    },
     markTabVisited(name) {
       if (name && this.visitedTabs && this.visitedTabs[name] === false) {
         this.$set(this.visitedTabs, name, true);
@@ -96,6 +106,7 @@ export default {
     },
     /** 支持深链 ?tab=first|second|thirdSupplier|... */
     applyOutQueryTabFromRoute(route) {
+      if (!this.isSelfRoute(route)) return;
       const q = (route && route.query) || {};
       const tab = q.tab || q.activeTab;
       if (tab && OUT_QUERY_TAB_KEYS[tab] && tab !== this.activeName) {
@@ -112,19 +123,20 @@ export default {
     },
     /** 仅同步 query.tab；不改顶部页签标题 */
     syncRouteTabQuery(name) {
+      if (!this.isSelfRoute()) return;
       const q = { ...(this.$route.query || {}) };
       if (q.tab !== name) {
         q.tab = name;
-        this.$router.replace({ path: this.$route.path, query: q }).catch(() => {});
+        this.$router.replace({ path: this.selfRoutePath, query: q }).catch(() => {});
       }
     },
-    /** 顶部 tags 固定为菜单名「出/退库查询」 */
+    /** 顶部 tags 固定为菜单名「出/退库查询」；仅本页激活时回写 */
     ensureTopTagMenuTitle() {
+      if (!this.isSelfRoute()) return;
       const t = OUT_QUERY_MENU_TITLE;
       const route = this.$route;
       const view = {
-        ...route,
-        path: route.path,
+        path: this.selfRoutePath,
         fullPath: route.fullPath,
         title: t,
         meta: { ...(route.meta || {}), title: t }
@@ -211,7 +223,7 @@ body.inventory-query-fixed .main-container {
   box-sizing: border-box !important;
   min-height: 0 !important;
 }
-/* 子页签与下方搜索区紧贴，减少留白 */
+/* 子页签与下方搜索区紧贴；字号/字重与合同报表一致 */
 .inventory-tabs-compact {
   flex: 0 0 auto;
   margin-top: 0;
@@ -222,6 +234,10 @@ body.inventory-query-fixed .main-container {
 }
 .inventory-tabs-compact >>> .el-tabs__nav-wrap {
   margin-bottom: 0;
+}
+.inventory-tabs-compact >>> .el-tabs__item {
+  font-size: 14px !important;
+  font-weight: 700 !important;
 }
 /* 子查询页吃掉页签下方剩余高度，避免再套一层 100vh 把翻页裁切 */
 .out-warehouse-query-page >>> .app-container.first-inventory-page,

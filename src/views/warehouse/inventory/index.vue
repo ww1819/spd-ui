@@ -51,14 +51,19 @@ export default {
     return {
       activeName: 'first',
       /** 避免 replace query 触发 $route 时重复回写 */
-      syncingTabFromRoute: false
+      syncingTabFromRoute: false,
+      /** 本页路由 path；keep-alive 切走后 $route 已变，禁止用本页标题覆盖其他页签 */
+      selfRoutePath: ''
     };
   },
   created() {
+    this.selfRoutePath = this.$route.path;
     this.applyInventoryTabFromRoute(this.$route);
   },
   watch: {
     $route(to) {
+      // keep-alive 缓存实例在切到其他菜单时仍会收到 $route，不可再改页签标题
+      if (!to || to.path !== this.selfRoutePath) return;
       this.applyInventoryTabFromRoute(to);
     },
     activeName(val) {
@@ -68,8 +73,13 @@ export default {
     }
   },
   methods: {
+    isSelfRoute(route) {
+      const r = route || this.$route;
+      return !!(this.selfRoutePath && r && r.path === this.selfRoutePath);
+    },
     /** 支持深链 ?tab=first|second|third|alert|expiry|distribution */
     applyInventoryTabFromRoute(route) {
+      if (!this.isSelfRoute(route)) return;
       const q = (route && route.query) || {};
       const tab = q.tab || q.activeTab;
       if (tab && INVENTORY_TAB_KEYS[tab] && tab !== this.activeName) {
@@ -85,19 +95,20 @@ export default {
     },
     /** 仅同步 query.tab，便于刷新后停留在当前子页签；不改顶部页签标题 */
     syncRouteTabQuery(name) {
+      if (!this.isSelfRoute()) return;
       const q = { ...(this.$route.query || {}) };
       if (q.tab !== name) {
         q.tab = name;
-        this.$router.replace({ path: this.$route.path, query: q }).catch(() => {});
+        this.$router.replace({ path: this.selfRoutePath, query: q }).catch(() => {});
       }
     },
-    /** 顶部 tags / 面包屑右侧页签固定为菜单名「库存查询」 */
+    /** 顶部 tags 固定为菜单名「库存查询」；仅在本页激活时回写本页 path 对应页签 */
     ensureTopTagMenuTitle() {
+      if (!this.isSelfRoute()) return;
       const t = INVENTORY_MENU_TITLE;
       const route = this.$route;
       const view = {
-        ...route,
-        path: route.path,
+        path: this.selfRoutePath,
         fullPath: route.fullPath,
         title: t,
         meta: { ...(route.meta || {}), title: t }
@@ -111,6 +122,7 @@ export default {
     }
   },
   activated() {
+    this.selfRoutePath = this.$route.path;
     document.body.classList.add('inventory-query-fixed');
     this.ensureTopTagMenuTitle();
   },
@@ -118,6 +130,7 @@ export default {
     document.body.classList.remove('inventory-query-fixed');
   },
   mounted() {
+    this.selfRoutePath = this.$route.path;
     document.body.classList.add('inventory-query-fixed');
     this.$nextTick(() => {
       this.syncRouteTabQuery(this.activeName);
@@ -178,7 +191,7 @@ body.inventory-query-fixed .out-warehouse-query-page .inv-detail-main-table .el-
   box-sizing: border-box !important;
   min-height: 0 !important;
 }
-/* 子页签与下方搜索区紧贴，减少留白（同出/退库查询） */
+/* 子页签与下方搜索区紧贴；标题字号/字重与合同报表查询一致 */
 .inventory-tabs-compact {
   flex: 0 0 auto;
   margin-top: 0;
@@ -189,6 +202,10 @@ body.inventory-query-fixed .out-warehouse-query-page .inv-detail-main-table .el-
 }
 .inventory-tabs-compact >>> .el-tabs__nav-wrap {
   margin-bottom: 0;
+}
+.inventory-tabs-compact >>> .el-tabs__item {
+  font-size: 14px !important;
+  font-weight: 700 !important;
 }
 /* 子页（明细/汇总等）占满剩余高度 */
 .out-warehouse-query-page >>> .app-container.first-inventory-page,

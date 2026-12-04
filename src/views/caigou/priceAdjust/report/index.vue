@@ -535,6 +535,10 @@ export default {
 .inventory-tabs-compact >>> .el-tabs__nav-wrap {
   margin-bottom: 0;
 }
+.inventory-tabs-compact >>> .el-tabs__item {
+  font-size: 14px !important;
+  font-weight: 700 !important;
+}
 
 /* 内层：对齐 first-inventory-page，取消二次 padding，由外层统一留白 */
 .price-adjust-report-shell >>> .app-container.price-adjust-report-page {

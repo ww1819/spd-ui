@@ -1750,6 +1750,11 @@ export default {
   flex-shrink: 0;
 }
 
+.patient-charge-page .pc-tabs >>> .el-tabs__item {
+  font-size: 14px !important;
+  font-weight: 700 !important;
+}
+
 .patient-charge-page .pc-tabs >>> .el-tabs__content {
   flex: 1 1 auto;
   min-height: 0;

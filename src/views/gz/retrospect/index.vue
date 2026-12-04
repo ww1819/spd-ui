@@ -720,6 +720,10 @@ body.inventory-query-fixed .main-container {
 .inventory-tabs-compact >>> .el-tabs__header {
   margin: 0 0 4px !important;
 }
+.inventory-tabs-compact >>> .el-tabs__item {
+  font-size: 14px !important;
+  font-weight: 700 !important;
+}
 .gz-retrospect-page >>> .app-container.first-inventory-page {
   flex: 1 1 auto !important;
   height: 100% !important;

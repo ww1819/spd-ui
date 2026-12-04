@@ -27,6 +27,7 @@ export default {
   data() {
     return {
       activeName: 'first',
+      selfRoutePath: '',
       visitedTabs: {
         first: true,
         second: false,
@@ -40,6 +41,7 @@ export default {
     }
   },
   activated() {
+    this.selfRoutePath = this.$route.path;
     document.body.classList.add('inventory-query-fixed');
     this.ensureTopTagMenuTitle();
   },
@@ -47,6 +49,7 @@ export default {
     document.body.classList.remove('inventory-query-fixed');
   },
   mounted() {
+    this.selfRoutePath = this.$route.path;
     document.body.classList.add('inventory-query-fixed');
     this.$nextTick(() => this.ensureTopTagMenuTitle());
   },
@@ -54,18 +57,21 @@ export default {
     document.body.classList.remove('inventory-query-fixed');
   },
   methods: {
+    isSelfRoute() {
+      return !!(this.selfRoutePath && this.$route && this.$route.path === this.selfRoutePath);
+    },
     markTabVisited(name) {
       if (name && this.visitedTabs && this.visitedTabs[name] === false) {
         this.$set(this.visitedTabs, name, true);
       }
     },
-    /** 顶部 tags 固定为菜单名「入/退货查询」 */
+    /** 顶部 tags 固定为菜单名「入/退货查询」；仅本页激活时回写 */
     ensureTopTagMenuTitle() {
+      if (!this.isSelfRoute()) return;
       const t = IN_QUERY_MENU_TITLE;
       const route = this.$route;
       const view = {
-        ...route,
-        path: route.path,
+        path: this.selfRoutePath,
         fullPath: route.fullPath,
         title: t,
         meta: { ...(route.meta || {}), title: t }
@@ -132,7 +138,7 @@ body.inventory-query-fixed .main-container {
   box-sizing: border-box !important;
   min-height: 0 !important;
 }
-/* 子页签与下方搜索区紧贴，减少留白 */
+/* 子页签与下方搜索区紧贴；字号/字重与合同报表一致 */
 .inWarehouse-query-tabs-compact {
   flex: 0 0 auto;
   margin-top: 0;
@@ -143,6 +149,10 @@ body.inventory-query-fixed .main-container {
 }
 .inWarehouse-query-tabs-compact >>> .el-tabs__nav-wrap {
   margin-bottom: 0;
+}
+.inWarehouse-query-tabs-compact >>> .el-tabs__item {
+  font-size: 14px !important;
+  font-weight: 700 !important;
 }
 .inWarehouse-query-tabs-compact >>> .el-tabs__content {
   display: none;
