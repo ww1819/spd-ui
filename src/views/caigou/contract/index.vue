@@ -45,6 +45,16 @@
                 class="query-date-picker apply-query-date"
               />
             </el-form-item>
+            <el-form-item prop="billStatus" class="query-item-inline query-item-status">
+              <el-select v-model="queryParams.billStatus" placeholder="状态" clearable class="apply-query-field">
+                <el-option
+                  v-for="item in queryBillStatusOptions"
+                  :key="'qs-' + item.value"
+                  :label="item.label"
+                  :value="item.value"
+                />
+              </el-select>
+            </el-form-item>
           </el-col>
         </el-row>
       </el-form>
@@ -80,8 +90,11 @@
             <el-button type="text" @click="handleView(scope.row)"><span>{{ scope.row.billNo || '--' }}</span></el-button>
           </template>
         </el-table-column>
-        <el-table-column label="合同编号" align="center" prop="contractNo" min-width="140" show-overflow-tooltip resizable />
-        <el-table-column label="合同金额" align="center" prop="contractAmt" min-width="120" show-overflow-tooltip resizable>
+        <el-table-column label="合同编号" align="center" prop="contractNo" min-width="140" show-overflow-tooltip resizable label-class-name="list-th-accent" />
+        <el-table-column label="合同名称" align="center" prop="contractName" min-width="160" show-overflow-tooltip resizable>
+          <template slot-scope="scope"><span>{{ scope.row.contractName || '--' }}</span></template>
+        </el-table-column>
+        <el-table-column label="合同金额" align="center" prop="contractAmt" min-width="120" show-overflow-tooltip resizable label-class-name="list-th-accent">
           <template slot-scope="scope"><span>{{ formatAmt(scope.row.contractAmt) }}</span></template>
         </el-table-column>
         <el-table-column label="申请人" align="center" prop="createByName" min-width="100" show-overflow-tooltip resizable />
@@ -108,9 +121,9 @@
         <el-table-column label="预览" align="center" width="200" class-name="small-padding">
           <template slot-scope="scope">
             <span style="white-space: nowrap; display: inline-block;">
-              <el-button size="small" type="text" icon="el-icon-view" style="padding: 0 4px; margin: 0;" @click="handlePreviewPdf(scope.row)">预览</el-button>
-              <el-button size="small" type="text" icon="el-icon-upload2" style="padding: 0 4px; margin: 0;" @click="handleOpenPdfUpload(scope.row)">上传</el-button>
-              <el-button size="small" type="text" icon="el-icon-download" style="padding: 0 4px; margin: 0;" @click="handleDownloadPdf(scope.row)">下载</el-button>
+              <el-button v-if="hasContractPdf(scope.row)" size="small" type="text" icon="el-icon-view" style="padding: 0 4px; margin: 0;" @click="handlePreviewPdf(scope.row)">预览</el-button>
+              <el-button v-if="canUploadContractPdf(scope.row)" size="small" type="text" icon="el-icon-upload2" style="padding: 0 4px; margin: 0;" @click="handleOpenPdfUpload(scope.row)">上传</el-button>
+              <el-button v-if="hasContractPdf(scope.row)" size="small" type="text" icon="el-icon-download" style="padding: 0 4px; margin: 0;" @click="handleDownloadPdf(scope.row)">下载</el-button>
             </span>
           </template>
         </el-table-column>
@@ -123,6 +136,14 @@
         >
           <template slot-scope="scope">
             <span style="white-space: nowrap; display: inline-block;">
+              <el-button
+                v-if="isAuditedStatus(scope.row.billStatus)"
+                size="small"
+                type="text"
+                icon="el-icon-view"
+                style="padding: 0 5px; margin: 0;"
+                @click="handleView(scope.row)"
+              >查看</el-button>
               <el-button
                 v-if="isEditableStatus(scope.row.billStatus)"
                 size="small"
@@ -155,57 +176,76 @@
     <div v-show="pdfUpload.open" class="local-modal-mask contract-pdf-modal-mask">
       <div class="local-modal-content apply-modal-root-content contract-pdf-modal-content">
         <div class="modal-header">
-          <div class="modal-title">{{ pdfUpload.mode === 'preview' ? '预览合同 PDF' : '上传合同 PDF' }}</div>
+          <div class="modal-title">{{ pdfModalTitle }}</div>
           <el-button size="small" class="close-btn" @click="closePdfUpload">关闭</el-button>
         </div>
         <div class="contract-pdf-modal-body">
-          <div class="contract-pdf-upload-meta">
-            单号：{{ pdfUpload.billNo || '--' }}
-            <span v-if="pdfUpload.fileName">｜文件：{{ pdfUpload.fileName }}</span>
-          </div>
-          <template v-if="pdfUpload.mode === 'preview'">
-            <iframe
-              v-if="pdfUpload.previewUrl"
-              class="contract-pdf-preview-frame"
-              :src="pdfUpload.previewUrl"
-              title="合同PDF预览"
-            />
-            <div v-else class="contract-pdf-preview-empty">暂无合同 PDF</div>
-          </template>
-          <template v-else>
-            <el-row :gutter="0" class="list-toolbar apply-modal-toolbar contract-pdf-toolbar">
-              <div class="list-toolbar-left">
-                <el-button
-                  type="primary"
-                  size="small"
-                  class="spd-btn spd-btn--primary"
-                  icon="el-icon-check"
-                  :loading="pdfUpload.isUploading"
-                  @click="submitPdfUpload"
-                >确 定</el-button>
+          <div class="contract-pdf-layout">
+            <aside class="contract-pdf-file-list">
+              <div class="contract-pdf-file-list-title">附件</div>
+              <div
+                v-for="(file, idx) in pdfUpload.fileList"
+                :key="(file.filePath || '') + '-' + idx"
+                class="contract-pdf-file-item"
+                :class="{ active: idx === pdfUpload.activeIndex }"
+                @click="selectPdfFile(idx)"
+              >
+                <span class="contract-pdf-file-name" :title="file.fileName || 'contract.pdf'">{{ file.fileName || 'contract.pdf' }}</span>
+                <i
+                  v-if="canUploadContractPdf({ billStatus: pdfUpload.billStatus })"
+                  class="el-icon-delete contract-pdf-file-del"
+                  title="删除"
+                  @click.stop="handleRemovePdfFile(file, idx)"
+                />
               </div>
-            </el-row>
-            <el-upload
-              ref="pdfUpload"
-              class="contract-pdf-uploader"
-              drag
-              :limit="1"
-              accept=".pdf,application/pdf"
-              :headers="pdfUpload.headers"
-              :action="pdfUpload.url"
-              :disabled="pdfUpload.isUploading"
-              :auto-upload="false"
-              :before-upload="beforePdfUpload"
-              :on-progress="handlePdfUploadProgress"
-              :on-success="handlePdfUploadSuccess"
-              :on-error="handlePdfUploadError"
-              :on-exceed="handlePdfUploadExceed"
-            >
-              <i class="el-icon-upload" />
-              <div class="el-upload__text">将 PDF 拖到此处，或<em>点击选择</em></div>
-              <div class="el-upload__tip" slot="tip">仅支持 PDF，单文件不超过 50MB</div>
-            </el-upload>
-          </template>
+              <div v-if="!pdfUpload.fileList.length" class="contract-pdf-file-empty">暂无附件</div>
+            </aside>
+            <div class="contract-pdf-main">
+              <template v-if="pdfUpload.mode === 'preview'">
+                <iframe
+                  v-if="pdfUpload.previewUrl"
+                  class="contract-pdf-preview-frame"
+                  :src="pdfUpload.previewUrl"
+                  title="合同PDF预览"
+                />
+                <div v-else class="contract-pdf-preview-empty">暂无合同 PDF</div>
+              </template>
+              <template v-else>
+                <el-row :gutter="0" class="list-toolbar apply-modal-toolbar contract-pdf-toolbar">
+                  <div class="list-toolbar-left">
+                    <el-button
+                      type="primary"
+                      size="small"
+                      class="spd-btn spd-btn--primary"
+                      icon="el-icon-check"
+                      :loading="pdfUpload.isUploading"
+                      @click="submitPdfUpload"
+                    >确 定</el-button>
+                  </div>
+                </el-row>
+                <el-upload
+                  ref="pdfUpload"
+                  class="contract-pdf-uploader"
+                  drag
+                  :limit="1"
+                  accept=".pdf,application/pdf"
+                  :headers="pdfUpload.headers"
+                  :action="pdfUpload.url"
+                  :disabled="pdfUpload.isUploading"
+                  :auto-upload="false"
+                  :before-upload="beforePdfUpload"
+                  :on-progress="handlePdfUploadProgress"
+                  :on-success="handlePdfUploadSuccess"
+                  :on-error="handlePdfUploadError"
+                  :on-exceed="handlePdfUploadExceed"
+                >
+                  <i class="el-icon-upload" />
+                  <div class="el-upload__text">将 PDF 拖到此处，或<em>点击选择</em></div>
+                  <div class="el-upload__tip" slot="tip">仅支持 PDF，单文件不超过 50MB；可多次上传追加</div>
+                </el-upload>
+              </template>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -215,7 +255,7 @@
 <script>
 import SelectSupplier from '@/components/SelectModel/SelectSupplier'
 import { getToken } from '@/utils/auth'
-import { listContract, getContract, addContract, updateContract, submitContract, delContract, uploadContractPdf } from '@/api/caigou/contract'
+import { listContract, getContract, addContract, updateContract, submitContract, delContract, uploadContractPdf, removeContractPdf } from '@/api/caigou/contract'
 
 export default {
   name: 'PurchaseContract',
@@ -247,12 +287,20 @@ export default {
         { label: '未审核', value: '1' },
         { label: '已审核', value: '2' }
       ],
+      queryBillStatusOptions: [
+        { label: '全部', value: '' },
+        { label: '未提交', value: '0' },
+        { label: '未审核', value: '1' },
+        { label: '已审核', value: '2' }
+      ],
       form: this.emptyForm(),
       pdfUpload: {
         open: false,
         mode: 'upload',
         billNo: '',
-        fileName: '',
+        billStatus: '',
+        fileList: [],
+        activeIndex: 0,
         previewUrl: '',
         contractId: null,
         isUploading: false,
@@ -264,6 +312,7 @@ export default {
         pageSize: 10,
         billNo: null,
         supplierId: null,
+        billStatus: '',
         dateQueryType: 'bill',
         beginDate: this.getStatDate(),
         endDate: this.getEndDate()
@@ -271,6 +320,13 @@ export default {
     }
   },
   computed: {
+    pdfModalTitle() {
+      const billNo = this.pdfUpload.billNo || ''
+      if (this.pdfUpload.mode === 'preview') {
+        return billNo ? ('预览合同-' + billNo) : '预览合同'
+      }
+      return billNo ? ('上传合同-' + billNo) : '上传合同'
+    },
     detailTableHeight() {
       return 'max(240px, calc(100vh - 360px))'
     },
@@ -343,6 +399,13 @@ export default {
       const s = String(status == null ? '' : status)
       return s === '0' || s === '1'
     },
+    isAuditedStatus(status) {
+      return String(status == null ? '' : status) === '2'
+    },
+    /** 仅未提交可上传 PDF；未审核/已审核隐藏上传 */
+    canUploadContractPdf(row) {
+      return String((row && row.billStatus) == null ? '' : row.billStatus) === '0'
+    },
     /** 已审核不可删，与后端 deletePurchaseContractByIds 一致 */
     isDeletableStatus(status) {
       return String(status == null ? '' : status) !== '2'
@@ -412,6 +475,7 @@ export default {
         pageSize: 10,
         billNo: null,
         supplierId: null,
+        billStatus: '',
         dateQueryType: 'bill',
         beginDate: this.getStatDate(),
         endDate: this.getEndDate()
@@ -687,39 +751,125 @@ export default {
     buildPdfPreviewUrl(filePath) {
       if (!filePath) return ''
       const path = String(filePath).trim()
-      if (/^https?:\/\//i.test(path)) return path
-      const base = (process.env.VUE_APP_BASE_API || '').replace(/\/$/, '')
-      return path.startsWith('/') ? (base + path) : (base + '/' + path)
-    },
-    handlePreviewPdf(row) {
-      if (!row || row.id == null) return
-      if (!row.pdfFilePath) {
-        this.$modal.msgWarning('尚未上传合同 PDF')
-        return
+      let url = path
+      if (!/^https?:\/\//i.test(path)) {
+        const base = (process.env.VUE_APP_BASE_API || '').replace(/\/$/, '')
+        url = path.startsWith('/') ? (base + path) : (base + '/' + path)
       }
-      this.pdfUpload.mode = 'preview'
-      this.pdfUpload.contractId = row.id
-      this.pdfUpload.billNo = row.billNo || ''
-      this.pdfUpload.fileName = row.pdfFileName || ''
-      this.pdfUpload.previewUrl = this.buildPdfPreviewUrl(row.pdfFilePath)
-      this.pdfUpload.isUploading = false
-      this.pdfUpload.open = true
+      // 默认打开 PDF 缩略图侧栏，缩放 125%
+      if (!/#/.test(url)) url += '#navpanes=1&zoom=125'
+      return url
     },
-    handleOpenPdfUpload(row) {
+    normalizePdfFiles(row) {
+      const list = []
+      if (!row) return list
+      if (row.pdfFiles) {
+        try {
+          const arr = typeof row.pdfFiles === 'string' ? JSON.parse(row.pdfFiles) : row.pdfFiles
+          if (Array.isArray(arr)) {
+            arr.forEach((item) => {
+              if (!item) return
+              const filePath = item.filePath || item.path || ''
+              if (!filePath) return
+              list.push({
+                fileName: item.fileName || item.name || 'contract.pdf',
+                filePath
+              })
+            })
+          }
+        } catch (e) { /* ignore */ }
+      }
+      if (!list.length && row.pdfFilePath) {
+        list.push({
+          fileName: row.pdfFileName || 'contract.pdf',
+          filePath: row.pdfFilePath
+        })
+      }
+      return list
+    },
+    hasContractPdf(row) {
+      return this.normalizePdfFiles(row).length > 0
+    },
+    selectPdfFile(idx) {
+      const list = this.pdfUpload.fileList || []
+      if (idx < 0 || idx >= list.length) return
+      this.pdfUpload.activeIndex = idx
+      const file = list[idx]
+      this.pdfUpload.previewUrl = this.buildPdfPreviewUrl(file && file.filePath)
+    },
+    handleRemovePdfFile(file, idx) {
+      if (!file || !file.filePath || this.pdfUpload.contractId == null) return
+      const name = file.fileName || 'contract.pdf'
+      this.$modal.confirm('确认删除附件「' + name + '」？').then(() => {
+        return removeContractPdf({
+          id: this.pdfUpload.contractId,
+          pdfFilePath: file.filePath
+        })
+      }).then((res) => {
+        const detail = (res && res.data) || {
+          id: this.pdfUpload.contractId,
+          billNo: this.pdfUpload.billNo,
+          pdfFiles: '[]'
+        }
+        const keepIdx = Math.max(0, (idx || 0) - 1)
+        this.applyPdfModalFiles(detail, this.pdfUpload.mode || 'preview', false)
+        const list = this.pdfUpload.fileList || []
+        if (list.length) {
+          const nextIdx = Math.min(keepIdx, list.length - 1)
+          this.selectPdfFile(nextIdx)
+        }
+        this.$modal.msgSuccess('已删除附件')
+        this.getList()
+      }).catch(() => {})
+    },
+    applyPdfModalFiles(row, mode, preferLast) {
       if (!row || row.id == null) return
-      this.pdfUpload.mode = 'upload'
+      const files = this.normalizePdfFiles(row)
+      const active = files.length
+        ? (preferLast ? files.length - 1 : Math.min(Math.max(this.pdfUpload.activeIndex, 0), files.length - 1))
+        : -1
+      this.pdfUpload.mode = mode
       this.pdfUpload.contractId = row.id
       this.pdfUpload.billNo = row.billNo || ''
-      this.pdfUpload.fileName = row.pdfFileName || ''
-      this.pdfUpload.previewUrl = ''
+      this.pdfUpload.billStatus = row.billStatus == null ? '' : String(row.billStatus)
+      this.pdfUpload.fileList = files
+      this.pdfUpload.activeIndex = active
+      this.pdfUpload.previewUrl = active >= 0 ? this.buildPdfPreviewUrl(files[active].filePath) : ''
       this.pdfUpload.isUploading = false
       this.pdfUpload.headers = { Authorization: 'Bearer ' + getToken() }
       this.pdfUpload.open = true
-      this.$nextTick(() => {
-        if (this.$refs.pdfUpload && this.$refs.pdfUpload.clearFiles) {
-          this.$refs.pdfUpload.clearFiles()
-        }
-      })
+      if (mode === 'upload') {
+        this.$nextTick(() => {
+          if (this.$refs.pdfUpload && this.$refs.pdfUpload.clearFiles) {
+            this.$refs.pdfUpload.clearFiles()
+          }
+        })
+      }
+    },
+    openPdfModal(row, mode) {
+      if (!row || row.id == null) return
+      // 先用列表行打开，再拉详情确保 pdf_files 完整
+      this.applyPdfModalFiles(row, mode, false)
+      getContract(row.id).then((res) => {
+        const detail = (res && res.data) || row
+        const keepMode = this.pdfUpload.mode || mode
+        this.applyPdfModalFiles(detail, keepMode, false)
+      }).catch(() => {})
+    },
+    handlePreviewPdf(row) {
+      const files = this.normalizePdfFiles(row)
+      if (!files.length) {
+        this.$modal.msgWarning('尚未上传合同 PDF')
+        return
+      }
+      this.openPdfModal(row, 'preview')
+    },
+    handleOpenPdfUpload(row) {
+      if (!this.canUploadContractPdf(row)) {
+        this.$modal.msgWarning('当前状态不可上传合同 PDF')
+        return
+      }
+      this.openPdfModal(row, 'upload')
     },
     closePdfUpload() {
       this.pdfUpload.open = false
@@ -727,7 +877,9 @@ export default {
       this.pdfUpload.isUploading = false
       this.pdfUpload.contractId = null
       this.pdfUpload.billNo = ''
-      this.pdfUpload.fileName = ''
+      this.pdfUpload.billStatus = ''
+      this.pdfUpload.fileList = []
+      this.pdfUpload.activeIndex = 0
       this.pdfUpload.previewUrl = ''
       this.$nextTick(() => {
         if (this.$refs.pdfUpload && this.$refs.pdfUpload.clearFiles) {
@@ -779,9 +931,20 @@ export default {
         pdfFileName: fileName,
         pdfFilePath: filePath
       })
-        .then(() => {
+        .then((res) => {
+          const detail = (res && res.data) || {
+            id: this.pdfUpload.contractId,
+            billNo: this.pdfUpload.billNo,
+            pdfFileName: fileName,
+            pdfFilePath: filePath,
+            pdfFiles: JSON.stringify([{ fileName, filePath }])
+          }
+          // 以服务端 pdf_files 为准刷新左侧列表
+          this.applyPdfModalFiles(detail, this.pdfUpload.mode || 'upload', true)
           this.$modal.msgSuccess('合同 PDF 上传成功')
-          this.closePdfUpload()
+          if (this.$refs.pdfUpload && this.$refs.pdfUpload.clearFiles) {
+            this.$refs.pdfUpload.clearFiles()
+          }
           this.getList()
         })
         .catch(() => {
@@ -801,11 +964,14 @@ export default {
       upload.submit()
     },
     handleDownloadPdf(row) {
-      if (!row || !row.pdfFilePath) {
+      const files = this.normalizePdfFiles(row)
+      if (!files.length) {
         this.$modal.msgWarning('尚未上传合同 PDF')
         return
       }
-      this.$download.resource(row.pdfFilePath)
+      // 多文件时下载最近一份（列表字段 pdfFilePath）
+      const path = row.pdfFilePath || files[files.length - 1].filePath
+      this.$download.resource(path)
     }
   }
 }
@@ -822,15 +988,78 @@ export default {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 12px 14px 14px;
+  padding: 0;
   box-sizing: border-box;
   overflow: hidden;
 }
-.contract-pdf-upload-meta {
-  color: #606266;
+.contract-pdf-layout {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+.contract-pdf-file-list {
+  width: 220px;
+  flex: 0 0 220px;
+  border-right: 1px solid #ebeef5;
+  background: #f8fafc;
+  overflow: auto;
+  padding: 0 0 8px;
+}
+.contract-pdf-file-list-title {
+  padding: 10px 12px 6px;
+  font-size: 12px;
+  color: #909399;
+  line-height: 1.2;
+}
+.contract-pdf-file-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px 8px 12px;
   font-size: 13px;
-  margin-bottom: 10px;
+  color: #303133;
+  cursor: pointer;
+  line-height: 1.4;
+}
+.contract-pdf-file-item:hover {
+  background: #eef2ff;
+}
+.contract-pdf-file-item.active {
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-weight: 600;
+}
+.contract-pdf-file-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.contract-pdf-file-del {
   flex: 0 0 auto;
+  color: #909399;
+  font-size: 14px;
+  padding: 2px;
+}
+.contract-pdf-file-del:hover {
+  color: #f56c6c;
+}
+.contract-pdf-file-empty {
+  padding: 16px 12px;
+  color: #909399;
+  font-size: 13px;
+}
+.contract-pdf-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px 14px;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 .contract-pdf-toolbar {
   flex: 0 0 auto;

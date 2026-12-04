@@ -1,9 +1,20 @@
 /**
  * 合同新增/审批弹窗：对齐到货验收「添加入库」/调价弹窗通栏布局
  */
-$contract-modal-pages: contract-page, contract-audit-page;
+$contract-modal-pages: contract-page, contract-audit-page, contract-report-shell;
 
 @each $page in $contract-modal-pages {
+  /* 搜索区日期缩短，避免第二行过长 */
+  .app-container.#{$page} .list-query-panel .el-form .apply-query-date.el-date-editor {
+    width: 140px !important;
+    max-width: 140px !important;
+    flex: 0 0 140px !important;
+  }
+
+  .app-container.#{$page} .list-query-panel .el-form .query-row-second .query-item-status .apply-query-field.el-select {
+    width: 140px;
+  }
+
   /* 与到货验收「添加入库」一致：弹窗打开去掉底边距，避免底部多出灰边 */
   .app-container.#{$page}.is-modal-open {
     padding-bottom: 0 !important;

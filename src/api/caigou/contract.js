@@ -62,3 +62,30 @@ export function uploadContractPdf(data) {
     data
   })
 }
+
+/** 删除合同单个 PDF 附件 */
+export function removeContractPdf(data) {
+  return request({
+    url: '/caigou/contract/pdf',
+    method: 'delete',
+    data
+  })
+}
+
+/** 合同报表明细 */
+export function listContractReportDetail(query) {
+  return request({
+    url: '/caigou/contract/report/detail',
+    method: 'get',
+    params: query
+  })
+}
+
+/** 合同报表汇总 */
+export function listContractReportSummary(query) {
+  return request({
+    url: '/caigou/contract/report/summary',
+    method: 'get',
+    params: query
+  })
+}

@@ -1,5 +1,5 @@
 <template>
-  <div class="app-container list-page contract-audit-page" :class="{ 'is-modal-open': open }">
+  <div class="app-container list-page contract-audit-page" :class="{ 'is-modal-open': open || pdfPreviewOpen }">
     <div class="form-fields-container list-query-panel" v-show="showSearch">
       <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" class="query-form">
         <el-row :gutter="16" class="query-row-first">
@@ -45,6 +45,16 @@
                 class="query-date-picker apply-query-date"
               />
             </el-form-item>
+            <el-form-item prop="billStatus" class="query-item-inline query-item-status">
+              <el-select v-model="queryParams.billStatus" placeholder="状态" clearable class="apply-query-field">
+                <el-option
+                  v-for="item in queryBillStatusOptions"
+                  :key="'qs-' + item.value"
+                  :label="item.label"
+                  :value="item.value"
+                />
+              </el-select>
+            </el-form-item>
           </el-col>
         </el-row>
       </el-form>
@@ -78,8 +88,11 @@
             <el-button type="text" @click="handleView(scope.row)"><span>{{ scope.row.billNo || '--' }}</span></el-button>
           </template>
         </el-table-column>
-        <el-table-column label="合同编号" align="center" prop="contractNo" min-width="140" show-overflow-tooltip resizable />
-        <el-table-column label="合同金额" align="center" prop="contractAmt" min-width="120" show-overflow-tooltip resizable>
+        <el-table-column label="合同编号" align="center" prop="contractNo" min-width="140" show-overflow-tooltip resizable label-class-name="list-th-accent" />
+        <el-table-column label="合同名称" align="center" prop="contractName" min-width="160" show-overflow-tooltip resizable>
+          <template slot-scope="scope"><span>{{ scope.row.contractName || '--' }}</span></template>
+        </el-table-column>
+        <el-table-column label="合同金额" align="center" prop="contractAmt" min-width="120" show-overflow-tooltip resizable label-class-name="list-th-accent">
           <template slot-scope="scope"><span>{{ formatAmt(scope.row.contractAmt) }}</span></template>
         </el-table-column>
         <el-table-column label="申请人" align="center" prop="createByName" min-width="100" show-overflow-tooltip resizable />
@@ -97,19 +110,40 @@
             <el-tag :type="billStatusTagType(scope.row.billStatus)" size="small">{{ billStatusLabel(scope.row.billStatus) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" width="140" fixed="right" class-name="apply-action-col small-padding fixed-width">
+        <el-table-column label="审核人" align="center" prop="auditByName" min-width="100" show-overflow-tooltip resizable>
+          <template slot-scope="scope"><span>{{ scope.row.auditByName || '--' }}</span></template>
+        </el-table-column>
+        <el-table-column label="审核日期" align="center" prop="auditDate" min-width="160" show-overflow-tooltip resizable sortable>
+          <template slot-scope="scope"><span>{{ scope.row.auditDate || '--' }}</span></template>
+        </el-table-column>
+        <el-table-column label="预览" align="center" width="100" class-name="small-padding">
           <template slot-scope="scope">
-            <span style="white-space: nowrap; display: inline-block;">
-              <el-button size="small" type="text" icon="el-icon-view" style="padding: 0 5px; margin: 0;" @click="handleView(scope.row)">查看</el-button>
-              <el-button
-                v-if="isPendingAudit(scope.row.billStatus)"
-                size="small"
-                type="text"
-                icon="el-icon-check"
-                style="padding: 0 5px; margin: 0;"
-                @click="handleAuditOne(scope.row)"
-              >审批</el-button>
-            </span>
+            <el-button
+              v-if="hasContractPdf(scope.row)"
+              size="small"
+              type="text"
+              icon="el-icon-view"
+              style="padding: 0 4px; margin: 0;"
+              @click="handlePreviewPdf(scope.row)"
+            >预览</el-button>
+            <span v-else>--</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="操作"
+          align="center"
+          header-align="center"
+          width="100"
+          class-name="apply-action-col small-padding fixed-width"
+        >
+          <template slot-scope="scope">
+            <el-button
+              size="small"
+              type="text"
+              icon="el-icon-view"
+              style="padding: 0 5px; margin: 0;"
+              @click="handleView(scope.row)"
+            >查看</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -120,6 +154,7 @@
     </div>
 
     <ContractEditDialog v-if="editDialogMounted" v-show="open" />
+    <ContractPdfPreviewDialog ref="pdfPreview" @close="pdfPreviewOpen = false" />
   </div>
 </template>
 
@@ -131,7 +166,8 @@ export default {
   name: 'PurchaseContractAudit',
   components: {
     SelectSupplier,
-    ContractEditDialog: () => import('../components/ContractEditDialog')
+    ContractEditDialog: () => import('../components/ContractEditDialog'),
+    ContractPdfPreviewDialog: () => import('../components/ContractPdfPreviewDialog')
   },
   data() {
     return {
@@ -145,6 +181,7 @@ export default {
       selectedRows: [],
       multiple: true,
       open: false,
+      pdfPreviewOpen: false,
       editDialogMounted: false,
       title: '',
       formReadonly: true,
@@ -152,6 +189,12 @@ export default {
       detailList: [],
       detailSelection: [],
       billStatusOptions: [
+        { label: '未提交', value: '0' },
+        { label: '未审核', value: '1' },
+        { label: '已审核', value: '2' }
+      ],
+      queryBillStatusOptions: [
+        { label: '全部', value: '' },
         { label: '未提交', value: '0' },
         { label: '未审核', value: '1' },
         { label: '已审核', value: '2' }
@@ -379,12 +422,38 @@ export default {
         this.getList()
       }).catch(() => {})
     },
-    handleAuditOne(row) {
-      if (!row || !row.id) return
-      this.$modal.confirm('确认审批该合同？').then(() => auditContract([row.id])).then(() => {
-        this.$modal.msgSuccess('审批成功')
-        this.getList()
-      }).catch(() => {})
+    hasContractPdf(row) {
+      const dialog = this.$refs.pdfPreview
+      if (dialog && typeof dialog.hasPdf === 'function') {
+        return dialog.hasPdf(row)
+      }
+      if (!row) return false
+      if (row.pdfFilePath) return true
+      if (!row.pdfFiles) return false
+      try {
+        const arr = typeof row.pdfFiles === 'string' ? JSON.parse(row.pdfFiles) : row.pdfFiles
+        return Array.isArray(arr) && arr.some((item) => item && (item.filePath || item.path))
+      } catch (e) {
+        return false
+      }
+    },
+    handlePreviewPdf(row) {
+      if (!this.hasContractPdf(row)) {
+        this.$modal.msgWarning('尚未上传合同 PDF')
+        return
+      }
+      const open = () => {
+        const dialog = this.$refs.pdfPreview
+        if (!dialog || typeof dialog.open !== 'function') return
+        const ok = dialog.open(row)
+        if (ok) this.pdfPreviewOpen = true
+        else this.$modal.msgWarning('尚未上传合同 PDF')
+      }
+      if (!this.$refs.pdfPreview) {
+        this.$nextTick(() => open())
+        return
+      }
+      open()
     }
   }
 }
