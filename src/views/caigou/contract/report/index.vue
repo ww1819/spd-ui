@@ -87,7 +87,15 @@
       </div>
 
       <el-row :gutter="0" class="list-toolbar ctk-list-toolbar">
-        <div class="list-toolbar-left" />
+        <div class="list-toolbar-left">
+          <el-button
+            type="warning"
+            size="small"
+            icon="el-icon-download"
+            class="spd-btn"
+            @click="handleExport"
+          >导出</el-button>
+        </div>
         <div class="list-toolbar-right">
           <right-toolbar :showSearch.sync="showSearch" @queryTable="getList" />
         </div>
@@ -108,13 +116,14 @@
           @selection-change="handleSelectionChange"
         >
           <el-table-column type="selection" width="55" align="center" header-align="center" fixed="left" class-name="report-select-col" />
-          <el-table-column label="单号" align="center" prop="billNo" min-width="150" show-overflow-tooltip resizable fixed="left">
+          <el-table-column label="序号" align="center" prop="index" width="70" fixed="left" show-overflow-tooltip resizable />
+          <el-table-column label="单号" align="center" prop="billNo" min-width="150" show-overflow-tooltip resizable>
             <template slot-scope="scope"><span>{{ scope.row.billNo || '--' }}</span></template>
           </el-table-column>
           <el-table-column label="合同编号" align="center" prop="contractNo" min-width="140" show-overflow-tooltip resizable label-class-name="list-th-accent">
             <template slot-scope="scope"><span>{{ scope.row.contractNo || '--' }}</span></template>
           </el-table-column>
-          <el-table-column label="合同名称" align="center" prop="contractName" min-width="160" show-overflow-tooltip resizable>
+          <el-table-column label="合同名称" align="center" prop="contractName" min-width="160" show-overflow-tooltip resizable sortable>
             <template slot-scope="scope"><span>{{ scope.row.contractName || '--' }}</span></template>
           </el-table-column>
           <el-table-column label="合同金额" align="center" prop="contractAmt" min-width="110" show-overflow-tooltip resizable label-class-name="list-th-accent">
@@ -392,6 +401,17 @@ export default {
       }
       this.getList()
     },
+    handleExport() {
+      const params = this.buildQueryParams()
+      delete params.pageNum
+      delete params.pageSize
+      const isSummary = this.activeTab === 'summary'
+      const url = isSummary ? 'caigou/contract/report/exportSummary' : 'caigou/contract/report/exportDetail'
+      const fileName = isSummary
+        ? `合同汇总表_${new Date().getTime()}.xlsx`
+        : `合同明细表_${new Date().getTime()}.xlsx`
+      this.download(url, params, fileName)
+    },
     hasContractPdf(row) {
       const dialog = this.$refs.pdfPreview
       if (dialog && typeof dialog.hasPdf === 'function') return dialog.hasPdf(row)
@@ -455,6 +475,9 @@ export default {
 }
 .inventory-tabs-compact >>> .el-tabs__nav-wrap {
   margin-bottom: 0;
+}
+.inventory-tabs-compact >>> .el-tabs__item {
+  font-weight: 700 !important;
 }
 .contract-report-shell >>> .app-container.contract-report-page {
   flex: 1 1 auto !important;
@@ -552,20 +575,30 @@ export default {
   box-shadow: none !important;
 }
 .contract-report-page .table-container >>> .report-detail-main-table .el-table__header-wrapper th,
-.contract-report-page .table-container >>> .report-detail-main-table .el-table__header-wrapper th.el-table__cell {
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__header-wrapper th.el-table__cell,
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__fixed-header-wrapper th,
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__fixed-header-wrapper th.el-table__cell {
   background-color: #f1f5f9 !important;
   color: #334155 !important;
   font-size: 13px !important;
-  font-weight: 600 !important;
+  font-weight: 700 !important;
   border-right-color: #e2e8f0 !important;
   border-bottom-color: #e2e8f0 !important;
   height: 34px !important;
   padding: 4px 6px !important;
 }
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__header-wrapper th > .cell,
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__fixed-header-wrapper th > .cell {
+  font-weight: 700 !important;
+}
 .contract-report-page .table-container >>> .report-detail-main-table .el-table__header-wrapper th.list-th-accent,
 .contract-report-page .table-container >>> .report-detail-main-table .el-table__header-wrapper th.list-th-accent > .cell,
-.contract-report-page .table-container >>> .report-detail-main-table .el-table__header-wrapper th.list-th-accent .cell {
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__header-wrapper th.list-th-accent .cell,
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__fixed-header-wrapper th.list-th-accent,
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__fixed-header-wrapper th.list-th-accent > .cell,
+.contract-report-page .table-container >>> .report-detail-main-table .el-table__fixed-header-wrapper th.list-th-accent .cell {
   color: #513AEF !important;
+  font-weight: 700 !important;
 }
 .contract-report-page .table-container >>> .report-detail-main-table td.el-table__cell {
   padding: 10px 6px !important;
