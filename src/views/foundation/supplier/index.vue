@@ -61,8 +61,8 @@
                   />
                 </el-select>
                 <div class="supplier-query-actions">
-                  <el-button type="primary" size="small" class="spd-btn spd-btn--primary" @click="handleQuery">搜索</el-button>
-                  <el-button size="small" class="spd-btn spd-btn--secondary" @click="resetQuery">重置</el-button>
+                  <el-button type="primary" size="small" icon="el-icon-search" class="spd-btn spd-btn--primary" @click="handleQuery">搜索</el-button>
+                  <el-button size="small" icon="el-icon-refresh" class="spd-btn spd-btn--secondary" @click="resetQuery">重置</el-button>
                 </div>
               </div>
             </el-form>
@@ -74,47 +74,60 @@
                 v-if="!isZqTcmTenant"
                 type="primary"
                 size="small"
+                icon="el-icon-plus"
                 class="spd-btn spd-btn--primary"
                 @click="handleAdd"
                 v-hasPermi="['foundation:supplier:add']"
               >新增</el-button>
               <el-button
+                type="success"
                 size="small"
-                class="spd-btn spd-btn--secondary"
+                icon="el-icon-edit"
+                class="spd-btn spd-btn--success"
                 :disabled="single"
                 @click="handleUpdate"
                 v-hasPermi="['foundation:supplier:edit']"
               >修改</el-button>
               <el-button
+                type="danger"
                 size="small"
-                class="spd-btn spd-btn--secondary"
+                icon="el-icon-delete"
+                class="spd-btn spd-btn--danger-solid"
                 :disabled="single"
                 @click="handleDelete"
                 v-hasPermi="['foundation:supplier:remove']"
               >删除</el-button>
               <el-button
+                type="info"
                 size="small"
-                class="spd-btn spd-btn--secondary"
+                icon="el-icon-refresh"
+                class="spd-btn spd-btn--info"
                 :disabled="multiple"
                 @click="handleUpdateReferred"
                 v-hasPermi="['foundation:supplier:updateReferred']"
               >更新简码</el-button>
               <el-button
+                type="warning"
                 size="small"
-                class="spd-btn spd-btn--secondary"
+                icon="el-icon-download"
+                class="spd-btn spd-btn--warning"
                 @click="handleExport"
                 v-hasPermi="['foundation:supplier:export']"
               >导出</el-button>
               <el-button
                 v-if="!isZqTcmTenant"
+                type="success"
                 size="small"
-                class="spd-btn spd-btn--secondary"
+                icon="el-icon-upload2"
+                class="spd-btn spd-btn--success"
                 @click="handleImport('add')"
                 v-hasPermi="['foundation:supplier:import']"
               >新增导入</el-button>
               <el-button
+                type="warning"
                 size="small"
-                class="spd-btn spd-btn--secondary"
+                icon="el-icon-upload2"
+                class="spd-btn spd-btn--warning"
                 @click="handleImport('update')"
                 v-hasPermi="['foundation:supplier:import']"
               >更新导入</el-button>
@@ -169,12 +182,14 @@
                   <el-button
                     size="small"
                     type="text"
+                    icon="el-icon-edit"
                     @click="handleUpdate(scope.row)"
                     v-hasPermi="['foundation:supplier:edit']"
                   >修改</el-button>
                   <el-button
                     size="small"
                     type="text"
+                    icon="el-icon-delete"
                     @click="handleDelete(scope.row)"
                     v-hasPermi="['foundation:supplier:remove']"
                   >删除</el-button>
@@ -1108,9 +1123,10 @@ export default {
 ::v-deep .local-modal-content.supplier-modal-content.supplier-drawer-panel{
   background: #fff;
   border-radius: 0;
-  width: min(1080px, 78vw) !important;
-  max-width: 1080px !important;
-  min-width: 720px !important;
+  /* 三列：250×3 + 间距 + 左右内边距 ≈ 820 */
+  width: min(860px, 72vw) !important;
+  max-width: 860px !important;
+  min-width: 780px !important;
   height: 100% !important;
   max-height: 100% !important;
   min-height: 0;
