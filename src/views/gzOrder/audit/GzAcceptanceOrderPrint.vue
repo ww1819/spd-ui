@@ -43,13 +43,14 @@
 
       <table class="detail-table" :style="tableStyle">
         <colgroup>
-          <col style="width: 23%;" />
-          <col style="width: 15%;" />
-          <col style="width: 6%;" />
-          <col style="width: 10%;" />
-          <col style="width: 15%;" />
+          <col style="width: 20%;" />
+          <col style="width: 12%;" />
+          <col style="width: 5%;" />
+          <col style="width: 8%;" />
+          <col style="width: 11%;" />
+          <col style="width: 12%;" />
           <col style="width: 14%;" />
-          <col style="width: 17%;" />
+          <col style="width: 18%;" />
         </colgroup>
         <thead>
           <tr>
@@ -59,6 +60,7 @@
             <th><span class="th-text">数量</span></th>
             <th><span class="th-text">采购价</span></th>
             <th><span class="th-text">采购金额</span></th>
+            <th><span class="th-text">批号</span></th>
             <th><span class="th-text">产地</span></th>
           </tr>
         </thead>
@@ -70,6 +72,7 @@
             <td>{{ formatNum(item.qty) }}</td>
             <td>{{ formatPrice(item.unitPrice != null ? item.unitPrice : item.price) }}</td>
             <td>{{ formatAmt(item.amt) }}</td>
+            <td class="cell-textual"><span class="cell-text">{{ item.batchNumber || '' }}</span></td>
             <td class="cell-textual"><span class="cell-text">{{ item.factoryName || '' }}</span></td>
           </tr>
           <tr v-if="pageIndex === pagedDetailList.length - 1" class="print-total-row">
@@ -77,6 +80,7 @@
               <span class="total-label">合计</span><span class="total-value">{{ row.totalAmtConverter || '' }}</span>
             </td>
             <td class="total-amt-cell">{{ row.totalAmt != null ? formatAmt(row.totalAmt) : '' }}</td>
+            <td></td>
             <td></td>
           </tr>
         </tbody>
