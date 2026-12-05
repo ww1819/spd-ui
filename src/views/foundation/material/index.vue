@@ -1,5 +1,5 @@
 <template>
-  <div class="app-container list-page material-page-container">
+  <div class="app-container list-page material-page-container" :class="{ 'is-modal-open': open || upload.open }">
     <div class="query-container">
       <div class="form-fields-container list-query-panel">
         <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" class="query-form">
@@ -1199,7 +1199,12 @@ export default {
         title: "",
         isUploading: false,
         mode: "add",
-        pendingFile: null
+        pendingFile: null,
+        validated: false,
+        valid: false,
+        totalRows: 0,
+        errorCount: 0,
+        errors: []
       },
       missingFactoryDialog: {
         visible: false,
@@ -2229,6 +2234,17 @@ export default {
       }
       this.handleQuery();
     },
+    resetMaterialImportPreviewState() {
+      this.upload.validated = false;
+      this.upload.valid = false;
+      this.upload.totalRows = 0;
+      this.upload.errorCount = 0;
+      this.upload.errors = [];
+      this.importPreview.title = "导入解析结果";
+      this.importPreview.rows = [];
+      this.importPreview.columns = [];
+      this.importPreview.visible = false;
+    },
     handleMaterialImport(mode) {
       if (this.isZqTcmTenant && mode === 'add') {
         this.$modal.msgWarning('枣强县中医院不允许手工新增，请从HIS系统同步');
@@ -2241,6 +2257,7 @@ export default {
       this.upload.mode = mode === "update" ? "update" : "add";
       this.upload.title = this.upload.mode === "update" ? "耗材档案更新导入" : "耗材档案新增导入";
       this.upload.pendingFile = null;
+      this.resetMaterialImportPreviewState();
       this.upload.open = true;
       this.$nextTick(() => {
         if (this.$refs.materialImportUpload) this.$refs.materialImportUpload.clearFiles();
@@ -2249,14 +2266,17 @@ export default {
     closeMaterialImport() {
       this.upload.open = false;
       this.upload.pendingFile = null;
+      this.resetMaterialImportPreviewState();
       if (this.$refs.materialImportUpload) this.$refs.materialImportUpload.clearFiles();
     },
     noopMaterialImportUpload() {},
     handleMaterialImportFileChange(file) {
       this.upload.pendingFile = file && file.raw ? file.raw : null;
+      this.resetMaterialImportPreviewState();
     },
     handleMaterialImportFileRemove() {
       this.upload.pendingFile = null;
+      this.resetMaterialImportPreviewState();
     },
     downloadMaterialImportTemplate() {
       if (this.upload.mode !== "update") {
@@ -2274,10 +2294,52 @@ export default {
     },
     showMaterialImportPreviewFromPayload(payload, title) {
       const rows = (payload && payload.previewRows) || [];
+      // 预览只展示模板列；隐藏内部 ID / 解析字段（与 V2.1 模板无关）
+      const hideCols = new Set([
+        "单位ID",
+        "生产厂家ID",
+        "HIS系统ID",
+        "解析后供应商ID",
+        "解析后单位ID",
+        "解析后生产厂家ID",
+        "解析后财务分类ID",
+        "解析后库房分类ID",
+        "解析后默认仓库ID"
+      ]);
+      const cols = rows.length
+        ? Object.keys(rows[0]).filter((c) => {
+            if (!c || c.charAt(0) === "_") return false;
+            if (hideCols.has(c)) return false;
+            if (c.indexOf("解析后") === 0) return false;
+            return true;
+          })
+        : [];
+      const preferred = ["数据校验结果"];
       this.importPreview.title = title || "导入解析结果";
       this.importPreview.rows = rows;
-      this.importPreview.columns = rows.length ? Object.keys(rows[0]) : [];
-      this.importPreview.visible = true;
+      this.importPreview.columns = [
+        ...preferred.filter((c) => cols.includes(c)),
+        ...cols.filter((c) => !preferred.includes(c))
+      ];
+      // 解析结果嵌在导入弹窗内展示，不再另开预览窗
+      this.importPreview.visible = false;
+      const errors = (payload && payload.errors) || [];
+      let errorCount = 0;
+      rows.forEach((row) => {
+        const r = row && row["数据校验结果"] != null ? String(row["数据校验结果"]) : "";
+        if (!r || r.indexOf("空行") === 0) {
+          return;
+        }
+        if (r === "校验通过" || r.indexOf("校验通过") === 0 || r === "导入成功") {
+          return;
+        }
+        errorCount += 1;
+      });
+      this.upload.validated = true;
+      this.upload.valid = !!payload && payload.valid === true;
+      this.upload.totalRows = payload && payload.totalRows != null ? payload.totalRows : rows.length;
+      this.upload.errorCount = errorCount;
+      this.upload.errors = errors;
     },
     async exportMaterialImportPreview() {
       try {
@@ -2306,18 +2368,45 @@ export default {
           return;
         }
         if (!d.valid) {
-          const errs = (d.errors && d.errors.length) ? d.errors.join("<br/>") : (res.msg || "校验失败");
-          this.$alert("<div style='overflow:auto;max-height:60vh'>" + errs + "</div>", "校验未通过", { dangerouslyUseHTMLString: true });
+          this.$modal.msgWarning("校验未通过，请在下方表格中查看红色问题行");
           return;
         }
         if (isUpdate && d.warnings && d.warnings.length) {
           await this.$alert("<div style='overflow:auto;max-height:60vh'>" + d.warnings.join("<br/>") + "</div>", "提示：更新导入不会变更产品档案编码", { dangerouslyUseHTMLString: true });
         }
-        const tc = d.totalRows != null ? d.totalRows : 0;
+        this.$modal.msgSuccess("校验已通过，请确认下方解析结果后点击「确认导入」");
+      } catch (e) {
+        if (e !== "cancel" && e !== "close") {
+          /* request 已提示 */
+        }
+      } finally {
+        this.upload.isUploading = false;
+      }
+    },
+    async confirmMaterialImport() {
+      const f = this.upload.pendingFile;
+      if (!f) {
+        this.$modal.msgWarning("请先选择 Excel 文件");
+        return;
+      }
+      if (!this.upload.validated || !this.upload.valid) {
+        this.$modal.msgWarning("请先完成校验解析且全部通过后再导入");
+        return;
+      }
+      const tc = this.upload.totalRows != null ? this.upload.totalRows : 0;
+      try {
         await this.$modal.confirm("校验已通过。共 " + tc + " 行数据，确认后写入数据库，是否继续？");
+      } catch (e) {
+        return;
+      }
+      this.upload.isUploading = true;
+      try {
+        const isUpdate = this.upload.mode === "update";
         const res2 = isUpdate ? await importMaterialUpdateData(f, true) : await importMaterialAddData(f, true);
         const d2 = res2.data || {};
-        this.showMaterialImportPreviewFromPayload(d2, isUpdate ? "耗材档案更新导入 — 导入结果" : "耗材档案新增导入 — 导入结果");
+        if (d2.previewRows && d2.previewRows.length) {
+          this.showMaterialImportPreviewFromPayload(d2, isUpdate ? "耗材档案更新导入 — 导入结果" : "耗材档案新增导入 — 导入结果");
+        }
         this.$alert("<div style='overflow:auto;max-height:60vh;padding:10px 20px 0'>" + res2.msg + "</div>", "导入结果", { dangerouslyUseHTMLString: true });
         this.closeMaterialImport();
         this.refreshListAfterMutation();
@@ -3542,12 +3631,108 @@ export default {
   position: absolute;
   left: 0; top: 0; right: 0; bottom: 0;
   background: rgba(0,0,0,0.3);
-  z-index: 2000;
+  /* 低于左侧悬浮菜单 MegaMenuPanel(z-index:2000)，避免挡住菜单 */
+  z-index: 1000;
   display: flex;
   align-items: flex-start;
   justify-content: center;
   padding: 8px;
   box-sizing: border-box;
+}
+
+/* 新增导入：对齐到货验收 apply 弹窗（四周 8px 灰边 + 圆角白卡片） */
+::v-deep .local-modal-mask.material-import-mask{
+  left: -8px;
+  right: -8px;
+  top: -8px;
+  bottom: -8px;
+  width: auto;
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 8px;
+  background: rgba(0,0,0,0.35);
+  overflow: hidden;
+  z-index: 1000;
+}
+::v-deep .local-modal-mask.material-import-mask > .local-modal-content.material-import-content,
+::v-deep .local-modal-mask.material-import-mask .local-modal-content.apply-modal-root-content{
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  margin: 0 !important;
+  border-radius: 6px !important;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+  padding: 0 !important;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+/* 标题栏对齐到货验收；说明文字跟在标题后 */
+::v-deep .local-modal-mask.material-import-mask .modal-header{
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 8px !important;
+  margin: 0 !important;
+  width: 100% !important;
+  min-height: 40px;
+  border-bottom: 1px solid #EBEEF5;
+  background: #EBEEF5;
+  border-radius: 6px 6px 0 0;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  gap: 8px;
+}
+::v-deep .local-modal-mask.material-import-mask .modal-header .modal-title{
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+::v-deep .local-modal-mask.material-import-mask .material-import-body{
+  flex: 1;
+  min-height: 0;
+  padding: 10px 12px 10px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+::v-deep .local-modal-mask.material-import-mask .apply-modal-toolbar.list-toolbar{
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 6px !important;
+  padding: 4px 0 !important;
+  width: 100%;
+  box-sizing: border-box;
+  border-top: none !important;
+  border-bottom: 1px solid #e8ecf1;
+}
+::v-deep .local-modal-mask.material-import-mask .apply-modal-toolbar .list-toolbar-left{
+  display: inline-flex !important;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+::v-deep .local-modal-mask.material-import-mask .material-import-body{
+  padding-top: 6px !important;
+}
+::v-deep .local-modal-mask.material-import-mask .apply-modal-detail-title{
+  font-size: 14px;
+  font-weight: 600;
+  color: #334155;
+  margin-right: 4px;
+  line-height: 32px;
+}
+.app-container.material-page-container.is-modal-open {
+  padding-bottom: 0 !important;
 }
 
 ::v-deep .material-page-container .local-modal-mask.material-modal-mask{
@@ -3560,7 +3745,7 @@ export default {
 
 ::v-deep .local-modal-content{
   position: relative;
-  z-index: 2001;
+  z-index: 1001;
 }
 ::v-deep .local-modal-content{
   background: #fff;

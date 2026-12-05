@@ -23,7 +23,8 @@ export function exportPreviewRowsToXlsx(previewRows, fileName, extra = {}) {
   if (!previewRows || !previewRows.length) {
     return
   }
-  const headers = Object.keys(previewRows[0])
+  // 忽略以 _ 开头的内部字段（如 _errorColumns）
+  const headers = Object.keys(previewRows[0]).filter((h) => h && String(h).charAt(0) !== '_')
   const topTitle = extra && extra.sheetTopTitle && String(extra.sheetTopTitle).trim()
     ? String(extra.sheetTopTitle).trim()
     : ''
