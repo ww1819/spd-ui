@@ -221,7 +221,7 @@ export default {
         return '8存储条件'
       }
       if (c === COL_SUPPLIER_FULL || c.indexOf('12供应商') === 0 || c === '供应商') {
-        return '供应商'
+        return '12供应商'
       }
       return c
     },
@@ -229,14 +229,47 @@ export default {
       const c = String(col || '')
       return c === COL_NAME || c === COL_MODEL || c === '产品名称' || c === '型号' || c === '名称'
     },
-    /** 按显示标题字数拉宽，保证单行不换行 */
+    /** 明细列宽：短字段收窄、名称/厂家/供应商等加宽，表头单行 */
     materialImportColMinWidth(col) {
+      const c = String(col || '')
       const label = this.materialImportColLabel(col)
-      if (String(col) === '数据校验结果') {
-        return 118
-      }
-      const byLabel = Math.ceil(label.length * 14) + 36
-      return Math.max(96, Math.min(byLabel, 420))
+      if (c === '数据校验结果') return 118
+      if (c === COL_CODE_FULL || c.indexOf('1产品编码') === 0) return 110
+      if (c === COL_NAME || c === '产品名称' || c === '名称') return 160
+      if (c.indexOf('3规格') === 0 || c === '规格') return 120
+      if (c === COL_MODEL || c === '型号') return 120
+      if (c.indexOf('5单位') === 0 || c === '单位') return 72
+      if (c.indexOf('6单价') === 0 || c === '单价') return 80
+      if (c.indexOf('7包装') === 0) return 96
+      if (c.indexOf('8存储') === 0) return 100
+      if (c.indexOf('9库房') === 0) return 118
+      if (c.indexOf('10财务') === 0) return 118
+      if (c.indexOf('11生产厂家') === 0 || c === '生产厂家') return 150
+      if (c === COL_SUPPLIER_FULL || c.indexOf('12供应商') === 0 || c === '供应商') return 160
+      if (c.indexOf('13医疗器械注册证名称') === 0 || c.indexOf('注册证名称') >= 0) return 170
+      if (c.indexOf('14医疗器械注册证号') === 0 || c.indexOf('注册证号') >= 0) return 140
+      if (c.indexOf('15注册证效期') === 0) return 120
+      if (c.indexOf('16中标价格') === 0) return 96
+      if (c.indexOf('17中标编号') === 0) return 120
+      if (c.indexOf('18品牌') === 0) return 90
+      if (c.indexOf('19产地') === 0) return 90
+      if (c.indexOf('20UDI') === 0) return 130
+      if (c.indexOf('21医保名称') === 0) return 130
+      if (c.indexOf('22医保编码') === 0) return 120
+      if (c.indexOf('23阳光') === 0) return 140
+      if (c.indexOf('24阳采') === 0) return 150
+      if (c.indexOf('25带量') === 0) return 96
+      if (c.indexOf('26仓库') === 0) return 110
+      if (c.indexOf('27高值') === 0 || c.indexOf('28跟台') === 0 || c.indexOf('29临购') === 0) return 96
+      if (c.indexOf('30计费') === 0) return 90
+      if (c.indexOf('31') === 0) return 110
+      if (c.indexOf('32HIS收费编码') === 0) return 120
+      if (c.indexOf('33HIS收费名称') === 0) return 140
+      if (c.indexOf('34HIS收费规格') === 0) return 120
+      if (c.indexOf('35HIS收费价格') === 0) return 110
+      if (c.indexOf('36HIS') === 0 || c.indexOf('37HIS') === 0 || c.indexOf('38HIS') === 0) return 150
+      const byLabel = Math.ceil(label.length * 14) + 28
+      return Math.max(90, Math.min(byLabel, 200))
     },
     handleMaterialImportSortChange({ prop, order }) {
       this.previewSortProp = order ? prop : ''
@@ -332,17 +365,35 @@ export default {
 }
 .material-import-upload-inline {
   display: inline-flex;
-  flex-direction: column;
-  align-items: flex-start;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  vertical-align: middle;
 }
 .material-import-upload-btn >>> .el-upload {
   display: inline-block;
+  flex-shrink: 0;
 }
 .material-import-upload-btn >>> .el-upload-list {
-  margin: 2px 0 0;
+  display: inline-flex;
+  align-items: center;
+  margin: 0 0 0 8px !important;
+  padding: 0;
+  flex-wrap: nowrap;
 }
 .material-import-upload-btn >>> .el-upload-list__item {
-  margin-top: 2px;
+  margin: 0 !important;
+  padding: 0 4px;
+  line-height: 28px;
+  height: 28px;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.material-import-upload-btn >>> .el-upload-list__item .el-icon-close,
+.material-import-upload-btn >>> .el-upload-list__item .el-icon-close-tip {
+  top: 6px;
 }
 .material-import-table-panel {
   flex: 1;
