@@ -173,12 +173,26 @@ export default {
       const vh = window.innerHeight
       const pad = 20
       if (this.placement === 'bottom') {
+        const itemLeft = rect.left != null ? rect.left : pad
+        const itemW = rect.width || 0
+        const itemCenter = itemLeft + itemW / 2
         this.pos = {
           top: Math.round(rect.bottom),
           left: pad,
-          width: Math.max(520, vw - pad * 2),
+          width: null,
           height: null
         }
+        this.$nextTick(() => {
+          const el = this.$refs.panel
+          if (!el) return
+          const w = el.offsetWidth
+          // 相对悬停项水平居中，避免左缘硬对齐显得机械
+          let left = Math.round(itemCenter - w / 2)
+          if (left + w > vw - pad) left = vw - pad - w
+          if (left < pad) left = pad
+          // 锁定测量后的宽度，小菜单悬停放大时不再撑开弹层
+          this.pos = { ...this.pos, left, width: w }
+        })
         return
       }
       // 悬停项对齐弹窗标题区（略上浮），避免顶边与菜单齐平显得生硬
@@ -242,12 +256,17 @@ $text: #3a4350;
 }
 
 .mega-menu-panel.is-bottom {
+  /* 首帧按内容测宽后由 JS 锁定 width；悬停放大溢出到列间距 */
   min-width: 0;
-  max-width: none;
-  max-height: min(68vh, 560px);
-  border-radius: 0 0 18px 18px;
+  width: max-content;
+  max-width: calc(100vw - 40px);
+  height: auto;
+  max-height: calc(100vh - 70px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-radius: 0 0 14px 14px;
   background: #fff;
-  box-shadow: 0 16px 40px rgba(16, 24, 40, 0.12);
+  box-shadow: 0 12px 28px rgba(16, 24, 40, 0.12);
 }
 
 .mega-menu-panel.is-bottom::before {
@@ -255,6 +274,45 @@ $text: #3a4350;
   top: -12px;
   width: 100%;
   height: 12px;
+}
+
+.mega-menu-panel.is-bottom .mega-menu-head {
+  justify-content: center;
+  padding: 14px 28px 8px;
+  gap: 8px;
+}
+
+.mega-menu-panel.is-bottom .mega-menu-inner {
+  grid-template-columns: repeat(3, max-content);
+  gap: 16px 96px;
+  padding: 4px 40px 22px;
+}
+
+.mega-menu-panel.is-bottom .mega-group {
+  width: max-content;
+  overflow: visible;
+}
+
+/*
+ * 顶栏弹层：布局按放大字号(17px)占位，常态用 scale 缩小显示；
+ * 悬停还原字号+缩放，视觉放大但不撑开弹层。
+ */
+.mega-menu-panel.is-bottom .mega-link,
+.mega-menu-panel.is-bottom .mega-group-title--link {
+  font-size: 17px;
+  line-height: 22px;
+  transform: scale(0.88);
+  transform-origin: left center;
+  overflow: visible;
+}
+
+.mega-menu-panel.is-bottom .mega-link:hover,
+.mega-menu-panel.is-bottom .mega-link.is-active:hover,
+.mega-menu-panel.is-bottom .mega-group-title--link:hover {
+  font-size: 17px;
+  transform: scale(1.06);
+  position: relative;
+  z-index: 2;
 }
 
 .mega-menu-head {

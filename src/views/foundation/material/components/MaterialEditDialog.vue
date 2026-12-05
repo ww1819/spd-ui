@@ -360,6 +360,7 @@
                         </span>
                         <el-switch
                           v-model="form.isUse"
+                          class="material-antd-switch"
                           :active-value="'1'"
                           :inactive-value="'2'"
                           @change="onIsUseChange"
@@ -372,6 +373,7 @@
                         <span class="switch-label" :class="{ 'active': form.isTemporaryPurchase === '1' }" style="white-space: nowrap;">临购</span>
                         <el-switch
                           v-model="form.isTemporaryPurchase"
+                          class="material-antd-switch"
                           :active-value="'1'"
                           :inactive-value="'2'"
                         />
@@ -383,6 +385,7 @@
                         <span class="switch-label" :class="{ 'active': form.isBilling === '1' }">计费</span>
                         <el-switch
                           v-model="form.isBilling"
+                          class="material-antd-switch"
                           :active-value="'1'"
                           :inactive-value="'2'"
                         />
@@ -394,6 +397,7 @@
                         <span class="switch-label" :class="{ 'active': form.isServiceFee === '1' }">服务费</span>
                         <el-switch
                           v-model="form.isServiceFee"
+                          class="material-antd-switch"
                           :active-value="'1'"
                           :inactive-value="'2'"
                         />
@@ -405,6 +409,7 @@
                         <span class="switch-label" :class="{ 'active': form.isGz === '1' }">高值</span>
                         <el-switch
                           v-model="form.isGz"
+                          class="material-antd-switch"
                           :active-value="'1'"
                           :inactive-value="'2'"
                         />
@@ -416,6 +421,7 @@
                         <span class="switch-label" :class="{ 'active': form.isFollow === '1' }">跟台</span>
                         <el-switch
                           v-model="form.isFollow"
+                          class="material-antd-switch"
                           :active-value="'1'"
                           :inactive-value="'2'"
                         />
@@ -427,6 +433,7 @@
                         <span class="switch-label" :class="{ 'active': form.isMonitor === '1' }" style="white-space: nowrap;">重点监测</span>
                         <el-switch
                           v-model="form.isMonitor"
+                          class="material-antd-switch"
                           :active-value="'1'"
                           :inactive-value="'2'"
                         />
@@ -438,6 +445,7 @@
                         <span class="switch-label" :class="{ 'active': form.isProcure === '1' }">集采</span>
                         <el-switch
                           v-model="form.isProcure"
+                          class="material-antd-switch"
                           :active-value="'1'"
                           :inactive-value="'2'"
                         />
@@ -449,6 +457,7 @@
                         <span class="switch-label" :class="{ 'active': form.isSunshineProcurement === '1' }">阳采</span>
                         <el-switch
                           v-model="form.isSunshineProcurement"
+                          class="material-antd-switch"
                           :active-value="'1'"
                           :inactive-value="'2'"
                         />

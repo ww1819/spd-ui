@@ -5435,25 +5435,50 @@ export default {
   margin-left: 0 !important;
   background-color: #fff !important;
 }
-.material-modal-content .material-switch-body .switch-form-item-is-use .el-switch,
-.material-modal-content .switch-container--square .switch-form-item-is-use .el-switch {
-  line-height: 26px;
-  height: 26px;
-}
-.material-modal-content .material-switch-body .switch-form-item-is-use .el-switch__core,
-.material-modal-content .switch-container--square .switch-form-item-is-use .el-switch__core {
-  width: 50px !important;
-  height: 26px !important;
-}
-.material-modal-content .material-switch-body .switch-form-item-is-use .el-switch__core::after,
-.material-modal-content .switch-container--square .switch-form-item-is-use .el-switch__core::after {
-  width: 50% !important;
-  height: 100% !important;
-}
 .material-modal-content .material-switch-body .switch-form-item-is-use .switch-label,
 .material-modal-content .switch-container--square .switch-form-item-is-use .switch-label {
   min-width: unset;
   font-size: 13px;
+}
+
+/*
+ * 业务开关整行：对齐 Ant Design Switch（圆角胶囊 + 圆形滑块）
+ */
+.material-modal-content .material-switch-body .el-switch.material-antd-switch {
+  height: 22px !important;
+  line-height: 22px !important;
+  font-size: 0;
+}
+.material-modal-content .material-switch-body .el-switch.material-antd-switch .el-switch__core {
+  width: 44px !important;
+  height: 22px !important;
+  border: none !important;
+  border-radius: 100px !important;
+  background-color: rgba(0, 0, 0, 0.25) !important;
+  overflow: visible !important;
+  box-sizing: border-box !important;
+  transition: background-color 0.2s ease !important;
+}
+.material-modal-content .material-switch-body .el-switch.material-antd-switch .el-switch__core::after {
+  width: 18px !important;
+  height: 18px !important;
+  top: 2px !important;
+  left: 2px !important;
+  right: auto !important;
+  margin: 0 !important;
+  border-radius: 50% !important;
+  background-color: #fff !important;
+  box-shadow: 0 2px 4px 0 rgba(0, 35, 11, 0.2) !important;
+  transition: left 0.2s ease !important;
+}
+.material-modal-content .material-switch-body .el-switch.material-antd-switch.is-checked .el-switch__core {
+  border: none !important;
+  background-color: #1677ff !important;
+}
+.material-modal-content .material-switch-body .el-switch.material-antd-switch.is-checked .el-switch__core::after {
+  left: 24px !important;
+  margin-left: 0 !important;
+  background-color: #fff !important;
 }
 
 /* 表格滚动条样式 - 固定加粗，不随 hover 变粗 */

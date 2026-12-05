@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="hover-top-nav">
     <div class="hover-top-nav-track">
       <div
@@ -91,7 +91,7 @@ export default {
   margin: 0;
   cursor: pointer;
   color: #5c6570;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 400;
   position: relative;
   user-select: none;
@@ -99,14 +99,18 @@ export default {
 }
 
 .hover-top-icon {
-  margin-right: 6px;
-  font-size: 15px;
+  margin-right: 8px;
+  font-size: 18px;
+  width: 1em;
+  height: 1em;
   color: #8b96a3;
   background: none;
 }
 
 .hover-top-title {
   white-space: nowrap;
+  font-size: 16px;
+  line-height: 24px;
   letter-spacing: 0.02em;
 }
 

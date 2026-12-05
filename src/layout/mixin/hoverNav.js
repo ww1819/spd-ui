@@ -82,9 +82,10 @@ export default {
         this.anchorRect = {
           top: itemRect.top,
           bottom: itemRect.bottom,
-          left: hostRect.left,
+          // 顶栏 bottom：按悬停项左缘对齐；侧栏 right：仍用宿主右缘
+          left: itemRect.left,
           right: hostRect.right,
-          width: hostRect.width,
+          width: itemRect.width,
           height: itemRect.height
         }
       } else {

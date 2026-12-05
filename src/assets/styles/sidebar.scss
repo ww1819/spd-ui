@@ -1,4 +1,13 @@
 #app {
+  /*
+   * 左侧菜单顶「往外倒角」：
+   * 主内容区左上圆角 + 底层铺侧栏色，侧栏色绕到圆角外侧（凸包包裹内容），对齐财务工作台效果图
+   */
+  $sidebar-top-fillet: 20px;
+
+  .app-wrapper:not(.navTop) {
+    background-color: var(--spd-side-theme, #{$base-menu-background});
+  }
 
   .main-container {
     height: 100%;
@@ -7,6 +16,16 @@
     position: relative;
     display: flex;
     flex-direction: column;
+    overflow: hidden;
+  }
+
+  .main-container:not(.sidebarHide) {
+    border-top-left-radius: $sidebar-top-fillet;
+    background-color: #f0f2f5;
+  }
+
+  .main-container:not(.sidebarHide) > .fixed-header {
+    border-top-left-radius: $sidebar-top-fillet;
     overflow: hidden;
   }
 

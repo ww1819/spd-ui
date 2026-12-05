@@ -123,6 +123,7 @@ export default {
     z-index: 9;
     width: 100%;
     background: #fff;
+    /* 与侧栏顶交界倒角：全局样式见 sidebar.scss */
   }
 
   /* 顶部菜单时由 navbar 铺主题色，避免白底盖住 */

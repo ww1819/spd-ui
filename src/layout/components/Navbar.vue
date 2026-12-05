@@ -432,11 +432,10 @@ export default {
       }
     }
 
-    .avatar-wrapper {
-      .user-nickname,
-      .el-icon-caret-bottom {
-        color: #fff;
-      }
+    /* 顶栏菜单：用户名/箭头白字（提高优先级，盖过下方默认 #303133） */
+    .right-menu .avatar-container .avatar-wrapper .user-nickname,
+    .right-menu .avatar-container .avatar-wrapper .el-icon-caret-bottom {
+      color: #fff !important;
     }
 
     ::v-deep .hover-top-item {
