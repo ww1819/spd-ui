@@ -5352,18 +5352,64 @@ export default {
   vertical-align: middle;
 }
 
-.material-row-ops-btn {
-  padding: 7px 12px !important;
-  color: #409eff !important;
-  background: #ecf5ff !important;
-  border-color: #b3d8ff !important;
-}
-
-.material-row-ops-btn:hover,
-.material-row-ops-btn:focus {
+/* 实心蓝 + 文字垂直居中（压过全局 .spd-btn 的 line-height:30 导致偏下） */
+.app-container.material-page-container .material-row-ops-btn.spd-btn.spd-btn--secondary.el-button,
+.material-row-ops-btn.spd-btn.el-button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 10px !important;
+  line-height: 1 !important;
+  font-size: 13px !important;
   color: #fff !important;
   background: #409eff !important;
   border-color: #409eff !important;
+}
+
+.app-container.material-page-container .material-row-ops-btn.spd-btn.spd-btn--secondary.el-button:hover,
+.app-container.material-page-container .material-row-ops-btn.spd-btn.spd-btn--secondary.el-button:focus,
+.material-row-ops-btn.spd-btn.el-button:hover,
+.material-row-ops-btn.spd-btn.el-button:focus {
+  color: #fff !important;
+  background: #66b1ff !important;
+  border-color: #66b1ff !important;
+}
+
+.app-container.material-page-container .material-row-ops-btn .el-icon--right {
+  margin-left: 4px;
+  line-height: 1;
+}
+
+/* 下拉挂到 body：必须给实心底+阴影，避免叠在表格上像透明 */
+.el-dropdown-menu.material-row-ops-menu {
+  background: #fff !important;
+  border: 1px solid #e4e7ed !important;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14) !important;
+  padding: 6px 0 !important;
+  z-index: 4000 !important;
+}
+
+.el-dropdown-menu.material-row-ops-menu .el-dropdown-menu__item {
+  background: #fff !important;
+  color: #303133 !important;
+}
+
+.el-dropdown-menu.material-row-ops-menu .el-dropdown-menu__item:hover,
+.el-dropdown-menu.material-row-ops-menu .el-dropdown-menu__item:focus {
+  background: #ecf5ff !important;
+  color: #409eff !important;
+}
+
+.el-dropdown-menu.material-row-ops-menu .el-dropdown-menu__item.material-dropdown-item--danger {
+  color: #dc2626 !important;
+}
+
+.el-dropdown-menu.material-row-ops-menu .el-dropdown-menu__item.material-dropdown-item--danger:hover,
+.el-dropdown-menu.material-row-ops-menu .el-dropdown-menu__item.material-dropdown-item--danger:focus {
+  background: #fef2f2 !important;
+  color: #b91c1c !important;
 }
 
 .material-cell-price-right {
