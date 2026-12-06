@@ -7,7 +7,7 @@
     <template v-else>
     <div
       class="home-top-grid"
-      :class="(isPurchaseHome || isWarehouseHome || isDepartmentHome) ? 'cols-5' : (isFull ? 'cols-12' : 'cols-8')"
+      :class="(isPurchaseHome || isWarehouseHome || isDepartmentHome) ? 'cols-5' : (isFull ? 'cols-full-metrics' : 'cols-metrics')"
     >
       <template v-if="isPurchaseHome">
         <div
@@ -74,46 +74,27 @@
       </template>
       <template v-else>
       <div
-        v-for="(kpi, idx) in visibleKpis"
-        :key="kpi.key"
-        class="home-kpi-card"
-        :class="['tone-' + (idx % 6), { warn: kpi.deltaClass === 'is-down' }]"
+        v-for="card in topMetricCards"
+        :key="card.key"
+        class="home-meta-card"
+        :class="['tone-' + card.tone, { warn: card.warn }]"
       >
-        <div class="home-kpi-icon-box">
-          <i :class="kpi.icon || 'el-icon-data-line'" />
+        <div class="home-meta-icon">
+          <i :class="card.icon" />
         </div>
-        <div class="home-kpi-copy">
-          <div class="home-kpi-label">{{ kpi.label }}</div>
-          <div class="home-kpi-delta" :class="kpi.deltaClass">{{ kpi.deltaText }}</div>
-        </div>
-        <div class="home-kpi-nums">
-          <div class="home-kpi-num">{{ formatStatQty(kpi.value) }}</div>
-          <div v-if="kpi.sideText" class="home-kpi-side" :class="kpi.deltaClass">{{ kpi.sideText }}</div>
-        </div>
-      </div>
-      <div
-        v-for="(todo, idx) in visibleTodos"
-        :key="todo.key"
-        class="home-todo-card"
-        :class="['tone-' + (idx % 6), { warn: todo.count > 0 }]"
-        role="button"
-        tabindex="0"
-        @click="openTodo(todo)"
-        @keyup.enter="openTodo(todo)"
-      >
-        <div class="home-todo-copy">
-          <div class="home-todo-title">{{ todo.label }}</div>
-          <div class="home-todo-hint">{{ todo.hint }}</div>
-        </div>
-        <div class="home-todo-badge" :class="{ 'is-num': todo.showCount }">
-          <span v-if="todo.showCount">{{ formatStatQty(todo.count) }}</span>
-          <i v-else :class="todo.icon" />
+        <div class="home-meta-copy">
+          <div class="home-meta-value">
+            <span class="home-meta-num">{{ card.display }}</span>
+            <span v-if="card.unit" class="home-meta-unit">{{ card.unit }}</span>
+          </div>
+          <div class="home-meta-label">{{ card.label }}</div>
+          <div v-if="card.subText" class="home-meta-sub" :class="card.subClass">{{ card.subText }}</div>
         </div>
       </div>
       </template>
     </div>
 
-    <div class="home-chart-row">
+    <div class="home-main-grid" :class="{ 'has-alert': showHomeAlertBoard }">
       <div class="home-board home-trend-board">
         <div class="home-board-head">
           <span>{{ trendChartTitle }}</span>
@@ -135,6 +116,99 @@
           <p class="home-cabin-empty-text">{{ outChartEmptyHint }}</p>
         </div>
         <div v-show="!outChartEmptyHint" ref="pieRef" class="home-pie-chart" />
+      </div>
+      <div class="home-board home-menu-board">
+        <div class="home-board-head">
+          <span>常用菜单</span>
+          <button
+            type="button"
+            class="home-menu-edit-btn"
+            title="设置常用菜单"
+            @click="openMenuSetting"
+          >
+            <i class="el-icon-edit-outline" />
+          </button>
+        </div>
+        <div v-if="displayMenus.length" class="home-menu-carousel-wrap">
+          <el-carousel
+            v-if="menuPages.length > 1"
+            :interval="4000"
+            :autoplay="true"
+            arrow="hover"
+            indicator-position="outside"
+            height="152px"
+            class="home-menu-carousel"
+          >
+            <el-carousel-item v-for="(page, pIdx) in menuPages" :key="'menu-page-' + pIdx">
+              <div class="home-menu-grid">
+                <button
+                  v-for="(m, idx) in page"
+                  :key="m.path"
+                  type="button"
+                  class="home-menu-tile"
+                  :class="'tone-' + ((pIdx * FREQUENT_MENU_PAGE_SIZE + idx) % 16)"
+                  @click="goMenu(m)"
+                >
+                  <span class="home-menu-tile-icon">
+                    <span class="home-menu-tile-icon-inner">
+                      <svg-icon v-if="menuSvgName(m)" :icon-class="menuSvgName(m)" />
+                      <i v-else class="el-icon-menu" />
+                    </span>
+                  </span>
+                  <span class="home-menu-tile-title">{{ m.title }}</span>
+                </button>
+              </div>
+            </el-carousel-item>
+          </el-carousel>
+          <div v-else class="home-menu-grid">
+            <button
+              v-for="(m, idx) in displayMenus"
+              :key="m.path"
+              type="button"
+              class="home-menu-tile"
+              :class="'tone-' + (idx % 16)"
+              @click="goMenu(m)"
+            >
+              <span class="home-menu-tile-icon">
+                <span class="home-menu-tile-icon-inner">
+                  <svg-icon v-if="menuSvgName(m)" :icon-class="menuSvgName(m)" />
+                  <i v-else class="el-icon-menu" />
+                </span>
+              </span>
+              <span class="home-menu-tile-title">{{ m.title }}</span>
+            </button>
+          </div>
+        </div>
+        <div v-else class="home-cabin-empty home-cabin-empty--menu">
+          <p class="home-cabin-empty-text">{{ menuEmptyHint }}</p>
+        </div>
+      </div>
+      <div v-if="showHomeAlertBoard" class="home-board home-alert-board">
+        <div class="home-board-head">
+          <span>待办提醒</span>
+          <span class="home-board-sub">点击打开对应功能</span>
+        </div>
+        <div class="home-alert-grid">
+          <div
+            v-for="(todo, idx) in alertTodos"
+            :key="todo.key"
+            class="home-todo-card home-alert-card"
+            :class="['tone-' + (idx % 6), { warn: todo.count > 0 }]"
+            role="button"
+            tabindex="0"
+            @click="openTodo(todo)"
+            @keyup.enter="openTodo(todo)"
+          >
+            <div class="home-todo-copy">
+              <div class="home-todo-title">{{ todo.label }}</div>
+              <div class="home-todo-hint">{{ todo.hint }}</div>
+            </div>
+            <div class="home-todo-badge" :class="{ 'is-num': todo.showCount }">
+              <span v-if="todo.showCount">{{ formatStatQty(todo.count) }}</span>
+              <i v-else :class="todo.icon" />
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -223,73 +297,6 @@
       </div>
     </template>
 
-    <div class="home-board home-menu-board">
-      <div class="home-board-head">
-        <span>常用菜单</span>
-        <button
-          type="button"
-          class="home-menu-edit-btn"
-          title="设置常用菜单"
-          @click="openMenuSetting"
-        >
-          <i class="el-icon-edit-outline" />
-        </button>
-      </div>
-      <div v-if="displayMenus.length" class="home-menu-carousel-wrap">
-        <el-carousel
-          v-if="menuPages.length > 1"
-          :interval="4000"
-          :autoplay="true"
-          arrow="hover"
-          indicator-position="outside"
-          height="196px"
-          class="home-menu-carousel"
-        >
-          <el-carousel-item v-for="(page, pIdx) in menuPages" :key="'menu-page-' + pIdx">
-            <div class="home-menu-grid">
-              <button
-                v-for="(m, idx) in page"
-                :key="m.path"
-                type="button"
-                class="home-menu-tile"
-                :class="'tone-' + ((pIdx * FREQUENT_MENU_PAGE_SIZE + idx) % FREQUENT_MENU_PAGE_SIZE)"
-                @click="goMenu(m)"
-              >
-                <span class="home-menu-tile-icon">
-                  <span class="home-menu-tile-icon-inner">
-                    <svg-icon v-if="menuSvgName(m)" :icon-class="menuSvgName(m)" />
-                    <i v-else class="el-icon-menu" />
-                  </span>
-                </span>
-                <span class="home-menu-tile-title">{{ m.title }}</span>
-              </button>
-            </div>
-          </el-carousel-item>
-        </el-carousel>
-        <div v-else class="home-menu-grid">
-          <button
-            v-for="(m, idx) in displayMenus"
-            :key="m.path"
-            type="button"
-            class="home-menu-tile"
-            :class="'tone-' + (idx % FREQUENT_MENU_PAGE_SIZE)"
-            @click="goMenu(m)"
-          >
-            <span class="home-menu-tile-icon">
-              <span class="home-menu-tile-icon-inner">
-                <svg-icon v-if="menuSvgName(m)" :icon-class="menuSvgName(m)" />
-                <i v-else class="el-icon-menu" />
-              </span>
-            </span>
-            <span class="home-menu-tile-title">{{ m.title }}</span>
-          </button>
-        </div>
-      </div>
-      <div v-else class="home-cabin-empty home-cabin-empty--menu">
-        <p class="home-cabin-empty-text">{{ menuEmptyHint }}</p>
-      </div>
-    </div>
-
     <HomeMenuSettingDialog v-if="menuSettingVisible" />
     </template>
   </div>
@@ -346,9 +353,9 @@
 
 const HOME_VIEW_UI_KEY = "spd.homeView";
 const FREQUENT_MENU_UI_KEY = "spd.homeFrequentMenus";
-/** 可选上限：两行×8列一页，多页轮播 */
+/** 可选上限：两行×6列一页（与左侧列宽匹配），多页轮播 */
 const FREQUENT_MENU_MAX = 48;
-const FREQUENT_MENU_COLS = 8;
+const FREQUENT_MENU_COLS = 6;
 const FREQUENT_MENU_ROWS = 2;
 const FREQUENT_MENU_PAGE_SIZE = FREQUENT_MENU_COLS * FREQUENT_MENU_ROWS;
 /** 库存/采购分类饼图：多色环段（对齐效果图蓝/绿/黄/橙/青等） */
@@ -434,7 +441,10 @@ export default {
         returnCount: 0,
         applyCount: 0,
         purchaseCount: 0,
-        inventoryQty: 0
+        inventoryQty: 0,
+        supplierCount: 0,
+        catalogCount: 0,
+        purchaseAmt: 0
       },
       kpiYesterday: {
         inCount: 0,
@@ -760,23 +770,87 @@ export default {
         }
       ];
     },
-    visibleTodos() {
-      return this.isFull ? this.allTodos : this.allTodos.slice(0, 4);
+    /** 库存结构占比下方：收货确认 / 近效期 / 库存预警 / 待消耗核对 */
+    alertTodos() {
+      return this.allTodos.slice(0, 4);
     },
-    visibleKpis() {
-      const simple = [
+    showHomeAlertBoard() {
+      return !this.isPurchaseHome && !this.isWarehouseHome && !this.isDepartmentHome && !this.isPlaceholderHome;
+    },
+    /** 顶部指标统一 UI：原有 4 项 + 供应商/目录/采购金额（等宽） */
+    topMetricCards() {
+      const tones = ["blue", "orange", "rose", "purple", "blue", "green", "orange", "cyan", "teal"];
+      const kpis = [
         this.buildKpiCard("applyCount", "今日申领数量", "el-icon-s-claim"),
         this.buildKpiCard("purchaseCount", "今日申购数量", "el-icon-goods"),
         this.buildKpiCard("outCount", "今日出库数量", "el-icon-top"),
         this.buildKpiCard("inventoryQty", "实时库存总量", "el-icon-office-building", true)
       ];
-      if (!this.isFull) {
-        return simple;
+      if (this.isFull) {
+        kpis.push(
+          this.buildKpiCard("inCount", "今日入库数量", "el-icon-bottom"),
+          this.buildKpiCard("returnCount", "今日退库数量", "el-icon-refresh-left")
+        );
       }
-      return simple.concat([
-        this.buildKpiCard("inCount", "今日入库数量", "el-icon-bottom"),
-        this.buildKpiCard("returnCount", "今日退库数量", "el-icon-refresh-left")
-      ]);
+      const cards = kpis.map((kpi, idx) => {
+        const subParts = [];
+        if (kpi.deltaText) subParts.push(kpi.deltaText);
+        if (kpi.sideText) subParts.push(kpi.sideText);
+        return {
+          key: kpi.key,
+          label: kpi.label,
+          display: this.formatStatQty(kpi.value),
+          unit: "",
+          icon: kpi.icon || "el-icon-data-line",
+          tone: tones[idx % tones.length],
+          subText: subParts.join(" "),
+          subClass: kpi.deltaClass || "",
+          warn: kpi.deltaClass === "is-down"
+        };
+      });
+      const supplier = Number(this.todayStats.supplierCount) || 0;
+      const catalog = Number(this.todayStats.catalogCount) || 0;
+      const amtYuan = Number(this.todayStats.purchaseAmt) || 0;
+      const amtWan = amtYuan / 10000;
+      const amtText = Number.isFinite(amtWan)
+        ? (Math.abs(amtWan) >= 100 ? amtWan.toFixed(0) : amtWan.toFixed(1))
+        : "0.0";
+      cards.push(
+        {
+          key: "supplier",
+          label: "供应商",
+          display: this.formatStatQty(supplier),
+          unit: "家",
+          icon: "el-icon-search",
+          tone: "blue",
+          subText: "",
+          subClass: "",
+          warn: false
+        },
+        {
+          key: "catalog",
+          label: "供应目录",
+          display: this.formatStatQty(catalog),
+          unit: "种",
+          icon: "el-icon-document",
+          tone: "green",
+          subText: "",
+          subClass: "",
+          warn: false
+        },
+        {
+          key: "purchaseAmt",
+          label: "采购金额",
+          display: amtText,
+          unit: "万元",
+          icon: "el-icon-files",
+          tone: "orange",
+          subText: "",
+          subClass: "",
+          warn: false
+        }
+      );
+      return cards;
     },
     permittedMenus() {
       return collectLeafMenus(this.$store.getters.sidebarRouters, 200);
@@ -805,7 +879,7 @@ export default {
             icon: item.icon || byPath[item.path].icon || ""
           }));
       } else {
-        source = leaves.slice(0, FREQUENT_MENU_PAGE_SIZE);
+        source = leaves.slice(0, FREQUENT_MENU_MAX);
       }
       return source.map((item) => ({
         path: item.path,
@@ -814,7 +888,7 @@ export default {
       }));
     },
     menuPages() {
-      const list = this.displayMenus;
+      const list = this.displayMenus || [];
       const size = FREQUENT_MENU_PAGE_SIZE;
       if (!list.length) {
         return [];
@@ -1547,7 +1621,7 @@ export default {
         if (!raw) return false;
         const o = JSON.parse(raw);
         if (!o || typeof o !== "object") return false;
-        ["inCount", "outCount", "returnCount", "applyCount", "purchaseCount", "inventoryQty"].forEach((k) => {
+        ["inCount", "outCount", "returnCount", "applyCount", "purchaseCount", "inventoryQty", "supplierCount", "catalogCount", "purchaseAmt"].forEach((k) => {
           if (o[k] != null && Number.isFinite(Number(o[k]))) {
             this.todayStats[k] = Number(o[k]);
           }
@@ -1571,6 +1645,9 @@ export default {
         this.todayStats.applyCount = Number(d.applyCount) || 0;
         this.todayStats.purchaseCount = Number(d.purchaseCount) || 0;
         this.todayStats.inventoryQty = Number(d.inventoryQty) || 0;
+        this.todayStats.supplierCount = Number(d.supplierCount) || 0;
+        this.todayStats.catalogCount = Number(d.catalogCount) || 0;
+        this.todayStats.purchaseAmt = Number(d.purchaseAmt) || 0;
         try {
           sessionStorage.setItem(
             this.todayStatsCacheKey(day),
@@ -1580,7 +1657,10 @@ export default {
               returnCount: this.todayStats.returnCount,
               applyCount: this.todayStats.applyCount,
               purchaseCount: this.todayStats.purchaseCount,
-              inventoryQty: this.todayStats.inventoryQty
+              inventoryQty: this.todayStats.inventoryQty,
+              supplierCount: this.todayStats.supplierCount,
+              catalogCount: this.todayStats.catalogCount,
+              purchaseAmt: this.todayStats.purchaseAmt
             })
           );
         } catch (err) {
@@ -2062,16 +2142,17 @@ export default {
     margin-bottom: 14px;
   }
 
-  .home-top-grid.cols-8 {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
+  /* 顶部指标等宽：申领/申购/出库/库存 + 供应商/目录/采购金额 */
+  .home-top-grid.cols-metrics {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .home-top-grid.cols-full-metrics {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
   }
 
   .home-top-grid.cols-5 {
     grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-
-  .home-top-grid.cols-12 {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
   .home-purchase-card .home-todo-badge.is-num {
@@ -2083,6 +2164,7 @@ export default {
 
   .home-todo-card,
   .home-kpi-card,
+  .home-meta-card,
   .home-board {
     position: relative;
     background: #fff;
@@ -2090,6 +2172,124 @@ export default {
     box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
     border: 1px solid #eef2f7;
     box-sizing: border-box;
+  }
+
+  .home-meta-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 14px;
+    min-height: 112px;
+    min-width: 0;
+    transition: box-shadow 0.18s ease, transform 0.18s ease;
+  }
+
+  .home-meta-card:hover {
+    z-index: 2;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
+    transform: translateY(-2px) scale(1.03);
+  }
+
+  .home-meta-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 22px;
+    background: #eff6ff;
+    color: #2563eb;
+  }
+
+  .home-meta-card.tone-blue .home-meta-icon {
+    background: #eff6ff;
+    color: #2563eb;
+  }
+
+  .home-meta-card.tone-green .home-meta-icon {
+    background: #ecfdf5;
+    color: #16a34a;
+  }
+
+  .home-meta-card.tone-orange .home-meta-icon {
+    background: #fff7ed;
+    color: #ea580c;
+  }
+
+  .home-meta-card.tone-rose .home-meta-icon {
+    background: #fff1f2;
+    color: #e11d48;
+  }
+
+  .home-meta-card.tone-purple .home-meta-icon {
+    background: #f5f3ff;
+    color: #7c3aed;
+  }
+
+  .home-meta-card.tone-cyan .home-meta-icon {
+    background: #ecfeff;
+    color: #0891b2;
+  }
+
+  .home-meta-card.tone-teal .home-meta-icon {
+    background: #f0fdfa;
+    color: #0d9488;
+  }
+
+  .home-meta-card.warn .home-meta-num {
+    color: #e11d48;
+  }
+
+  .home-meta-copy {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .home-meta-value {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    line-height: 1.15;
+  }
+
+  .home-meta-num {
+    font-size: 28px;
+    font-weight: 700;
+    color: #1e3a5f;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .home-meta-unit {
+    font-size: 13px;
+    font-weight: 500;
+    color: #64748b;
+  }
+
+  .home-meta-label {
+    margin-top: 6px;
+    font-size: 13px;
+    color: #94a3b8;
+    line-height: 1.3;
+  }
+
+  .home-meta-sub {
+    margin-top: 2px;
+    font-size: 11px;
+    color: #94a3b8;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .home-meta-sub.is-up {
+    color: #16a34a;
+  }
+
+  .home-meta-sub.is-down {
+    color: #e11d48;
   }
 
   .home-todo-card {
@@ -2294,10 +2494,70 @@ export default {
     grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
     gap: 14px;
     margin-bottom: 14px;
+    align-items: start;
+  }
+
+  /* 上：趋势 | 饼图；下：常用菜单 | 待办提醒（同行等高对齐） */
+  .home-main-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(188px, auto);
+    gap: 14px;
+    margin-bottom: 14px;
+    align-items: stretch;
+  }
+
+  .home-main-grid .home-trend-board {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .home-main-grid .home-pie-board {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .home-main-grid .home-menu-board {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .home-main-grid .home-alert-board {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .home-main-grid:not(.has-alert) .home-menu-board {
+    grid-column: 1 / -1;
+  }
+
+  .home-alert-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    flex: 1;
+    min-height: 0;
+    align-content: stretch;
+  }
+
+  .home-alert-card {
+    min-height: 0;
+    height: 100%;
+    padding: 10px 12px;
+    box-shadow: none;
+  }
+
+  .home-menu-board,
+  .home-alert-board {
+    display: flex;
+    flex-direction: column;
+    min-height: 188px;
+    height: 100%;
+    overflow: hidden;
   }
 
   .home-board {
-    padding: 16px 16px 12px;
+    padding: 14px 16px 10px;
     min-width: 0;
   }
 
@@ -2309,7 +2569,7 @@ export default {
     font-size: 15px;
     font-weight: 650;
     color: #0f172a;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
   }
 
   .home-board-sub {
@@ -2339,12 +2599,9 @@ export default {
     background: #eff6ff;
   }
 
-  .home-trend-chart {
-    height: 280px;
-  }
-
+  .home-trend-chart,
   .home-pie-chart {
-    height: 280px;
+    height: 310px;
   }
 
   .home-data-table {
@@ -2390,16 +2647,28 @@ export default {
   }
 
   .home-menu-carousel-wrap {
-    min-height: 196px;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
   }
 
   .home-menu-carousel {
     width: 100%;
+    flex: 1;
   }
 
   ::v-deep .home-menu-carousel {
+    .el-carousel__container {
+      height: 152px !important;
+    }
     .el-carousel__indicators--outside {
-      margin-top: 2px;
+      margin-top: 0;
+      padding-top: 2px;
+    }
+    .el-carousel__indicator {
+      padding: 4px 4px;
     }
     .el-carousel__button {
       width: 6px;
@@ -2413,28 +2682,29 @@ export default {
       background: #2563eb;
     }
     .el-carousel__arrow {
-      width: 28px;
-      height: 28px;
+      width: 26px;
+      height: 26px;
       background: rgba(15, 23, 42, 0.35);
     }
   }
 
   .home-menu-grid {
     display: grid;
-    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     grid-template-rows: repeat(2, minmax(0, 1fr));
-    gap: 4px 12px;
-    padding: 4px 4px 2px;
-    min-height: 188px;
-    align-content: start;
+    gap: 0 6px;
+    padding: 0;
+    height: 100%;
+    min-height: 0;
+    align-content: center;
   }
 
   .home-menu-tile {
     border: 0;
     background: transparent;
     cursor: pointer;
-    padding: 8px 4px 6px;
-    border-radius: 12px;
+    padding: 4px 2px 2px;
+    border-radius: 10px;
     color: #334155;
     transition: transform 0.15s ease, background 0.15s ease;
   }
@@ -2452,24 +2722,24 @@ export default {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 52px;
-    height: 52px;
+    width: 44px;
+    height: 44px;
     margin: 0 auto;
-    border-radius: 14px;
+    border-radius: 12px;
     background: linear-gradient(145deg, #38bdf8, #2563eb);
-    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.18);
+    box-shadow: 0 3px 8px rgba(37, 99, 235, 0.16);
   }
 
   .home-menu-tile-icon-inner {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
     background: rgba(255, 255, 255, 0.28);
     color: #fff;
-    font-size: 16px;
+    font-size: 14px;
   }
 
   .home-menu-tile-icon-inner .svg-icon {
@@ -2546,15 +2816,15 @@ export default {
 
   .home-menu-tile-title {
     display: block;
-    margin-top: 8px;
+    margin-top: 4px;
     font-size: 12px;
-    line-height: 1.35;
+    line-height: 1.25;
     color: #334155;
     text-align: center;
   }
 
   .home-cabin-empty {
-    min-height: 220px;
+    min-height: 280px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -2562,7 +2832,7 @@ export default {
     gap: 12px;
   }
 
-  .home-cabin-empty--pie { min-height: 220px; }
+  .home-cabin-empty--pie { min-height: 280px; }
   .home-cabin-empty--menu { min-height: 64px; padding: 8px 0; }
 
   .home-cabin-empty-plot {
@@ -2631,29 +2901,46 @@ export default {
     color: #94a3b8;
   }
 
-  @media (max-width: 1360px) {
-    .home-top-grid.cols-8 {
+  @media (max-width: 1600px) {
+    .home-top-grid.cols-metrics,
+    .home-top-grid.cols-full-metrics {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 1360px) {
+    .home-top-grid.cols-metrics,
+    .home-top-grid.cols-full-metrics {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     .home-top-grid.cols-5 {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-    .home-top-grid.cols-12 {
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-    }
   }
 
   @media (max-width: 1100px) {
-    .home-top-grid.cols-8,
-    .home-top-grid.cols-5,
-    .home-top-grid.cols-12 {
+    .home-top-grid.cols-metrics,
+    .home-top-grid.cols-full-metrics,
+    .home-top-grid.cols-5 {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .home-chart-row {
+    .home-chart-row,
+    .home-main-grid {
       grid-template-columns: 1fr;
+      grid-template-rows: none;
+    }
+    .home-main-grid .home-trend-board,
+    .home-main-grid .home-pie-board,
+    .home-main-grid .home-menu-board,
+    .home-main-grid .home-alert-board {
+      grid-column: 1;
+      grid-row: auto;
+    }
+    .home-alert-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .home-menu-grid {
-      grid-template-columns: repeat(8, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
 }

@@ -17,10 +17,16 @@
     <!-- 参数 0：隐藏图片但保留 84px 占位，菜单不顶上去 -->
     <logo v-if="reserveLogoSlot" :collapse="isCollapse" :show-image="showLogoImage" />
     <el-scrollbar wrap-class="scrollbar-wrapper" class="sidebar-hover-scroll">
-      <div class="hover-nav-list">
+      <div ref="navList" class="hover-nav-list">
+        <div
+          class="hover-nav-active-bg"
+          :class="{ 'is-ready': activeBgReady, 'is-visible': activeBg.visible }"
+          :style="activeBgStyle"
+        />
         <div
           v-for="(item, index) in firstLevelMenus"
           :key="navItemKey(item, index)"
+          ref="navItems"
           class="hover-nav-item"
           :class="{
             'is-active': isNavActive(item),
@@ -70,7 +76,9 @@ export default {
     return {
       // 与参数 sys.index.sidebarLogo 同步；0=藏图留白，1/2=显示对应图
       configSidebarLogo: '1',
-      logoConfigLoaded: false
+      logoConfigLoaded: false,
+      activeBgReady: false,
+      activeBg: { top: 0, height: 48, visible: false }
     }
   },
   computed: {
@@ -78,6 +86,21 @@ export default {
     ...mapGetters(['sidebarRouters', 'sidebar']),
     navRouters() {
       return this.sidebarRouters
+    },
+    activeNavKey() {
+      const menus = this.firstLevelMenus || []
+      for (let i = 0; i < menus.length; i++) {
+        if (this.isNavActive(menus[i])) {
+          return this.navItemKey(menus[i], i)
+        }
+      }
+      return null
+    },
+    activeBgStyle() {
+      return {
+        transform: `translate3d(0, ${this.activeBg.top}px, 0)`,
+        height: `${this.activeBg.height}px`
+      }
     },
     /** 布局「显示 Logo」：控制是否保留顶部 Logo 槽位 */
     reserveLogoSlot() {
@@ -145,12 +168,53 @@ export default {
       }
     }
   },
+  watch: {
+    activeNavKey() {
+      this.$nextTick(() => this.syncActiveBg())
+    },
+    isCollapse() {
+      this.$nextTick(() => this.syncActiveBg())
+    },
+    firstLevelMenus() {
+      this.$nextTick(() => this.syncActiveBg())
+    }
+  },
   created() {
     this.loadSidebarLogoConfig()
+  },
+  mounted() {
+    this.$nextTick(() => {
+      this.syncActiveBg()
+      requestAnimationFrame(() => {
+        this.activeBgReady = true
+      })
+    })
+    window.addEventListener('resize', this.syncActiveBg)
+  },
+  beforeDestroy() {
+    window.removeEventListener('resize', this.syncActiveBg)
   },
   methods: {
     menuIcon,
     menuTitle,
+    syncActiveBg() {
+      const items = this.$refs.navItems
+      if (!items) {
+        this.activeBg = { ...this.activeBg, visible: false }
+        return
+      }
+      const list = Array.isArray(items) ? items : [items]
+      const activeEl = list.find(el => el && el.classList && el.classList.contains('is-active'))
+      if (!activeEl) {
+        this.activeBg = { ...this.activeBg, visible: false }
+        return
+      }
+      this.activeBg = {
+        top: activeEl.offsetTop,
+        height: activeEl.offsetHeight,
+        visible: true
+      }
+    },
     readConfigValue(res) {
       if (!res) return ''
       // success(String) → 值在 msg；success(Object) → 值在 data
@@ -200,7 +264,43 @@ export default {
 }
 
 .hover-nav-list {
+  position: relative;
   padding: 10px 0 24px;
+}
+
+.hover-nav-active-bg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 48px;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  border-radius: 0;
+  will-change: transform, height;
+}
+
+.hover-nav-active-bg.is-visible {
+  opacity: 1;
+}
+
+.hover-nav-active-bg.is-ready {
+  transition:
+    transform 0.52s cubic-bezier(0.22, 1.55, 0.36, 1),
+    height 0.45s cubic-bezier(0.22, 1.45, 0.36, 1),
+    opacity 0.2s ease;
+}
+
+.hover-nav-active-bg::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--current-color, #2563eb);
 }
 
 .hover-nav-item {
@@ -215,6 +315,7 @@ export default {
   font-size: 16px;
   font-weight: 400;
   position: relative;
+  z-index: 1;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
@@ -265,8 +366,12 @@ export default {
   color: var(--current-color, #2563eb);
 }
 
-.is-dark .hover-nav-item.is-active {
+.is-dark .hover-nav-active-bg {
   background: #151b24;
+}
+
+.is-dark .hover-nav-item.is-active {
+  background: transparent;
   color: #fff;
 }
 
@@ -307,8 +412,12 @@ export default {
   color: var(--current-color, #2563eb);
 }
 
-.is-light .hover-nav-item.is-active {
+.is-light .hover-nav-active-bg {
   background: #f8fafc;
+}
+
+.is-light .hover-nav-item.is-active {
+  background: transparent;
   color: #0f172a;
 }
 
@@ -338,8 +447,12 @@ export default {
   color: var(--current-color, #2563eb);
 }
 
-.is-medical .hover-nav-item.is-active {
+.is-medical .hover-nav-active-bg {
   background: #082f49;
+}
+
+.is-medical .hover-nav-item.is-active {
+  background: transparent;
   color: #fff;
 }
 
@@ -382,8 +495,12 @@ export default {
   color: var(--current-color, #2563eb);
 }
 
-.is-teal .hover-nav-item.is-active {
+.is-teal .hover-nav-active-bg {
   background: #115e59;
+}
+
+.is-teal .hover-nav-item.is-active {
+  background: transparent;
   color: #fff;
 }
 
@@ -436,9 +553,14 @@ export default {
   color: var(--current-color, #2C569A);
 }
 
+.is-navy .hover-nav-active-bg,
+.is-brand .hover-nav-active-bg {
+  background: #1E3F72;
+}
+
 .is-navy .hover-nav-item.is-active,
 .is-brand .hover-nav-item.is-active {
-  background: #1E3F72;
+  background: transparent;
   color: #fff;
 }
 
@@ -487,24 +609,17 @@ export default {
   color: var(--current-color, #2563eb);
 }
 
-.is-sky .hover-nav-item.is-active {
+.is-sky .hover-nav-active-bg {
   background: rgba(255, 255, 255, 0.72);
+}
+
+.is-sky .hover-nav-item.is-active {
+  background: transparent;
   color: #0f2744;
 }
 
 .is-sky .hover-nav-item.is-active .hover-nav-icon {
   color: var(--current-color, #2563eb);
-}
-
-.hover-nav-item.is-active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 10px;
-  bottom: 10px;
-  width: 3px;
-  border-radius: 0 2px 2px 0;
-  background: var(--current-color, #2563eb);
 }
 
 .is-collapse .hover-nav-item {
@@ -516,7 +631,7 @@ export default {
   margin-right: 0;
 }
 
-.is-collapse .hover-nav-item.is-active::before {
+.is-collapse .hover-nav-active-bg::before {
   top: 8px;
   bottom: 8px;
 }
