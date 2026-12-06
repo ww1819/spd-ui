@@ -178,7 +178,7 @@
               </el-form-item>
             </el-col>
                 <el-col :span="4">
-                  <el-form-item label="货位：" prop="locationId">
+                  <el-form-item label="货位：" prop="locationId" class="material-label-hint-red">
                     <SelectLocation v-model="form.locationId" />
               </el-form-item>
             </el-col>
@@ -212,7 +212,7 @@
                   </el-form-item>
                 </el-col>
                 <el-col :span="4">
-                  <el-form-item label="包装规格：" prop="packageSpeci">
+                  <el-form-item label="包装规格：" prop="packageSpeci" class="material-label-hint-red">
                     <el-input v-model="form.packageSpeci" placeholder="包装规格" />
               </el-form-item>
             </el-col>
@@ -240,7 +240,7 @@
               <!-- 第六行：UDI 在品牌前；许可证编号在功能后 -->
           <el-row :gutter="20">
                 <el-col :span="4">
-                  <el-form-item label="UDI码：" prop="udiNo">
+                  <el-form-item label="UDI码：" prop="udiNo" class="material-label-hint-red">
                 <el-input v-model="form.udiNo" placeholder="UDI码" @blur="onFormUdiNoBlur" />
               </el-form-item>
             </el-col>
@@ -333,8 +333,13 @@
             </el-col>
           </el-row>
 
-              <!-- 第八行 -->
+              <!-- 第八行：集采类型 + 备注 -->
           <el-row :gutter="20">
+                <el-col :span="4">
+                  <el-form-item label="集采类型：" prop="jcTypeId">
+                    <SelectJcType v-model="form.jcTypeId" placeholder="请选择集采类型" />
+                  </el-form-item>
+                </el-col>
                 <el-col :span="4">
                   <el-form-item label="备注：" prop="countryName">
                 <el-input v-model="form.countryName" @dblclick.native="openZoomEditor('countryName', '备注')" placeholder="备注" />
@@ -464,13 +469,6 @@
                       </div>
                     </el-form-item>
                   </div>
-                  <el-row v-if="form.isProcure === '1'" :gutter="20" style="margin-top: 8px;">
-                    <el-col :span="8">
-                      <el-form-item label="集采类型：" prop="jcTypeId">
-                        <SelectJcType v-model="form.jcTypeId" placeholder="请选择集采类型" />
-                      </el-form-item>
-                    </el-col>
-                  </el-row>
                   <div
                     v-if="form.id && form.isUse !== originalIsUse"
                     class="switch-status-reason-row"

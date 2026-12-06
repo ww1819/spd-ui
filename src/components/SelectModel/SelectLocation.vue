@@ -2,9 +2,12 @@
   <el-select 
     v-model="location" 
     filterable
+    :filter-method="filterMethod"
     clearable
     placeholder="请选择货位"
     :disabled="value2"
+    no-data-text="无法选择"
+    no-match-text="无法选择"
     style="width: 100%"
   >
     <el-option
@@ -23,8 +26,8 @@ export default {
   props: ['value', 'value2'],
   data() {
     return {
-      // 货位选项
       locationOptions: [],
+      allLocationOptions: []
     }
   },
   computed: {
@@ -41,10 +44,29 @@ export default {
     this.getList();
   },
   methods: {
+    optionsWithSelectedOnly() {
+      const all = this.allLocationOptions || [];
+      if (this.value == null || this.value === '') return [];
+      const hit = all.find(item => String(item.locationId) === String(this.value));
+      return hit ? [hit] : [];
+    },
     /** 查询货位列表 */
     getList() {
       listLocationAll().then(response => {
-        this.locationOptions = response || [];
+        this.allLocationOptions = response || [];
+        this.locationOptions = this.optionsWithSelectedOnly();
+      });
+    },
+    filterMethod(query) {
+      if (!query || !String(query).trim()) {
+        this.locationOptions = this.optionsWithSelectedOnly();
+        return;
+      }
+      const q = String(query).trim().toUpperCase();
+      this.locationOptions = (this.allLocationOptions || []).filter(item => {
+        const name = String(item.locationName || '').toUpperCase();
+        const code = String(item.locationCode || item.code || '').toUpperCase();
+        return name.includes(q) || code.includes(q);
       });
     }
   }

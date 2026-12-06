@@ -9,6 +9,8 @@
     clearable
     :placeholder="placeholder || '生产厂家'"
     :disabled="value2"
+    no-data-text="无法选择"
+    no-match-text="无法选择"
     default-first-option
     @visible-change="onFactoryDropdownVisible"
     @clear="onFactoryClear"
@@ -145,7 +147,7 @@ export default {
         : () => getCachedListFactoryAll();
       loader().then((response) => {
         this.allFactories = this.filterEnabledFactories(response || []);
-        this.factoryOptions = this.allFactories.slice();
+        this.factoryOptions = this.optionsWithSelectedOnly();
         this.ensureSelectedOption();
       }).catch((err) => {
         if (isForbiddenError(err)) {
@@ -157,7 +159,8 @@ export default {
           ...this.listQueryParams()
         }).then(response => {
           this.allFactories = this.filterEnabledFactories(response.rows || []);
-          this.factoryOptions = this.allFactories.slice();
+          this.factoryOptions = this.optionsWithSelectedOnly();
+          this.ensureSelectedOption();
         }).catch(() => {
           this.factoryOptions = [];
         });
@@ -165,16 +168,25 @@ export default {
         this.loading = false;
       });
     },
+    /** 未输入搜索条件时不可选（提示「无法选择」）；输入后再过滤可选 */
+    optionsWithSelectedOnly() {
+      const all = this.filterEnabledFactories(this.allFactories || []);
+      if (this.value == null || this.value === '') {
+        return [];
+      }
+      const hit = all.find(item => String(item.factoryId) === String(this.value));
+      return hit ? [hit] : [];
+    },
     onFactoryDropdownVisible(visible) {
       if (!visible) {
         return;
       }
-      const showAll = () => {
-        this.factoryOptions = this.filterEnabledFactories(this.allFactories || []).slice();
+      const showEmptyUntilSearch = () => {
+        this.factoryOptions = this.optionsWithSelectedOnly();
         this.ensureSelectedOption();
       };
       if (this.allFactories.length > 0) {
-        showAll();
+        showEmptyUntilSearch();
         return;
       }
       this.loading = true;
@@ -184,7 +196,7 @@ export default {
       loader()
         .then((response) => {
           this.allFactories = this.filterEnabledFactories(response || []);
-          showAll();
+          showEmptyUntilSearch();
         })
         .catch(() => {
           this.factoryOptions = [];
@@ -194,7 +206,7 @@ export default {
         });
     },
     onFactoryClear() {
-      this.factoryOptions = this.filterEnabledFactories(this.allFactories || []).slice();
+      this.factoryOptions = [];
     },
     filterMethod(query) {
       if (this.searchTimer) {
@@ -202,7 +214,7 @@ export default {
       }
       const text = query != null ? String(query).trim() : '';
       if (!text) {
-        this.factoryOptions = this.filterEnabledFactories(this.allFactories || []).slice();
+        this.factoryOptions = this.optionsWithSelectedOnly();
         this.ensureSelectedOption();
         this.loading = false;
         return;

@@ -194,7 +194,9 @@
             collapse-tags
             filterable
             size="small"
-            :popper-append-to-body="false"
+            :popper-append-to-body="true"
+            no-data-text="无法选择"
+            no-match-text="无法选择"
             placeholder="选择检索条件（可多选）"
             class="more-search-type"
             @change="onMoreSearchTypesChange"
@@ -1004,7 +1006,8 @@ export default {
     },
     builtInMoreSearchDefaults() {
       // 启用/日期/高值/供应商已固定在顶部检索行，不进更多检索默认
-      return ['code', 'name', 'speci', 'hisChargeItemId', 'factory'];
+      // 产品编码已并入「产品名称」模糊检索，不再单独作为检索维度
+      return ['name', 'speci', 'hisChargeItemId', 'factory'];
     }
   },
   data() {
@@ -1087,7 +1090,6 @@ export default {
       /** 更多检索：已选检索维度（多选）；默认从本地缓存/内置默认加载 */
       moreSearchTypes: [],
       moreSearchOptions: [
-        { value: 'code', label: '产品编码' },
         { value: 'name', label: '产品名称' },
         { value: 'speci', label: '规格' },
         { value: 'hisChargeItemId', label: '收费编码' },
@@ -1484,28 +1486,16 @@ export default {
     },
 
     /**
-     * 将「耗材名称」输入转换为后端筛选参数（不改写输入框本身的值）
-     * - 含中文/混合：只传 name，按名称/编码/规格等模糊匹配（不再附带拼音 OR，避免「稀释液」误命中大量简码含 XSY 的无关品）
-     * - 纯字母：只传 nameSearch，按拼音简码首/尾/包含模糊匹配
+     * 将「产品名称」输入转为后端筛选参数（不改写输入框本身的值）。
+     * 统一走 nameSearch：产品名称、产品编码大小写不敏感模糊匹配（亦含简码等既有扩展字段）。
      */
     deriveNameSearchParams(keyword) {
-      const nameValue = keyword;
-      if (!nameValue || String(nameValue).trim() === '') {
+      if (!keyword || String(keyword).trim() === '') {
         return { name: undefined, nameSearch: undefined };
       }
-
-      const trimmedValue = String(nameValue).trim();
-      const isLetterOnly = /^[A-Za-z]+$/.test(trimmedValue);
-
-      if (isLetterOnly) {
-        return {
-          name: undefined,
-          nameSearch: trimmedValue.toUpperCase()
-        };
-      }
       return {
-        name: trimmedValue,
-        nameSearch: undefined
+        name: undefined,
+        nameSearch: String(keyword).trim().toUpperCase()
       };
     },
 
@@ -1526,21 +1516,21 @@ export default {
       base.speci = strip(base.speci);
       const keyword = base.name;
       const derived = this.deriveNameSearchParams(keyword);
-      const explicitCode = base.code != null && String(base.code).trim() !== '' ? String(base.code).trim() : undefined;
       const beginDate = base.beginDate && String(base.beginDate).length === 10 ? `${base.beginDate} 00:00:00` : base.beginDate;
       const endDate = base.endDate && String(base.endDate).length === 10 ? `${base.endDate} 23:59:59` : base.endDate;
 
+      // 产品编码已并入产品名称检索，不再单独传 code
       const merged = {
         ...base,
-        code: explicitCode,
+        code: undefined,
         name: derived.name,
         nameSearch: derived.nameSearch,
         beginDate,
         endDate,
         includeDisabledInList: true
       };
+      delete merged.code;
 
-      // 纯字母简码检索：只传 nameSearch，显式去掉 name，避免后端 choose 优先走名称分支
       if (derived.nameSearch) {
         delete merged.name;
         merged.nameSearch = derived.nameSearch;
@@ -1959,9 +1949,10 @@ export default {
       }
     },
     sanitizeAllQueryTextFields() {
-      ['code', 'name', 'udiNo', 'registerNo', 'sunshineCode', 'hisChargeItemId', 'hisChargeItemName', 'hisChargeItemSpeci', 'speci'].forEach((field) => {
+      ['name', 'udiNo', 'registerNo', 'sunshineCode', 'hisChargeItemId', 'hisChargeItemName', 'hisChargeItemSpeci', 'speci'].forEach((field) => {
         this.normalizeQueryTextField(field);
       });
+      this.queryParams.code = undefined;
       this.queryParams.udiNo = sanitizeUdiNo(this.queryParams.udiNo);
     },
     onMoreSearchTypesChange(val) {
@@ -1976,7 +1967,8 @@ export default {
       if (!set.has('storeroomIds')) this.queryParams.storeroomIds = [];
       if (!set.has('financeCategoryIds')) this.queryParams.financeCategoryIds = [];
       if (!set.has('materialCategoryIds')) this.queryParams.materialCategoryIds = [];
-      ['code', 'name', 'udiNo', 'registerNo', 'sunshineCode', 'speci', 'hisChargeItemId', 'hisChargeItemName', 'hisChargeItemSpeci'].forEach((k) => {
+      this.queryParams.code = undefined;
+      ['name', 'udiNo', 'registerNo', 'sunshineCode', 'speci', 'hisChargeItemId', 'hisChargeItemName', 'hisChargeItemSpeci'].forEach((k) => {
         if (!set.has(k)) this.queryParams[k] = undefined;
       });
     },
@@ -1995,8 +1987,7 @@ export default {
     },
     moreSearchPlaceholderFor(t) {
       const map = {
-        code: '产品编码',
-        name: '产品名称',
+        name: '产品名称/编码',
         udiNo: 'UDI',
         registerNo: '注册证号',
         sunshineCode: '阳采编码',
@@ -2031,11 +2022,18 @@ export default {
         return fallback;
       }
     },
-    /** 去掉已改为固定检索的维度，避免历史缓存重复展示 */
+    /** 去掉已改为固定检索的维度；历史「产品编码」合并进「产品名称」 */
     sanitizeMoreSearchTypes(types) {
       const fixed = new Set(['supplier', 'isUse', 'dateRange', 'isGz']);
       const allow = new Set((this.moreSearchOptions || []).map(o => o.value));
-      return (types || []).filter(v => allow.has(v) && !fixed.has(v));
+      const mapped = [];
+      (types || []).forEach((v) => {
+        const key = v === 'code' ? 'name' : v;
+        if (allow.has(key) && !fixed.has(key) && mapped.indexOf(key) === -1) {
+          mapped.push(key);
+        }
+      });
+      return mapped;
     },
     /** 仅保留已勾选的更多检索条件到请求参数 */
     applyMoreSearchToQueryParams(target) {
@@ -2050,7 +2048,8 @@ export default {
       if (!set.has('storeroomIds')) target.storeroomIds = [];
       if (!set.has('financeCategoryIds')) target.financeCategoryIds = [];
       if (!set.has('materialCategoryIds')) target.materialCategoryIds = [];
-      ['code', 'name', 'udiNo', 'registerNo', 'sunshineCode', 'speci', 'hisChargeItemId', 'hisChargeItemName', 'hisChargeItemSpeci'].forEach((k) => {
+      target.code = undefined;
+      ['name', 'udiNo', 'registerNo', 'sunshineCode', 'speci', 'hisChargeItemId', 'hisChargeItemName', 'hisChargeItemSpeci'].forEach((k) => {
         if (!set.has(k)) target[k] = undefined;
       });
     },
@@ -2911,7 +2910,7 @@ export default {
       this.open = true;
       this.dialogMode = 'add';
       this.isDisabled = false;
-      this.title = "添加耗材产品";
+      this.title = "添加产品档案";
       this.form.isGz = '2';
       this.form.isBilling = '2';
       this.form.isFollow = '2';

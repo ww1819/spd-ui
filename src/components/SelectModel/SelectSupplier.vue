@@ -29,6 +29,8 @@
     :placeholder="placeholder"
     :disabled="value2"
     :loading="loading"
+    no-data-text="无法选择"
+    no-match-text="无法选择"
     default-first-option
     @visible-change="onSupplierDropdownVisible"
     @clear="onSupplierClear"
@@ -301,7 +303,7 @@ export default {
         .then(response => {
           const all = response || [];
           this.allSuppliers = all;
-          this.supplierOptions = all.slice(0, 20);
+          this.supplierOptions = this.optionsWithSelectedOnly();
           if (this.allowKeywordBlur && this.value) {
             this.syncDisplayFromSelectedId(this.value);
           } else {
@@ -326,7 +328,7 @@ export default {
       loader().then((all) => {
         this.allSuppliers = this.filterEnabledSuppliers(all || []);
         if (!this.allowKeywordBlur && (!this.supplierOptions || this.supplierOptions.length === 0)) {
-          this.supplierOptions = this.allSuppliers.slice();
+          this.supplierOptions = this.optionsWithSelectedOnly();
         }
       }).catch(() => {
         this.allSuppliers = [];
@@ -338,11 +340,11 @@ export default {
       }
       const applyAll = (list) => {
         this.allSuppliers = this.filterEnabledSuppliers(list || []);
-        this.supplierOptions = this.allSuppliers.slice();
+        this.supplierOptions = this.optionsWithSelectedOnly();
         this.ensureSelectedOption();
       };
       if (this.allSuppliers.length > 0) {
-        this.supplierOptions = this.filterEnabledSuppliers(this.allSuppliers).slice();
+        this.supplierOptions = this.optionsWithSelectedOnly();
         return;
       }
       this.loading = true;
@@ -372,23 +374,31 @@ export default {
       this.loading = true;
       getCachedListSupplierAll().then((response) => {
         this.allSuppliers = this.filterEnabledSuppliers(response || []);
-        this.supplierOptions = this.allSuppliers.slice();
+        this.supplierOptions = this.optionsWithSelectedOnly();
         this.loading = false;
       }).catch(() => {
         this.loading = false;
       });
     },
-    /** 点击展开：展示全部；输入编码/名称/首字母时本地过滤 */
+    /** 未输入搜索条件时不可选（提示「无法选择」）；输入后再过滤可选 */
+    optionsWithSelectedOnly() {
+      const all = this.filterEnabledSuppliers(this.allSuppliers || []);
+      if (this.value == null || this.value === '') {
+        return [];
+      }
+      const hit = all.find(item => String(item.id) === String(this.value));
+      return hit ? [hit] : [];
+    },
     onSupplierDropdownVisible(visible) {
       if (!visible || this.allowKeywordBlur) {
         return;
       }
-      const showAll = () => {
-        this.supplierOptions = this.filterEnabledSuppliers(this.allSuppliers || []).slice();
+      const showEmptyUntilSearch = () => {
+        this.supplierOptions = this.optionsWithSelectedOnly();
         this.ensureSelectedOption();
       };
       if (this.allSuppliers.length > 0) {
-        showAll();
+        showEmptyUntilSearch();
         return;
       }
       this.loading = true;
@@ -398,7 +408,7 @@ export default {
       loader()
         .then((response) => {
           this.allSuppliers = this.filterEnabledSuppliers(response || []);
-          showAll();
+          showEmptyUntilSearch();
         })
         .catch(() => {
           this.supplierOptions = [];
@@ -408,7 +418,7 @@ export default {
         });
     },
     onSupplierClear() {
-      this.supplierOptions = this.filterEnabledSuppliers(this.allSuppliers || []).slice();
+      this.supplierOptions = [];
     },
     filterMethod(query) {
       if (this.searchTimer) {
@@ -416,7 +426,7 @@ export default {
       }
       const text = query != null ? String(query).trim() : '';
       if (!text) {
-        this.supplierOptions = this.filterEnabledSuppliers(this.allSuppliers || []).slice();
+        this.supplierOptions = this.optionsWithSelectedOnly();
         this.ensureSelectedOption();
         this.loading = false;
         return;

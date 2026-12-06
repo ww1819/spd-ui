@@ -9,6 +9,8 @@
     :collapse-tags-tooltip="multiple"
     :placeholder="placeholder || (multiple ? '材料类别多选' : '材料类别编码/名称/拼音搜索')"
     :disabled="value2"
+    no-data-text="无法选择"
+    no-match-text="无法选择"
   >
     <el-option
       v-for="item in materialCategoryOptions"
@@ -65,16 +67,28 @@ export default {
     this.getList();
   },
   methods: {
+    optionsWithSelectedOnly() {
+      const all = this.allMaterialCategoryOptions || [];
+      if (this.multiple) {
+        const ids = Array.isArray(this.value) ? this.value : [];
+        if (!ids.length) return [];
+        const idSet = new Set(ids.map(v => String(v)));
+        return all.filter(item => idSet.has(String(item.materialCategoryId)));
+      }
+      if (this.value == null || this.value === '') return [];
+      const hit = all.find(item => String(item.materialCategoryId) === String(this.value));
+      return hit ? [hit] : [];
+    },
     getList() {
       listMaterialCategoryAll().then(response => {
         const rows = response || [];
         this.allMaterialCategoryOptions = rows;
-        this.materialCategoryOptions = rows;
+        this.materialCategoryOptions = this.optionsWithSelectedOnly();
       });
     },
     filterMethod(query) {
-      if (!query) {
-        this.materialCategoryOptions = this.allMaterialCategoryOptions;
+      if (!query || !String(query).trim()) {
+        this.materialCategoryOptions = this.optionsWithSelectedOnly();
         return;
       }
       const q = query.trim().toUpperCase();

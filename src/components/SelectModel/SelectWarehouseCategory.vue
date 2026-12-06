@@ -9,6 +9,8 @@
     :collapse-tags-tooltip="multiple"
     :placeholder="placeholder || (multiple ? '库房分类多选' : '库房分类编码/名称/简码搜索')"
     :disabled="value2"
+    no-data-text="无法选择"
+    no-match-text="无法选择"
   >
     <el-option
       v-for="item in warehouseCategoryOptions"
@@ -65,15 +67,27 @@ export default {
     this.getList();
   },
   methods: {
+    optionsWithSelectedOnly() {
+      const all = this.allWarehouseCategoryOptions || [];
+      if (this.multiple) {
+        const ids = Array.isArray(this.value) ? this.value : [];
+        if (!ids.length) return [];
+        const idSet = new Set(ids.map(v => String(v)));
+        return all.filter(item => idSet.has(String(item.warehouseCategoryId)));
+      }
+      if (this.value == null || this.value === '') return [];
+      const hit = all.find(item => String(item.warehouseCategoryId) === String(this.value));
+      return hit ? [hit] : [];
+    },
     getList() {
       listWarehouseCategoryAll().then(response => {
         this.allWarehouseCategoryOptions = response || [];
-        this.warehouseCategoryOptions = this.allWarehouseCategoryOptions;
+        this.warehouseCategoryOptions = this.optionsWithSelectedOnly();
       });
     },
     filterMethod(query) {
-      if (!query) {
-        this.warehouseCategoryOptions = this.allWarehouseCategoryOptions;
+      if (!query || !String(query).trim()) {
+        this.warehouseCategoryOptions = this.optionsWithSelectedOnly();
         return;
       }
       const q = query.trim().toUpperCase();

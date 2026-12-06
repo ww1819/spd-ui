@@ -9,6 +9,8 @@
              :collapse-tags-tooltip="multiple"
              :placeholder="placeholder || (multiple ? '财务分类多选' : '财务分类编码/名称/简码搜索')"
              :disabled="value2"
+             no-data-text="无法选择"
+             no-match-text="无法选择"
   >
     <el-option
       v-for="item in financeCategoryOptions"
@@ -120,20 +122,32 @@ export default {
     this.getList();
   },
   methods: {
+    optionsWithSelectedOnly() {
+      const all = this.allFinanceCategoryOptions || [];
+      if (this.multiple) {
+        const ids = Array.isArray(this.value) ? this.value : [];
+        if (!ids.length) return [];
+        const idSet = new Set(ids.map(v => String(v)));
+        return all.filter(item => idSet.has(String(item.financeCategoryId)));
+      }
+      if (this.value == null || this.value === '') return [];
+      const hit = all.find(item => String(item.financeCategoryId) === String(this.value));
+      return hit ? [hit] : [];
+    },
     /** 查询财务分类列表 */
     getList() {
       this.loading = true;
       listFinanceCategoryAll().then(response => {
         this.allFinanceCategoryOptions = response || [];
-        this.financeCategoryOptions = this.allFinanceCategoryOptions;
+        this.financeCategoryOptions = this.optionsWithSelectedOnly();
         this.loading = false;
       }).catch(() => {
         this.loading = false;
       });
     },
     filterMethod(query) {
-      if (!query) {
-        this.financeCategoryOptions = this.allFinanceCategoryOptions;
+      if (!query || !String(query).trim()) {
+        this.financeCategoryOptions = this.optionsWithSelectedOnly();
         return;
       }
       const q = query.trim().toUpperCase();

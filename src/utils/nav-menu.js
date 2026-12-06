@@ -222,32 +222,45 @@ export function buildMegaGroups(item) {
     const childBase = joinMenuPath(base, child.path)
     const grand = visibleChildren(child)
     if (!grand.length) {
-      leafLinks.push({
-        title: menuTitle(child),
-        to: resolveMenuTo(child, base)
-      })
+      if (isNavigableMenuLink(child)) {
+        leafLinks.push({
+          title: menuTitle(child),
+          to: resolveMenuTo(child, base)
+        })
+      }
+      return
+    }
+    const folderChildren = grand.flatMap((g) => {
+      const gKids = visibleChildren(g).filter(isNavigableMenuLink)
+      // 仅有按钮子级时，仍展示本级页面入口，不把「期初新增」等按钮展平成菜单
+      if (!gKids.length) {
+        if (!isNavigableMenuLink(g)) return []
+        return [{
+          title: menuTitle(g),
+          to: resolveMenuTo(g, childBase)
+        }]
+      }
+      const gBase = joinMenuPath(childBase, g.path)
+      return gKids.map((gg) => ({
+        title: menuTitle(gg),
+        to: resolveMenuTo(gg, gBase)
+      }))
+    })
+    // 子级全是按钮等不可导航项时：页面本身仍应可点（如「耗材产品维护」）
+    if (!folderChildren.length) {
+      if (isNavigableMenuLink(child)) {
+        leafLinks.push({
+          title: menuTitle(child),
+          to: resolveMenuTo(child, base)
+        })
+      }
       return
     }
     folders.push({
       title: menuTitle(child),
       icon: menuIcon(child),
       to: null,
-      children: grand.flatMap((g) => {
-        const gKids = visibleChildren(g).filter(isNavigableMenuLink)
-        // 仅有按钮子级时，仍展示本级页面入口，不把「期初新增」等按钮展平成菜单
-        if (!gKids.length) {
-          if (!isNavigableMenuLink(g)) return []
-          return [{
-            title: menuTitle(g),
-            to: resolveMenuTo(g, childBase)
-          }]
-        }
-        const gBase = joinMenuPath(childBase, g.path)
-        return gKids.map((gg) => ({
-          title: menuTitle(gg),
-          to: resolveMenuTo(gg, gBase)
-        }))
-      })
+      children: folderChildren
     })
   })
   let groups = folders.slice()
