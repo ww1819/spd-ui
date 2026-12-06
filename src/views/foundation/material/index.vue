@@ -884,7 +884,12 @@
 <script>
 import { listMaterial, getMaterial, delMaterial, addMaterial, updateMaterial, pushMaterialArchive, updateMaterialReferred, batchUpdateMaterial, disableMaterial, enableMaterial, getMaterialStatusLog, getMaterialChangeLog, getMaterialTimeline, validateMaterialImportAdd, importMaterialAddData, validateMaterialImportUpdate, importMaterialUpdateData, createFactoriesForMaterialImport, listHisChargeItem, fetchHisChargeItemMirror, exportHisChargeItem, updateHisChargeItemValueLevel, batchUpdateHisChargeItemValueLevel, syncMaterialValueLevelToHisChargeItem } from "@/api/foundation/material";
 import { matchFocus18ByMedicalNo } from "@/api/foundation/focus18";
-import { exportPreviewRowsToXlsx } from "@/utils/importPreviewExport";
+import {
+  exportPreviewRowsToXlsx,
+  parseExcelFileToPreviewRows,
+  MATERIAL_IMPORT_ADD_REQUIRED_HEADER_PREFIXES,
+  MATERIAL_IMPORT_UPDATE_REQUIRED_HEADERS
+} from "@/utils/importPreviewExport";
 import { runConfiguredTableExport } from "@/utils/tableExportRunner";
 import { mapGetters } from "vuex";
 import SelectSupplier from '@/components/SelectModel/SelectSupplier';
@@ -1204,8 +1209,15 @@ export default {
         valid: false,
         totalRows: 0,
         errorCount: 0,
-        errors: []
+        errors: [],
+        validateProgress: 0,
+        validateProgressVisible: false,
+        validateProgressStatus: undefined,
+        validateProgressText: "",
+        validateProgressHint: ""
       },
+      _materialImportProgressTimer: null,
+      _materialImportProgressStartedAt: 0,
       missingFactoryDialog: {
         visible: false,
         loading: false,
@@ -1243,7 +1255,9 @@ export default {
         visible: false,
         title: "导入解析结果",
         rows: [],
-        columns: []
+        columns: [],
+        resultFilter: "all",
+        tableKey: "material-import-table"
       },
       // 图片上传配置
       imageUploadUrl: process.env.VUE_APP_BASE_API + "/common/upload",
@@ -1308,6 +1322,7 @@ export default {
   beforeDestroy() {
     this.clearToolbarMoreCloseTimer();
     this.clearMaterialLayoutRefreshTimers();
+    this.stopMaterialImportValidateProgress();
     window.removeEventListener('resize', this.onMaterialWindowResize);
     if (this._materialLayoutObserver) {
       this._materialLayoutObserver.disconnect();
@@ -2235,14 +2250,22 @@ export default {
       this.handleQuery();
     },
     resetMaterialImportPreviewState() {
+      this.stopMaterialImportValidateProgress();
       this.upload.validated = false;
       this.upload.valid = false;
       this.upload.totalRows = 0;
       this.upload.errorCount = 0;
       this.upload.errors = [];
+      this.upload.validateProgress = 0;
+      this.upload.validateProgressVisible = false;
+      this.upload.validateProgressStatus = undefined;
+      this.upload.validateProgressText = "";
+      this.upload.validateProgressHint = "";
       this.importPreview.title = "导入解析结果";
       this.importPreview.rows = [];
       this.importPreview.columns = [];
+      this.importPreview.resultFilter = "all";
+      this.importPreview.tableKey = "material-import-table";
       this.importPreview.visible = false;
     },
     handleMaterialImport(mode) {
@@ -2270,13 +2293,150 @@ export default {
       if (this.$refs.materialImportUpload) this.$refs.materialImportUpload.clearFiles();
     },
     noopMaterialImportUpload() {},
-    handleMaterialImportFileChange(file) {
-      this.upload.pendingFile = file && file.raw ? file.raw : null;
+    async handleMaterialImportFileChange(file) {
+      const raw = file && file.raw ? file.raw : null;
+      this.upload.pendingFile = raw;
       this.resetMaterialImportPreviewState();
+      if (!raw) {
+        return;
+      }
+      try {
+        const isUpdate = this.upload.mode === "update";
+        // 仅接受系统下载/导出的模板表头；新增 V2.1 表头在第 3 行
+        const parsed = await parseExcelFileToPreviewRows(raw, {
+          headerRowIndex: isUpdate ? 0 : 2,
+          hideColumns: [
+            "单位ID",
+            "生产厂家ID",
+            "HIS系统ID",
+            "解析后供应商ID",
+            "解析后单位ID",
+            "解析后生产厂家ID",
+            "解析后财务分类ID",
+            "解析后库房分类ID",
+            "解析后默认仓库ID"
+          ],
+          requiredHeaderPrefixes: isUpdate ? null : MATERIAL_IMPORT_ADD_REQUIRED_HEADER_PREFIXES,
+          requiredHeaders: isUpdate ? MATERIAL_IMPORT_UPDATE_REQUIRED_HEADERS : null,
+          templateErrorMessage: "请核对模板，无法解析！"
+        });
+        if (!parsed.rows.length) {
+          this.upload.pendingFile = null;
+          this.resetMaterialImportPreviewState();
+          this.$nextTick(() => {
+            if (this.$refs.materialImportUpload) this.$refs.materialImportUpload.clearFiles();
+          });
+          this.$modal.msgWarning("未读到有效明细行，请在系统下载的模板中填写数据后再上传");
+          return;
+        }
+        this.upload.pendingFile = raw;
+        this.importPreview.title = isUpdate ? "耗材档案更新导入 — 明细预览" : "耗材档案新增导入 — 明细预览";
+        this.importPreview.rows = parsed.rows;
+        this.importPreview.columns = parsed.columns;
+        this.upload.totalRows = parsed.rows.length;
+        this.upload.validated = false;
+        this.upload.valid = false;
+      } catch (e) {
+        const msg = (e && e.message) || "读取 Excel 失败";
+        this.upload.pendingFile = null;
+        this.resetMaterialImportPreviewState();
+        this.$nextTick(() => {
+          if (this.$refs.materialImportUpload) this.$refs.materialImportUpload.clearFiles();
+        });
+        this.$modal.msgError(msg.indexOf("请核对模板") >= 0 ? "请核对模板，无法解析！" : msg);
+      }
     },
     handleMaterialImportFileRemove() {
+      // 覆盖上传 clearFiles 时会触发 remove，忽略以免清空刚要替换的预览
+      if (this._materialImportReplacing) {
+        return;
+      }
       this.upload.pendingFile = null;
       this.resetMaterialImportPreviewState();
+    },
+    /** 已有文件时再选新文件：清掉旧文件并解析新数据 */
+    handleMaterialImportExceed(files) {
+      if (!files || !files.length || this.upload.isUploading) {
+        return;
+      }
+      const uploadRef = this.$refs.materialImportUpload;
+      const file = files[0];
+      this._materialImportReplacing = true;
+      try {
+        if (uploadRef && uploadRef.clearFiles) {
+          uploadRef.clearFiles();
+        }
+      } finally {
+        this._materialImportReplacing = false;
+      }
+      if (uploadRef && uploadRef.handleStart) {
+        uploadRef.handleStart(file);
+      }
+      this.handleMaterialImportFileChange({
+        raw: file,
+        name: file.name || file.fileName || "",
+        status: "ready"
+      });
+    },
+    stopMaterialImportValidateProgress() {
+      if (this._materialImportProgressTimer) {
+        clearInterval(this._materialImportProgressTimer);
+        this._materialImportProgressTimer = null;
+      }
+    },
+    formatMaterialImportElapsed(ms) {
+      const sec = Math.max(0, Math.floor((ms || 0) / 1000));
+      if (sec < 60) {
+        return sec + " 秒";
+      }
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return m + " 分 " + s + " 秒";
+    },
+    startMaterialImportValidateProgress() {
+      this.stopMaterialImportValidateProgress();
+      this._materialImportProgressStartedAt = Date.now();
+      this.upload.validateProgress = 2;
+      this.upload.validateProgressVisible = true;
+      this.upload.validateProgressStatus = undefined;
+      const rows = this.upload.totalRows || ((this.importPreview.rows && this.importPreview.rows.length) || 0);
+      this.upload.validateProgressText = rows
+        ? "正在上传并校验 " + rows + " 行数据…"
+        : "正在上传并校验解析…";
+      this.upload.validateProgressHint = "大文件可能需要数十秒，请稍候，进度会在服务端完成后自动结束";
+      // 服务端整批校验无实时进度：用缓升动画表示「仍在处理」，最高到 95%，返回后到 100%
+      this._materialImportProgressTimer = setInterval(() => {
+        const elapsed = Date.now() - this._materialImportProgressStartedAt;
+        // 前 30 秒升到约 70%，之后缓慢逼近 95%，避免卡死在固定 90% 且无反馈
+        let next;
+        if (elapsed <= 30000) {
+          next = 2 + (elapsed / 30000) * 68;
+        } else {
+          const extra = Math.min(25, ((elapsed - 30000) / 90000) * 25);
+          next = 70 + extra;
+        }
+        next = Math.min(95, Math.floor(next));
+        if (next > this.upload.validateProgress) {
+          this.upload.validateProgress = next;
+        }
+        this.upload.validateProgressText = rows
+          ? "正在校验 " + rows + " 行…已用时 " + this.formatMaterialImportElapsed(elapsed)
+          : "正在校验解析…已用时 " + this.formatMaterialImportElapsed(elapsed);
+      }, 300);
+    },
+    finishMaterialImportValidateProgress(ok) {
+      this.stopMaterialImportValidateProgress();
+      const elapsed = Date.now() - (this._materialImportProgressStartedAt || Date.now());
+      this.upload.validateProgress = 100;
+      this.upload.validateProgressStatus = ok ? "success" : "exception";
+      this.upload.validateProgressText = ok
+        ? "校验完成（用时 " + this.formatMaterialImportElapsed(elapsed) + "）"
+        : "校验未通过（用时 " + this.formatMaterialImportElapsed(elapsed) + "）";
+      this.upload.validateProgressHint = "";
+      const hideDelay = ok ? 900 : 1600;
+      setTimeout(() => {
+        this.upload.validateProgressVisible = false;
+      }, hideDelay);
     },
     downloadMaterialImportTemplate() {
       if (this.upload.mode !== "update") {
@@ -2292,8 +2452,152 @@ export default {
       }
       this.download("foundation/material/importUpdateTemplate", params, "耗材档案更新导入模板.xlsx", { timeout: 300000 });
     },
+    materialImportValidationMessage(v) {
+      if (!v || typeof v !== "object") {
+        return "";
+      }
+      const a = v["数据校验结果"];
+      const b = v.validationResult;
+      if (a != null && String(a) !== "") {
+        return String(a);
+      }
+      if (b != null && String(b) !== "") {
+        return String(b);
+      }
+      return "";
+    },
+    applyMaterialImportCompactValidations(payload, title) {
+      const local = this.importPreview.rows || [];
+      const vals = (payload && payload.rowValidations) || [];
+      const dataVals = vals.filter((v) => v && !v.blank);
+      const dataRowsHint = payload && payload.dataRows != null ? Number(payload.dataRows) : dataVals.length;
+      const applyOne = (row, v) => {
+        if (!row || !v) return;
+        const msg = this.materialImportValidationMessage(v);
+        this.$set(row, "数据校验结果", msg || "校验未返回结果");
+        if (v._errorColumns && v._errorColumns.length) {
+          this.$set(row, "_errorColumns", v._errorColumns);
+        } else if (Object.prototype.hasOwnProperty.call(row, "_errorColumns")) {
+          this.$delete(row, "_errorColumns");
+        }
+      };
+      let applied = 0;
+      if (local.length && dataVals.length && local.length === dataVals.length) {
+        dataVals.forEach((v, i) => {
+          applyOne(local[i], v);
+          applied += 1;
+        });
+      } else if (local.length && vals.length) {
+        // 行数不完全一致时：按服务端非空行顺序尽量回写
+        let li = 0;
+        vals.forEach((v) => {
+          if (!v || v.blank) return;
+          applyOne(local[li], v);
+          li += 1;
+          applied += 1;
+        });
+        if (local.length !== dataRowsHint) {
+          this.$modal.msgWarning(
+            "本地明细 " + local.length + " 行与服务端有效行 " + dataRowsHint + " 不完全一致，请核对标红结果"
+          );
+        }
+      } else {
+        this.$modal.msgWarning("未找到本地明细或服务端未返回校验行，请重新选择文件后再校验");
+      }
+      // 强制触发表格（含固定列）重绘，避免仍显示「待校验」
+      this.importPreview.rows = local.slice();
+      this.importPreview.tableKey = "m-import-" + Date.now();
+      if (applied > 0 && typeof this.$forceUpdate === "function") {
+        this.$forceUpdate();
+      }
+      this.applyMaterialImportValidationMeta(payload, title);
+    },
+    /** 兼容 res / res.data 两种包一层结构 */
+    unwrapMaterialImportPayload(resOrPayload) {
+      if (!resOrPayload || typeof resOrPayload !== "object") {
+        return {};
+      }
+      if (
+        Array.isArray(resOrPayload.rowValidations) ||
+        Array.isArray(resOrPayload.previewRows) ||
+        resOrPayload.previewMode != null ||
+        typeof resOrPayload.valid === "boolean"
+      ) {
+        return resOrPayload;
+      }
+      const inner = resOrPayload.data;
+      if (inner && typeof inner === "object") {
+        return inner;
+      }
+      return {};
+    },
+    applyMaterialImportValidationMeta(payload, title) {
+      const rows = (this.importPreview && this.importPreview.rows) || [];
+      const cols = this.importPreview.columns || [];
+      if (cols.indexOf("数据校验结果") < 0) {
+        this.importPreview.columns = ["数据校验结果", ...cols];
+      }
+      this.importPreview.title = title || "导入解析结果";
+      this.importPreview.visible = false;
+      const errors = (payload && payload.errors) || [];
+      let errorCount = 0;
+      rows.forEach((row) => {
+        const r = row && row["数据校验结果"] != null ? String(row["数据校验结果"]) : "";
+        if (!r || r.indexOf("空行") === 0) return;
+        if (r === "校验通过" || r.indexOf("校验通过") === 0 || r === "导入成功") return;
+        if (r === "待校验" || r.indexOf("待校验") === 0) return;
+        errorCount += 1;
+      });
+      this.upload.validated = true;
+      this.upload.valid = !!payload && payload.valid === true;
+      this.upload.totalRows = payload && payload.dataRows != null
+        ? payload.dataRows
+        : (payload && payload.totalRows != null ? payload.totalRows : rows.length);
+      this.upload.errorCount = errorCount;
+      this.upload.errors = errors;
+    },
+    /** 旧版 full 预览：只把校验字段合并进本地行，绝不改列名/明细 */
+    mergeLocalMaterialImportValidationFromPreviewRows(payload, title) {
+      const local = this.importPreview.rows || [];
+      const serverRows = (payload && payload.previewRows) || [];
+      const n = Math.min(local.length, serverRows.length);
+      for (let i = 0; i < n; i++) {
+        const row = local[i];
+        const s = serverRows[i];
+        if (!row || !s) continue;
+        if (s["数据校验结果"] != null) {
+          this.$set(row, "数据校验结果", s["数据校验结果"]);
+        }
+        if (s._errorColumns && s._errorColumns.length) {
+          this.$set(row, "_errorColumns", s._errorColumns);
+        } else if (Object.prototype.hasOwnProperty.call(row, "_errorColumns")) {
+          this.$delete(row, "_errorColumns");
+        }
+      }
+      this.applyMaterialImportValidationMeta(payload, title);
+    },
     showMaterialImportPreviewFromPayload(payload, title) {
-      const rows = (payload && payload.previewRows) || [];
+      const p = this.unwrapMaterialImportPayload(payload);
+      const localRows = (this.importPreview && this.importPreview.rows) || [];
+      // 新增导入：本地上传预览的列名/明细是唯一真相，校验后只回写结果
+      if (this.upload.mode !== "update" && localRows.length) {
+        if (Array.isArray(p.rowValidations)) {
+          this.applyMaterialImportCompactValidations(p, title);
+          return;
+        }
+        if (Array.isArray(p.previewRows) && p.previewRows.length) {
+          this.mergeLocalMaterialImportValidationFromPreviewRows(p, title);
+          return;
+        }
+        this.applyMaterialImportValidationMeta(p, title);
+        this.$modal.msgWarning("未收到逐行校验结果，请重新上传后再校验");
+        return;
+      }
+      if (p.previewMode === "compact" && Array.isArray(p.rowValidations)) {
+        this.applyMaterialImportCompactValidations(p, title);
+        return;
+      }
+      const rows = p.previewRows || [];
       // 预览只展示模板列；隐藏内部 ID / 解析字段（与 V2.1 模板无关）
       const hideCols = new Set([
         "单位ID",
@@ -2323,7 +2627,7 @@ export default {
       ];
       // 解析结果嵌在导入弹窗内展示，不再另开预览窗
       this.importPreview.visible = false;
-      const errors = (payload && payload.errors) || [];
+      const errors = (p.errors) || [];
       let errorCount = 0;
       rows.forEach((row) => {
         const r = row && row["数据校验结果"] != null ? String(row["数据校验结果"]) : "";
@@ -2336,15 +2640,42 @@ export default {
         errorCount += 1;
       });
       this.upload.validated = true;
-      this.upload.valid = !!payload && payload.valid === true;
-      this.upload.totalRows = payload && payload.totalRows != null ? payload.totalRows : rows.length;
+      this.upload.valid = !!p && p.valid === true;
+      this.upload.totalRows = p.totalRows != null ? p.totalRows : rows.length;
       this.upload.errorCount = errorCount;
       this.upload.errors = errors;
     },
+    getMaterialImportExportRows() {
+      const rows = (this.importPreview && this.importPreview.rows) || [];
+      const filter = (this.importPreview && this.importPreview.resultFilter) || "all";
+      if (filter === "pass") {
+        return rows.filter((row) => {
+          const s = String((row && row["数据校验结果"]) || "");
+          return s === "校验通过" || s.indexOf("校验通过") === 0 || s === "导入成功";
+        });
+      }
+      if (filter === "fail") {
+        return rows.filter((row) => {
+          const s = String((row && row["数据校验结果"]) || "");
+          if (!s || s.indexOf("空行") === 0 || s === "待校验" || s.indexOf("待校验") === 0) {
+            return false;
+          }
+          return !(s === "校验通过" || s.indexOf("校验通过") === 0 || s === "导入成功");
+        });
+      }
+      return rows;
+    },
     async exportMaterialImportPreview() {
       try {
-        const name = (this.upload.mode === "update" ? "material_update" : "material_add") + "_preview_" + new Date().getTime() + ".xlsx";
-        await exportPreviewRowsToXlsx(this.importPreview.rows, name);
+        const rows = this.getMaterialImportExportRows();
+        if (!rows.length) {
+          this.$modal.msgWarning("当前筛选条件下没有可导出的数据");
+          return;
+        }
+        const filter = (this.importPreview && this.importPreview.resultFilter) || "all";
+        const tag = filter === "pass" ? "_passed" : filter === "fail" ? "_failed" : "";
+        const name = (this.upload.mode === "update" ? "material_update" : "material_add") + "_preview" + tag + "_" + new Date().getTime() + ".xlsx";
+        await exportPreviewRowsToXlsx(rows, name);
         this.$modal.msgSuccess("已导出");
       } catch (e) {
         this.$modal.msgError(e.message || "导出失败");
@@ -2357,27 +2688,47 @@ export default {
         return;
       }
       this.upload.isUploading = true;
+      this.upload.validated = false;
+      this.upload.valid = false;
+      this.startMaterialImportValidateProgress();
       try {
         const isUpdate = this.upload.mode === "update";
         const res = isUpdate ? await validateMaterialImportUpdate(f) : await validateMaterialImportAdd(f);
-        const d = res.data || {};
+        const unwrap = typeof this.unwrapMaterialImportPayload === "function"
+          ? this.unwrapMaterialImportPayload
+          : (x) => (x && x.data && typeof x.data === "object" ? x.data : (x || {}));
+        const d = unwrap.call(this, res);
+        if (!d || (typeof d.valid !== "boolean" && !Array.isArray(d.rowValidations) && !Array.isArray(d.previewRows))) {
+          this.finishMaterialImportValidateProgress(false);
+          this.$modal.msgError("校验接口未返回有效结果，请刷新页面后重试");
+          return;
+        }
         this.showMaterialImportPreviewFromPayload(d, isUpdate ? "耗材档案更新导入 — 解析结果" : "耗材档案新增导入 — 解析结果");
         const missingFactories = (d.missingFactories || []).filter(Boolean);
         if (isUpdate && missingFactories.length && !(d.errors && d.errors.length)) {
+          this.finishMaterialImportValidateProgress(false);
           this.openMissingFactoryDialog(missingFactories);
           return;
         }
         if (!d.valid) {
+          this.finishMaterialImportValidateProgress(false);
           this.$modal.msgWarning("校验未通过，请在下方表格中查看红色问题行");
           return;
         }
+        this.finishMaterialImportValidateProgress(true);
         if (isUpdate && d.warnings && d.warnings.length) {
           await this.$alert("<div style='overflow:auto;max-height:60vh'>" + d.warnings.join("<br/>") + "</div>", "提示：更新导入不会变更产品档案编码", { dangerouslyUseHTMLString: true });
         }
         this.$modal.msgSuccess("校验已通过，请确认下方解析结果后点击「确认导入」");
       } catch (e) {
-        if (e !== "cancel" && e !== "close") {
-          /* request 已提示 */
+        this.finishMaterialImportValidateProgress(false);
+        if (e === "cancel" || e === "close") {
+          return;
+        }
+        // request 拦截器已弹过的带 responseData；本地异常必须提示，否则结果列会一直停在「待校验」
+        if (e && !e.responseData) {
+          const msg = (e && (e.message || e.msg)) || "校验解析失败，请刷新页面后重试";
+          this.$modal.msgError(String(msg));
         }
       } finally {
         this.upload.isUploading = false;
@@ -2391,6 +2742,21 @@ export default {
       }
       if (!this.upload.validated || !this.upload.valid) {
         this.$modal.msgWarning("请先完成校验解析且全部通过后再导入");
+        return;
+      }
+      const previewRows = (this.importPreview && this.importPreview.rows) || [];
+      const hasFail = previewRows.some((row) => {
+        const s = String((row && row["数据校验结果"]) || "");
+        if (!s || s.indexOf("空行") === 0) {
+          return false;
+        }
+        if (s === "待校验" || s.indexOf("待校验") === 0) {
+          return true;
+        }
+        return !(s === "校验通过" || s.indexOf("校验通过") === 0 || s === "导入成功");
+      });
+      if (hasFail || !previewRows.length) {
+        this.$modal.msgWarning("存在未通过或未校验的行，无法导入");
         return;
       }
       const tc = this.upload.totalRows != null ? this.upload.totalRows : 0;
@@ -3694,11 +4060,43 @@ export default {
 ::v-deep .local-modal-mask.material-import-mask .material-import-body{
   flex: 1;
   min-height: 0;
-  padding: 10px 12px 10px;
+  padding: 8px 12px 6px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+/* 导入弹窗：压缩底部分页留白；横向滚动条压过左侧固定列并下移 */
+::v-deep .local-modal-mask.material-import-mask .material-import-pagination{
+  flex-shrink: 0 !important;
+  padding: 4px 4px 0 !important;
+  min-height: 36px !important;
+  margin: 0 !important;
+  overflow: visible !important;
+}
+::v-deep .local-modal-mask.material-import-mask .material-import-pagination .el-pagination .el-pager li,
+::v-deep .local-modal-mask.material-import-mask .material-import-pagination .el-pagination .btn-prev,
+::v-deep .local-modal-mask.material-import-mask .material-import-pagination .el-pagination .btn-next{
+  min-width: 28px !important;
+  height: 28px !important;
+  line-height: 28px !important;
+  font-size: 13px !important;
+  font-weight: 400 !important;
+}
+::v-deep .local-modal-mask.material-import-mask .material-import-table-wrap .el-table__body-wrapper{
+  z-index: 3 !important;
+  padding-bottom: 12px !important;
+}
+::v-deep .local-modal-mask.material-import-mask .material-import-table-wrap .el-table__fixed,
+::v-deep .local-modal-mask.material-import-mask .material-import-table-wrap .el-table__fixed-right{
+  height: auto !important;
+  bottom: 22px !important;
+}
+::v-deep .local-modal-mask.material-import-mask .material-import-table-wrap .el-table td.is-center > .cell{
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
 }
 ::v-deep .local-modal-mask.material-import-mask .apply-modal-toolbar.list-toolbar{
   display: flex !important;
@@ -3723,6 +4121,21 @@ export default {
 }
 ::v-deep .local-modal-mask.material-import-mask .material-import-body{
   padding-top: 6px !important;
+  padding-bottom: 2px !important;
+}
+::v-deep .local-modal-mask.material-import-mask .material-import-table-wrap .el-table th > .cell{
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 36px !important;
+  line-height: 20px !important;
+}
+::v-deep .local-modal-mask.material-import-mask .material-import-table-wrap .el-table .caret-wrapper{
+  height: 34px !important;
+  width: 24px !important;
+  flex-shrink: 0;
+  vertical-align: middle !important;
+  margin-top: 0 !important;
 }
 ::v-deep .local-modal-mask.material-import-mask .apply-modal-detail-title{
   font-size: 14px;
