@@ -102,6 +102,11 @@
             <span>{{ formatMoney(scope.row[col.prop]) }}</span>
           </template>
         </el-table-column>
+        <el-table-column label="金额" align="center" header-align="center" prop="amount" min-width="120" show-overflow-tooltip resizable>
+          <template slot-scope="scope">
+            <span>{{ formatMoney(scope.row.amount) }}</span>
+          </template>
+        </el-table-column>
       </el-table>
     </div>
 
@@ -145,7 +150,7 @@ const MONTH_COLUMNS = [
   { prop: "month_12", label: "十二月" }
 ];
 
-const SUM_AMT_PROPS = MONTH_COLUMNS.map((c) => c.prop);
+const SUM_AMT_PROPS = MONTH_COLUMNS.map((c) => c.prop).concat(["amount"]);
 
 function currentYear() {
   return String(new Date().getFullYear());
@@ -259,12 +264,19 @@ export default {
       const out = {
         ...row,
         department_code: this.pick(row, ["department_code", "departmentCode"]),
-        department_name: this.pick(row, ["department_name", "departmentName"])
+        department_name: this.pick(row, ["department_name", "departmentName"]),
+        amount: this.pick(row, ["amount", "totalAmt", "total_amt"])
       };
       MONTH_COLUMNS.forEach((col) => {
         const n = col.prop.slice(-2);
         out[col.prop] = this.pick(row, [col.prop, "month" + n, "month" + String(Number(n))]);
       });
+      if (out.amount == null) {
+        out.amount = MONTH_COLUMNS.reduce((acc, col) => {
+          const n = Number(out[col.prop]);
+          return acc + (Number.isNaN(n) ? 0 : n);
+        }, 0);
+      }
       return out;
     },
     getList() {
@@ -371,6 +383,7 @@ export default {
         MONTH_COLUMNS.forEach((col) => {
           line[col.label] = this.moneyNumber(r[col.prop]);
         });
+        line["金额"] = this.moneyNumber(r.amount);
         return line;
       });
       const summaryRow = { 序号: "合计", 科室编码: "", 科室名称: "" };
@@ -380,6 +393,11 @@ export default {
           : this.sumRows(rows, col.prop);
         summaryRow[col.label] = this.moneyNumber(v);
       });
+      summaryRow["金额"] = this.moneyNumber(
+        useGrand && this.grandTotalSums && this.grandTotalSums.amount != null
+          ? this.grandTotalSums.amount
+          : this.sumRows(rows, "amount")
+      );
       const year = this.queryParams.year || currentYear();
       exportPreviewRowsToXlsx(previewRows, `dept_annual_consume_${year}_${new Date().getTime()}.xlsx`, {
         sheetName: "科室年度领用",
@@ -394,10 +412,11 @@ export default {
       }
       const year = this.queryParams.year || currentYear();
       const useGrand = !(this.selectedRows && this.selectedRows.length);
-      const head = ["序号", "科室编码", "科室名称"].concat(MONTH_COLUMNS.map((c) => c.label));
+      const head = ["序号", "科室编码", "科室名称"].concat(MONTH_COLUMNS.map((c) => c.label)).concat(["金额"]);
       const body = rows.map((r, idx) => {
         const cells = [String(idx + 1), r.department_code || "", r.department_name || ""]
-          .concat(MONTH_COLUMNS.map((col) => this.formatMoney(r[col.prop]) || ""));
+          .concat(MONTH_COLUMNS.map((col) => this.formatMoney(r[col.prop]) || ""))
+          .concat([this.formatMoney(r.amount) || ""]);
         return "<tr>" + cells.map((c, i) => {
           const cls = (i === 1 || i === 2) ? " class=\"left\"" : "";
           return "<td" + cls + ">" + escapeHtml(c) + "</td>";
@@ -408,7 +427,13 @@ export default {
           ? this.grandTotalSums[col.prop]
           : this.sumRows(rows, col.prop);
         return this.formatSummaryMoney(v);
-      }));
+      })).concat([
+        this.formatSummaryMoney(
+          useGrand && this.grandTotalSums && this.grandTotalSums.amount != null
+            ? this.grandTotalSums.amount
+            : this.sumRows(rows, "amount")
+        )
+      ]);
       const foot = "<tr>" + footCells.map((c) => "<td>" + escapeHtml(c) + "</td>").join("") + "</tr>";
       const html = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>科室年度领用</title><style>"
         + "body{font-family:Microsoft YaHei,sans-serif;font-size:12px;color:#222;margin:12px;}"
