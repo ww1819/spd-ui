@@ -16,13 +16,13 @@
       v-for="item in materialCategoryOptions"
       :key="item.materialCategoryId"
       :label="buildOptionLabel(item)"
-      :value="item.materialCategoryId"
+      :value="normalizeId(item.materialCategoryId)"
     />
   </el-select>
 </template>
 
 <script>
-import { listMaterialCategoryAll } from "@/api/foundation/materialCategory";
+import { listMaterialCategoryAll, getMaterialCategory } from "@/api/foundation/materialCategory";
 import { pinyin } from "pinyin-pro";
 
 export default {
@@ -54,19 +54,35 @@ export default {
     innerValue: {
       get() {
         if (this.multiple) {
-          return Array.isArray(this.value) ? this.value : [];
+          return (Array.isArray(this.value) ? this.value : []).map(v => this.normalizeId(v));
         }
-        return this.value;
+        return this.normalizeId(this.value);
       },
       set(v) {
         this.$emit("input", v);
       }
     }
   },
+  watch: {
+    value: {
+      handler() {
+        this.syncSelectedOptions();
+      },
+      immediate: true
+    }
+  },
   created() {
     this.getList();
   },
   methods: {
+    normalizeId(v) {
+      if (v == null || v === '') return v == null ? null : '';
+      // 材料类别多为 UUID 字符串，保持原样；纯数字再转 Number
+      if (typeof v === 'number') return v;
+      const s = String(v).trim();
+      if (/^\d+$/.test(s)) return Number(s);
+      return s;
+    },
     optionsWithSelectedOnly() {
       const all = this.allMaterialCategoryOptions || [];
       if (this.multiple) {
@@ -79,16 +95,63 @@ export default {
       const hit = all.find(item => String(item.materialCategoryId) === String(this.value));
       return hit ? [hit] : [];
     },
+    syncSelectedOptions() {
+      if (!this.allMaterialCategoryOptions.length) return;
+      this.materialCategoryOptions = this.optionsWithSelectedOnly();
+      this.ensureSelectedOption();
+    },
+    ensureSelectedOption() {
+      if (this.multiple) {
+        const ids = Array.isArray(this.value) ? this.value : [];
+        ids.forEach(id => this.ensureOneSelected(id));
+        return;
+      }
+      this.ensureOneSelected(this.value);
+    },
+    ensureOneSelected(id) {
+      if (id == null || id === '') return;
+      const exists = (this.materialCategoryOptions || []).some(
+        item => String(item.materialCategoryId) === String(id)
+      );
+      if (exists) return;
+      const hit = (this.allMaterialCategoryOptions || []).find(
+        item => String(item.materialCategoryId) === String(id)
+      );
+      if (hit) {
+        this.materialCategoryOptions = [hit, ...(this.materialCategoryOptions || [])];
+        return;
+      }
+      getMaterialCategory(id).then(response => {
+        const row = response && response.data ? response.data : response;
+        if (row && row.materialCategoryId != null) {
+          this.allMaterialCategoryOptions = [
+            row,
+            ...(this.allMaterialCategoryOptions || []).filter(
+              i => String(i.materialCategoryId) !== String(row.materialCategoryId)
+            )
+          ];
+          this.materialCategoryOptions = [
+            row,
+            ...(this.materialCategoryOptions || []).filter(
+              i => String(i.materialCategoryId) !== String(row.materialCategoryId)
+            )
+          ];
+        }
+      }).catch(() => {});
+    },
     getList() {
       listMaterialCategoryAll().then(response => {
-        const rows = response || [];
+        const rows = Array.isArray(response)
+          ? response
+          : (response && (response.rows || response.data)) || [];
         this.allMaterialCategoryOptions = rows;
-        this.materialCategoryOptions = this.optionsWithSelectedOnly();
+        this.syncSelectedOptions();
       });
     },
     filterMethod(query) {
       if (!query || !String(query).trim()) {
         this.materialCategoryOptions = this.optionsWithSelectedOnly();
+        this.ensureSelectedOption();
         return;
       }
       const q = query.trim().toUpperCase();
@@ -106,7 +169,7 @@ export default {
       const name = item.materialCategoryName || "";
       const pinyinCode = item.pinyinCode || "";
       const parts = [code, name, pinyinCode].filter(Boolean);
-      return parts.length ? parts.join(" / ") : "";
+      return parts.length ? parts.join(" / ") : (item.materialCategoryId || "");
     },
     getPinyinInitials(str) {
       try {

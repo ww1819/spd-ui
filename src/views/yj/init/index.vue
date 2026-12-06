@@ -1,40 +1,28 @@
 <template>
-  <div class="app-container list-page inventory-management">
+  <div class="app-container list-page inventory-management yj-init-page">
     <div class="form-fields-container list-query-panel">
       <el-form :inline="true" :model="searchForm" class="query-form" size="small">
-        <more-search-bar
-          ref="moreSearchBar"
-          v-model="moreSearchTypes"
-          :options="moreSearchOptions"
-          :storage-key="moreSearchStorageKey"
-          :default-types="builtInMoreSearchDefaults"
-          :auto-load="false"
-          @change="onMoreSearchTypesChange"
-          @search="onSearch"
-          @reset="resetQuery"
-        >
-          <div
-            v-for="t in moreSearchTypes"
-            :key="t"
-            class="more-search-dynamic-field more-search-field--select"
-          >
-            <div class="query-select-wrapper more-search-select-wrap">
-              <SelectWarehouse v-model="searchForm.warehouseId" />
+        <el-row :gutter="16" class="query-row-first">
+          <el-col :span="24" class="query-row-first-inner">
+            <div class="query-select-wrapper more-search-select-wrap apply-query-field">
+              <SelectWarehouse v-model="searchForm.warehouseId" placeholder="仓库" />
             </div>
-          </div>
-        </more-search-bar>
+            <el-input
+              v-model="hospitalName"
+              disabled
+              placeholder="正在加载组织机构医院…"
+              class="apply-query-input apply-query-field query-input-hospital"
+            />
+            <div class="query-actions">
+              <el-button type="primary" size="small" icon="el-icon-search" class="spd-btn spd-btn--primary" @click="onSearch">搜索</el-button>
+              <el-button size="small" icon="el-icon-refresh" class="spd-btn spd-btn--secondary" @click="resetQuery">重置</el-button>
+            </div>
+          </el-col>
+        </el-row>
 
         <el-row :gutter="16" class="query-row-second">
           <el-col :span="24" class="query-row-second-inner">
-            <el-form-item label="医院" class="query-item-inline">
-              <el-input
-                v-model="hospitalName"
-                disabled
-                placeholder="正在加载组织机构医院…"
-                class="query-input-hospital"
-              />
-            </el-form-item>
-            <el-form-item label="期间" class="query-item-inline query-item-date-range">
+            <el-form-item label="期间" class="query-item-inline query-item-date-range query-date-range-form-item">
               <el-date-picker
                 v-model="searchForm.period"
                 type="daterange"
@@ -42,7 +30,7 @@
                 start-placeholder="开始日期"
                 end-placeholder="结束日期"
                 value-format="yyyy-MM-dd"
-                class="query-date-picker"
+                class="query-date-picker apply-query-daterange"
               />
             </el-form-item>
           </el-col>
@@ -81,10 +69,6 @@ export default {
   data() {
     return {
       hospitalName: "",
-      moreSearchTypes: [],
-      moreSearchOptions: [
-        { label: '仓库', value: 'warehouse' }
-      ],
       searchForm: {
         warehouseId: null,
         period: []
@@ -133,17 +117,7 @@ export default {
       ]
     };
   },
-  computed: {
-    moreSearchStorageKey() {
-      return 'spd.yj.init.moreSearchTypes'
-    },
-    builtInMoreSearchDefaults() {
-      return this.moreSearchOptions.map(o => o.value)
-    }
-  },
   created() {
-    this.moreSearchTypes = this.loadMoreSearchDefaults();
-    this.onMoreSearchTypesChange();
     this.initPeriod();
     this.loadHospitalName();
   },
@@ -176,47 +150,16 @@ export default {
         });
     },
     onSearch() {
-      const searchForm = { ...this.searchForm };
-      this.applyMoreSearchToQueryParams(searchForm);
       console.log("查询功能触发", {
         hospitalName: this.hospitalName,
-        warehouseId: searchForm.warehouseId,
-        period: searchForm.period
+        warehouseId: this.searchForm.warehouseId,
+        period: this.searchForm.period
       });
     },
     resetQuery() {
       this.searchForm.warehouseId = null;
       this.initPeriod();
-      this.moreSearchTypes = this.loadMoreSearchDefaults();
-      this.onMoreSearchTypesChange();
       this.onSearch();
-    },
-    loadMoreSearchDefaults() {
-      const bar = this.$refs.moreSearchBar;
-      if (bar && typeof bar.loadDefaults === 'function') {
-        return bar.loadDefaults();
-      }
-      const fallback = this.builtInMoreSearchDefaults.slice();
-      try {
-        const raw = localStorage.getItem(this.moreSearchStorageKey);
-        if (!raw) return fallback;
-        const parsed = JSON.parse(raw);
-        if (!Array.isArray(parsed)) return fallback;
-        const allow = new Set(this.moreSearchOptions.map(o => o.value));
-        const cleaned = parsed.filter(v => allow.has(v));
-        return cleaned.length ? cleaned : fallback;
-      } catch (e) {
-        return fallback;
-      }
-    },
-    applyMoreSearchToQueryParams(target) {
-      const set = new Set(this.moreSearchTypes || []);
-      if (!set.has('warehouse')) {
-        target.warehouseId = null;
-      }
-    },
-    onMoreSearchTypesChange() {
-      this.applyMoreSearchToQueryParams(this.searchForm);
     },
     onInitialize() {
       console.log("初始化功能触发");
@@ -232,15 +175,72 @@ export default {
 </script>
 
 <style scoped>
-.inventory-management {
-  padding: 20px;
+.yj-init-page.inventory-management {
+  padding: 8px 14px;
 }
 
-.list-query-panel {
-  margin-top: -20px;
+.yj-init-page .list-query-panel {
+  margin-top: 0;
+  margin-bottom: 4px;
 }
 
-.query-input-hospital {
+.yj-init-page .list-query-panel .el-form .query-row-first {
+  margin-bottom: 10px;
+}
+
+.yj-init-page .list-query-panel .el-form .query-row-first-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.yj-init-page .list-query-panel .el-form .apply-query-field,
+.yj-init-page .list-query-panel .el-form .query-row-first-inner .apply-query-input {
+  width: 170px;
+  flex-shrink: 0;
+}
+
+.yj-init-page .list-query-panel .el-form .query-input-hospital {
   width: 240px;
+}
+
+.yj-init-page .list-query-panel .el-form .query-row-first-inner .more-search-select-wrap.apply-query-field > * {
+  width: 100%;
+}
+
+.yj-init-page .list-query-panel .el-form .query-row-first-inner .query-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.yj-init-page .list-query-panel .el-form .query-row-first-inner .query-actions .el-button + .el-button {
+  margin-left: 0;
+}
+
+.yj-init-page .list-query-panel .el-form .query-row-second {
+  margin-bottom: 0;
+}
+
+.yj-init-page .list-query-panel .el-form .query-row-second-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.yj-init-page .list-query-panel .el-form .query-row-second-inner .query-item-inline {
+  display: inline-flex !important;
+  width: auto !important;
+  margin-right: 0 !important;
+  margin-bottom: 0 !important;
+  flex: 0 0 auto;
+}
+
+.yj-init-page .list-query-panel .el-form .apply-query-daterange.el-date-editor {
+  width: 280px;
 }
 </style>

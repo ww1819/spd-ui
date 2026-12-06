@@ -16,13 +16,13 @@
       v-for="item in warehouseCategoryOptions"
       :key="item.warehouseCategoryId"
       :label="item.warehouseCategoryName"
-      :value="item.warehouseCategoryId"
+      :value="normalizeId(item.warehouseCategoryId)"
     />
   </el-select>
 </template>
 
 <script>
-import { listWarehouseCategoryAll } from "@/api/foundation/warehouseCategory";
+import { listWarehouseCategoryAll, getWarehouseCategory } from "@/api/foundation/warehouseCategory";
 import { pinyin } from "pinyin-pro";
 
 export default {
@@ -54,19 +54,34 @@ export default {
     innerValue: {
       get() {
         if (this.multiple) {
-          return Array.isArray(this.value) ? this.value : [];
+          return (Array.isArray(this.value) ? this.value : []).map(v => this.normalizeId(v));
         }
-        return this.value;
+        return this.normalizeId(this.value);
       },
       set(v) {
         this.$emit("input", v);
       }
     }
   },
+  watch: {
+    value: {
+      handler() {
+        this.syncSelectedOptions();
+      },
+      immediate: true
+    }
+  },
   created() {
     this.getList();
   },
   methods: {
+    normalizeId(v) {
+      if (v == null || v === '') return v == null ? null : '';
+      if (typeof v === 'number') return v;
+      const s = String(v).trim();
+      if (/^\d+$/.test(s)) return Number(s);
+      return s;
+    },
     optionsWithSelectedOnly() {
       const all = this.allWarehouseCategoryOptions || [];
       if (this.multiple) {
@@ -79,15 +94,62 @@ export default {
       const hit = all.find(item => String(item.warehouseCategoryId) === String(this.value));
       return hit ? [hit] : [];
     },
+    syncSelectedOptions() {
+      if (!this.allWarehouseCategoryOptions.length) return;
+      this.warehouseCategoryOptions = this.optionsWithSelectedOnly();
+      this.ensureSelectedOption();
+    },
+    ensureSelectedOption() {
+      if (this.multiple) {
+        const ids = Array.isArray(this.value) ? this.value : [];
+        ids.forEach(id => this.ensureOneSelected(id));
+        return;
+      }
+      this.ensureOneSelected(this.value);
+    },
+    ensureOneSelected(id) {
+      if (id == null || id === '') return;
+      const exists = (this.warehouseCategoryOptions || []).some(
+        item => String(item.warehouseCategoryId) === String(id)
+      );
+      if (exists) return;
+      const hit = (this.allWarehouseCategoryOptions || []).find(
+        item => String(item.warehouseCategoryId) === String(id)
+      );
+      if (hit) {
+        this.warehouseCategoryOptions = [hit, ...(this.warehouseCategoryOptions || [])];
+        return;
+      }
+      getWarehouseCategory(id).then(response => {
+        const row = response && response.data ? response.data : response;
+        if (row && row.warehouseCategoryId != null) {
+          this.allWarehouseCategoryOptions = [
+            row,
+            ...(this.allWarehouseCategoryOptions || []).filter(
+              i => String(i.warehouseCategoryId) !== String(row.warehouseCategoryId)
+            )
+          ];
+          this.warehouseCategoryOptions = [
+            row,
+            ...(this.warehouseCategoryOptions || []).filter(
+              i => String(i.warehouseCategoryId) !== String(row.warehouseCategoryId)
+            )
+          ];
+        }
+      }).catch(() => {});
+    },
     getList() {
       listWarehouseCategoryAll().then(response => {
-        this.allWarehouseCategoryOptions = response || [];
-        this.warehouseCategoryOptions = this.optionsWithSelectedOnly();
+        this.allWarehouseCategoryOptions = Array.isArray(response)
+          ? response
+          : (response && response.data) || [];
+        this.syncSelectedOptions();
       });
     },
     filterMethod(query) {
       if (!query || !String(query).trim()) {
         this.warehouseCategoryOptions = this.optionsWithSelectedOnly();
+        this.ensureSelectedOption();
         return;
       }
       const q = query.trim().toUpperCase();

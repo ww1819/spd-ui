@@ -2,107 +2,46 @@
   <div class="app-container list-page first-inventory-page yj-stmt-query">
     <div class="form-fields-container list-query-panel" v-show="showSearch">
       <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" class="query-form">
-        <div class="ctk-query-top-fields">
-          <div class="more-search-dynamic-field more-search-field--text">
-            <el-input
-              v-model="queryParams.supplierKeyword"
-              placeholder="供应商编码/名称/简码"
-              clearable
-              class="more-search-input more-search-input--dynamic"
-              @keyup.enter.native="handleQuery"
-            />
-          </div>
-          <div
-            v-for="t in moreSearchTypes"
-            :key="t"
-            class="more-search-dynamic-field"
-            :class="moreSearchFieldClass(t)"
-          >
-            <template v-if="t === 'warehouse'">
-              <div class="query-select-wrapper more-search-select-wrap">
-                <SelectWarehouse v-model="queryParams.warehouseId" :excludeWarehouseType="['高值', '设备']" clearable/>
-              </div>
-            </template>
-            <el-input
-              v-else-if="t === 'materialSpeciLike'"
-              v-model="queryParams.materialSpeciLike"
-              clearable
-              :placeholder="moreSearchPlaceholderFor(t)"
-              class="more-search-input more-search-input--dynamic"
-              @keyup.enter.native="handleQuery"
-            />
-            <el-input
-              v-else
-              v-model="queryParams.materialNameLike"
-              clearable
-              :placeholder="moreSearchPlaceholderFor(t)"
-              class="more-search-input more-search-input--dynamic"
-              @keyup.enter.native="handleQuery"
-            />
-          </div>
-        </div>
-        <more-search-bar
-          ref="moreSearchBar"
-          class="ctk-more-search-bar--hidden"
-          v-model="moreSearchTypes"
-          :options="moreSearchOptions"
-          :storage-key="moreSearchStorageKey"
-          :default-types="builtInMoreSearchDefaults"
-          :auto-load="false"
-          :show-picker="false"
-          :show-save="false"
-          :show-search-actions="false"
-          @change="onMoreSearchTypesChange"
-        />
-
-        <el-row :gutter="16" class="query-row-second">
-          <el-col :span="24" class="query-row-second-inner">
-            <el-form-item label="业务日期" class="query-item-inline query-item-date-range">
+        <el-row :gutter="16" class="query-row-first">
+          <el-col :span="24" class="query-row-first-inner">
+            <el-form-item label="日期" class="query-item-inline query-item-date-range query-date-range-form-item">
               <el-date-picker
                 v-model="queryParams.beginDate"
-                type="datetime"
-                value-format="yyyy-MM-dd HH:mm:ss"
-                placeholder="起始时间"
+                type="date"
+                value-format="yyyy-MM-dd"
+                format="yyyy-MM-dd"
+                placeholder="起始日期"
                 clearable
-                class="query-date-start"
-                default-time="00:00:00"
+                class="query-date-picker apply-query-date"
               />
               <span class="query-date-sep">至</span>
               <el-date-picker
                 v-model="queryParams.endDate"
-                type="datetime"
-                value-format="yyyy-MM-dd HH:mm:ss"
-                placeholder="截止时间"
+                type="date"
+                value-format="yyyy-MM-dd"
+                format="yyyy-MM-dd"
+                placeholder="截止日期"
                 clearable
-                class="query-date-end"
-                default-time="23:59:59"
+                class="query-date-picker apply-query-date"
               />
             </el-form-item>
-            <el-form-item label="显示列" class="query-item-inline column-opts">
-              <el-checkbox v-model="columnOpts.showUnitPrice" @change="onColumnOptChange('showUnitPrice')">单价</el-checkbox>
-              <el-checkbox v-model="columnOpts.showBatchNumber" @change="onColumnOptChange('showBatchNumber')">批号</el-checkbox>
-              <el-checkbox v-model="columnOpts.showExpiry" @change="onColumnOptChange('showExpiry')">效期</el-checkbox>
-              <el-checkbox v-model="columnOpts.showBatchNo" @change="onColumnOptChange('showBatchNo')">批次</el-checkbox>
-            </el-form-item>
-            <el-form-item v-if="columnOpts.showBatchNumber" label="批号" prop="batchNumberKeyword" class="query-item-inline">
-              <el-input
-                v-model="queryParams.batchNumberKeyword"
+            <div class="query-select-wrapper more-search-select-wrap apply-query-field">
+              <SelectDepartment
+                v-model="queryParams.departmentId"
+                :finance-pick-mode="true"
                 clearable
-                placeholder="批号模糊"
-                class="more-search-input"
-                @keyup.enter.native="handleQuery"
+                field-placeholder="科室"
               />
-            </el-form-item>
-            <el-form-item v-if="columnOpts.showBatchNo" label="批次" prop="batchNo" class="query-item-inline">
-              <el-input
-                v-model="queryParams.batchNo"
+            </div>
+            <div class="query-select-wrapper more-search-select-wrap apply-query-field">
+              <SelectWarehouse
+                v-model="queryParams.warehouseId"
+                :excludeWarehouseType="['高值', '设备']"
                 clearable
-                placeholder="批次模糊"
-                class="more-search-input"
-                @keyup.enter.native="handleQuery"
+                placeholder="仓库"
               />
-            </el-form-item>
-            <div class="ctk-query-actions query-actions">
+            </div>
+            <div class="query-actions">
               <el-button type="primary" size="small" icon="el-icon-search" class="spd-btn spd-btn--primary" @click="handleQuery">搜索</el-button>
               <el-button size="small" icon="el-icon-refresh" class="spd-btn spd-btn--secondary" @click="resetQuery">重置</el-button>
             </div>
@@ -113,49 +52,9 @@
 
     <el-row :gutter="0" class="list-toolbar ctk-list-toolbar">
       <div class="list-toolbar-left">
-        <el-button
-          type="warning"
-          size="small"
-          icon="el-icon-download"
-          class="spd-btn"
-          @click="handleExport"
-        >导出</el-button>
+        <el-button type="warning" size="small" icon="el-icon-download" class="spd-btn" @click="handleExport">导出</el-button>
       </div>
       <div class="list-toolbar-right">
-        <div
-          class="toolbar-more-search"
-          @mouseenter="onToolbarMoreEnter"
-          @mouseleave="onToolbarMoreLeave"
-        >
-          <span class="more-search-label">更多检索</span>
-          <el-select
-            ref="toolbarMoreSelect"
-            v-model="moreSearchTypes"
-            multiple
-            collapse-tags
-            filterable
-            size="small"
-            :popper-append-to-body="false"
-            placeholder="选择检索条件（可多选）"
-            class="more-search-type"
-            @change="onMoreSearchTypesChange"
-            @visible-change="onToolbarMoreVisibleChange"
-          >
-            <el-option
-              v-for="opt in moreSearchOptions"
-              :key="opt.value"
-              :label="opt.label"
-              :value="opt.value"
-            />
-          </el-select>
-        </div>
-        <el-button
-          type="success"
-          size="small"
-          icon="el-icon-check"
-          class="spd-btn"
-          @click="saveMoreSearchDefaults"
-        >保存查询条件</el-button>
         <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
       </div>
     </el-row>
@@ -165,139 +64,58 @@
         ref="reportTable"
         class="yj-stmt-main-table"
         v-loading="loading"
-        :data="displayList"
+        :data="inventoryList"
         :height="tableHeight"
+        show-summary
+        :summary-method="getTotalSummaries"
+        :row-class-name="tableRowClassName"
         border
         stripe
-        :row-class-name="tableRowClassName"
+        @selection-change="handleSelectionChange"
       >
-        <el-table-column type="index" label="序号" width="70" align="center" header-align="center" class-name="col-serial-center" show-overflow-tooltip resizable>
+        <el-table-column
+          type="selection"
+          width="48"
+          align="center"
+          header-align="center"
+          class-name="yj-select-col col-serial-center"
+          :selectable="rowSelectable"
+        />
+        <el-table-column
+          label="序号"
+          width="48"
+          align="center"
+          header-align="center"
+          class-name="yj-index-col col-serial-center"
+          show-overflow-tooltip
+        >
           <template slot-scope="scope">
-            <span v-if="scope.row._summaryType" class="col-serial-center-text">{{ scope.row._summaryType === 'subtotal' ? '小计' : '合计' }}</span>
-            <span v-else class="col-serial-center-text">{{ (queryParams.pageNum - 1) * queryParams.pageSize + scope.$index + 1 }}</span>
+            <span class="col-serial-center-text">{{ (queryParams.pageNum - 1) * queryParams.pageSize + scope.$index + 1 }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="仓库编码" align="left" header-align="center" prop="warehouse_code" width="120" show-overflow-tooltip resizable class-name="ctk-col-left"/>
-        <el-table-column label="仓库名称" align="left" header-align="center" prop="warehouse_name" width="140" show-overflow-tooltip resizable class-name="ctk-col-left"/>
-        <el-table-column label="产品编码" align="left" header-align="center" prop="material_code" width="140" show-overflow-tooltip resizable sortable :sort-method="sortByMaterialCode" class-name="ctk-col-left"/>
-        <el-table-column label="产品名称" align="left" header-align="center" prop="material_name" min-width="160" show-overflow-tooltip resizable sortable :sort-method="sortByMaterialName" class-name="ctk-col-left"/>
-        <el-table-column label="规格" align="left" header-align="center" prop="speci" width="120" show-overflow-tooltip resizable class-name="ctk-col-left"/>
-        <el-table-column label="型号" align="left" header-align="center" prop="model" width="120" show-overflow-tooltip resizable class-name="ctk-col-left"/>
-        <el-table-column label="单位" align="left" header-align="center" prop="unit_name" width="80" show-overflow-tooltip resizable class-name="ctk-col-left"/>
-        <el-table-column v-if="columnOpts.showUnitPrice" label="单价" align="center" prop="unit_price" width="100" show-overflow-tooltip resizable>
+        <el-table-column label="科室编码" align="left" header-align="center" prop="department_code" min-width="130" show-overflow-tooltip resizable>
           <template slot-scope="scope">
-            <span v-if="scope.row._summaryType">-</span>
-            <span v-else>{{ scope.row.unit_price | formatCurrency }}</span>
+            <span :class="{ 'yj-subtotal-label': scope.row._isSubtotal }">{{ scope.row._isSubtotal ? '小计' : (scope.row.department_code || '') }}</span>
           </template>
         </el-table-column>
-        <el-table-column v-if="columnOpts.showBatchNumber" label="批号" align="left" header-align="center" prop="batch_number" width="140" show-overflow-tooltip resizable class-name="ctk-col-left">
+        <el-table-column label="科室名称" align="left" header-align="center" prop="department_name" min-width="180" show-overflow-tooltip resizable>
           <template slot-scope="scope">
-            <span v-if="scope.row._summaryType">-</span>
-            <span v-else>{{ scope.row.batch_number || '-' }}</span>
+            <span>{{ scope.row._isSubtotal ? '' : (scope.row.department_name || '') }}</span>
           </template>
         </el-table-column>
-        <el-table-column v-if="columnOpts.showExpiry" label="效期" align="left" header-align="center" prop="expiry_date" width="120" show-overflow-tooltip resizable class-name="ctk-col-left">
+        <el-table-column label="库房分类" align="left" header-align="center" prop="warehouse_category_name" min-width="160" show-overflow-tooltip resizable>
           <template slot-scope="scope">
-            <span v-if="scope.row._summaryType">-</span>
-            <span v-else>{{ scope.row.expiry_date || '-' }}</span>
+            <span>{{ scope.row._isSubtotal ? '' : (scope.row.warehouse_category_name || '') }}</span>
           </template>
         </el-table-column>
-        <el-table-column v-if="columnOpts.showBatchNo" label="批次" align="left" header-align="center" prop="batch_no" width="180" show-overflow-tooltip resizable class-name="ctk-col-left">
+        <el-table-column label="数量" align="center" prop="qty" min-width="120" show-overflow-tooltip resizable>
           <template slot-scope="scope">
-            <span v-if="scope.row._summaryType">-</span>
-            <span v-else>{{ scope.row.batch_no || '-' }}</span>
+            <span :class="{ 'yj-subtotal-label': scope.row._isSubtotal }">{{ formatQty(scope.row.qty) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="供应商编码" align="left" header-align="center" prop="supplier_code" width="120" show-overflow-tooltip resizable class-name="ctk-col-left"/>
-        <el-table-column label="供应商名称" align="left" header-align="center" prop="supplier_name" width="160" show-overflow-tooltip resizable class-name="ctk-col-left"/>
-        <el-table-column label="期初数量" align="center" prop="qc_qty" width="110" show-overflow-tooltip resizable>
+        <el-table-column label="金额" align="center" prop="amount" min-width="140" show-overflow-tooltip resizable>
           <template slot-scope="scope">
-            <span>{{ scope.row.qc_qty | formatCurrency }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="期初金额" align="center" prop="qc_amt" width="110" show-overflow-tooltip resizable>
-          <template slot-scope="scope">
-            <span>{{ scope.row.qc_amt | formatCurrency }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="期初导入数量(+)" align="center" prop="qc_import_qty" width="130" show-overflow-tooltip resizable>
-          <template slot-scope="scope">
-            <span>{{ scope.row.qc_import_qty | formatCurrency }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="期初导入金额(+)" align="center" prop="qc_import_amt" width="130" show-overflow-tooltip resizable>
-          <template slot-scope="scope">
-            <span>{{ scope.row.qc_import_amt | formatCurrency }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="入库数量(+)" align="center" prop="rk_qty" width="110" show-overflow-tooltip resizable>
-          <template slot-scope="scope">
-            <span>{{ scope.row.rk_qty | formatCurrency }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="入库金额(+)" align="center" prop="rk_amt" width="110" show-overflow-tooltip resizable>
-          <template slot-scope="scope">
-            <span>{{ scope.row.rk_amt | formatCurrency }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="出库数量(-)" align="center" prop="ck_qty" width="110" show-overflow-tooltip resizable>
-          <template slot-scope="scope">
-            <span>{{ scope.row.ck_qty | formatCurrency }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="出库金额(-)" align="center" prop="ck_amt" width="110" show-overflow-tooltip resizable>
-          <template slot-scope="scope">
-            <span>{{ scope.row.ck_amt | formatCurrency }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="调入数量(+)" align="center" prop="dbr_qty" width="110" show-overflow-tooltip resizable>
-          <template slot-scope="scope">
-            <span>{{ scope.row.dbr_qty | formatCurrency }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="调入金额(+)" align="center" prop="dbr_amt" width="110" show-overflow-tooltip resizable>
-          <template slot-scope="scope">
-            <span>{{ scope.row.dbr_amt | formatCurrency }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="调出数量(-)" align="center" prop="dbc_qty" width="110" show-overflow-tooltip resizable>
-          <template slot-scope="scope">
-            <span>{{ scope.row.dbc_qty | formatCurrency }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="调出金额(-)" align="center" prop="dbc_amt" width="110" show-overflow-tooltip resizable>
-          <template slot-scope="scope">
-            <span>{{ scope.row.dbc_amt | formatCurrency }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="盘点数量(+)" align="center" prop="pd_qty" width="110" show-overflow-tooltip resizable>
-          <template slot-scope="scope">
-            <span>{{ scope.row.pd_qty | formatCurrency }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="盘点金额(+)" align="center" prop="pd_amt" width="110" show-overflow-tooltip resizable>
-          <template slot-scope="scope">
-            <span>{{ scope.row.pd_amt | formatCurrency }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="报损数量(-)" align="center" prop="bs_qty" width="110" show-overflow-tooltip resizable>
-          <template slot-scope="scope">
-            <span>{{ scope.row.bs_qty | formatCurrency }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="报损金额(-)" align="center" prop="bs_amt" width="110" show-overflow-tooltip resizable>
-          <template slot-scope="scope">
-            <span>{{ scope.row.bs_amt | formatCurrency }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="结存数量" align="center" prop="jc_qty" width="110" show-overflow-tooltip resizable>
-          <template slot-scope="scope">
-            <span>{{ scope.row.jc_qty | formatCurrency }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="结存金额" align="center" prop="jc_amt" width="110" show-overflow-tooltip resizable>
-          <template slot-scope="scope">
-            <span>{{ scope.row.jc_amt | formatCurrency }}</span>
+            <span :class="{ 'yj-subtotal-label': scope.row._isSubtotal }">{{ formatMoney(scope.row.amount) }}</span>
           </template>
         </el-table-column>
       </el-table>
@@ -322,105 +140,55 @@
 </template>
 
 <script>
+import { deptConsumeByCategory } from "@/api/yj/init";
 import SelectWarehouse from "@/components/SelectModel/SelectWarehouse";
+import SelectDepartment from "@/components/SelectModel/SelectDepartment";
 import RightToolbar from "@/components/RightToolbar";
-import { selectWarehousePsiReportByMaterial } from "@/api/warehouse/warehousePsiReport";
+import { exportPreviewRowsToXlsx } from "@/utils/importPreviewExport";
 
-const PSI_SUM_FIELDS = [
-  'qc_qty', 'qc_amt', 'qc_import_qty', 'qc_import_amt',
-  'rk_qty', 'rk_amt', 'ck_qty', 'ck_amt',
-  'dbr_qty', 'dbr_amt', 'dbc_qty', 'dbc_amt',
-  'pd_qty', 'pd_amt', 'bs_qty', 'bs_amt', 'jc_qty', 'jc_amt'
-]
+const SUM_QTY_PROPS = ["qty"];
+const SUM_AMT_PROPS = ["amount"];
 
 export default {
   name: "WarehousePsiReportByMaterial",
-  components: { SelectWarehouse, RightToolbar },
+  components: { SelectWarehouse, SelectDepartment, RightToolbar },
   data() {
     return {
-      loading: false, // A2：延后拉数前勿卡住转圈
+      loading: false,
       showSearch: true,
-      moreSearchTypes: [],
-      toolbarMoreHover: false,
-      toolbarMoreCloseTimer: null,
       tableHeight: 400,
-      moreSearchOptions: [
-        { label: "仓库", value: "warehouse" },
-        { label: "耗材", value: "materialNameLike" },
-        { label: "规格", value: "materialSpeciLike" }
-      ],
       total: 0,
       inventoryList: [],
+      selectedRows: [],
       grandTotalSums: {},
-      columnOpts: {
-        showUnitPrice: false,
-        showBatchNumber: false,
-        showExpiry: false,
-        showBatchNo: false
-      },
       queryParams: {
         pageNum: 1,
         pageSize: 10,
         warehouseId: null,
-        materialNameLike: null,
-        materialSpeciLike: null,
-        supplierKeyword: null,
-        batchNumberKeyword: null,
-        batchNo: null,
+        departmentId: null,
         beginDate: this.getStatDate(),
-        endDate: this.getEndDate(),
-        params: {
-          showUnitPrice: '0',
-          showBatchNumber: '0',
-          showExpiry: '0',
-          showBatchNo: '0'
-        }
+        endDate: this.getEndDate()
       }
     };
-  },
-  computed: {
-    moreSearchStorageKey() {
-      return "spd.yj.statement.warehousePsiByMaterial.moreSearchTypes";
-    },
-    builtInMoreSearchDefaults() {
-      return [];
-    },
-    displayList() {
-      if (!this.inventoryList || !this.inventoryList.length) {
-        return []
-      }
-      return [
-        ...this.inventoryList,
-        this.buildSummaryRow('subtotal', '小计', this.sumRows(this.inventoryList)),
-        this.buildSummaryRow('total', '合计', this.grandTotalSums)
-      ]
-    }
   },
   watch: {
     showSearch() {
       this.$nextTick(() => this.updateTableHeight());
     }
   },
-  created() {
-    this.moreSearchTypes = this.loadMoreSearchDefaults();
-    this.onMoreSearchTypesChange();
-  },
   mounted() {
     this.$nextTick(() => {
       this.updateTableHeight();
       setTimeout(() => this.updateTableHeight(), 80);
-      requestAnimationFrame(() => {
-        this.getList();
-      });
+      requestAnimationFrame(() => this.getList());
     });
-    window.addEventListener('resize', this.updateTableHeight);
+    window.addEventListener("resize", this.updateTableHeight);
   },
   activated() {
     this.$nextTick(() => this.updateTableHeight());
   },
   beforeDestroy() {
-    window.removeEventListener('resize', this.updateTableHeight);
-    this.clearToolbarMoreCloseTimer();
+    window.removeEventListener("resize", this.updateTableHeight);
   },
   methods: {
     updateTableHeight() {
@@ -438,233 +206,175 @@ export default {
         }
       });
     },
-    handleSizeChange(val) {
-      this.queryParams.pageSize = val;
-      this.getList();
-    },
-    handleCurrentChange(val) {
-      this.queryParams.pageNum = val;
-      this.getList();
-    },
-    saveMoreSearchDefaults() {
-      const bar = this.$refs.moreSearchBar;
-      if (bar && typeof bar.saveDefaults === 'function') {
-        bar.saveDefaults();
+    formatQty(val) {
+      if (val === null || val === undefined || val === "") {
+        return "0";
       }
-    },
-    clearToolbarMoreCloseTimer() {
-      if (this.toolbarMoreCloseTimer) {
-        clearTimeout(this.toolbarMoreCloseTimer);
-        this.toolbarMoreCloseTimer = null;
+      const n = Number(val);
+      if (Number.isNaN(n)) {
+        return "0";
       }
+      return String(n);
     },
-    setToolbarMoreVisible(visible) {
-      const sel = this.$refs.toolbarMoreSelect;
-      if (!sel) return;
-      if (sel.visible === visible) return;
-      sel.visible = visible;
-      if (!visible && typeof sel.blur === 'function') {
-        sel.blur();
+    formatMoney(val) {
+      if (val === null || val === undefined || val === "") {
+        return "0.00";
       }
-    },
-    onToolbarMoreEnter() {
-      this.toolbarMoreHover = true;
-      this.clearToolbarMoreCloseTimer();
-      this.setToolbarMoreVisible(true);
-    },
-    onToolbarMoreLeave() {
-      this.toolbarMoreHover = false;
-      this.clearToolbarMoreCloseTimer();
-      this.toolbarMoreCloseTimer = setTimeout(() => {
-        if (!this.toolbarMoreHover) {
-          this.setToolbarMoreVisible(false);
-        }
-      }, 120);
-    },
-    onToolbarMoreVisibleChange(visible) {
-      if (!visible) {
-        this.toolbarMoreHover = false;
+      const n = Number(val);
+      if (Number.isNaN(n)) {
+        return "0.00";
       }
+      return n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
     },
-    moreSearchPlaceholderFor(t) {
-      const map = {
-        materialNameLike: "编码/名称/简码",
-        materialSpeciLike: "规格模糊"
-      };
-      return map[t] || "请输入";
+    toDayStart(dateStr) {
+      if (!dateStr) return null;
+      const s = String(dateStr).trim();
+      if (!s) return null;
+      return s.length === 10 ? `${s} 00:00:00` : s;
     },
-    sortByStr(a, b, getVal) {
-      const va = (getVal(a) || '').toString().trim();
-      const vb = (getVal(b) || '').toString().trim();
-      return va.localeCompare(vb, 'zh-CN');
-    },
-    sortSummaryOrder(a, b) {
-      const sa = a && a._summaryType;
-      const sb = b && b._summaryType;
-      if (sa && sb) {
-        if (sa === 'subtotal' && sb === 'total') return -1;
-        if (sa === 'total' && sb === 'subtotal') return 1;
-        return 0;
-      }
-      if (sa) return 1;
-      if (sb) return -1;
-      return null;
-    },
-    sortByMaterialCode(a, b) {
-      const order = this.sortSummaryOrder(a, b);
-      if (order !== null) return order;
-      return this.sortByStr(a, b, r => r.material_code || '');
-    },
-    sortByMaterialName(a, b) {
-      const order = this.sortSummaryOrder(a, b);
-      if (order !== null) return order;
-      return this.sortByStr(a, b, r => r.material_name || '');
-    },
-    flag(v) {
-      return v ? '1' : '0'
-    },
-    syncShowFlagsToParams() {
-      if (!this.queryParams.params) {
-        this.$set(this.queryParams, 'params', {})
-      }
-      const p = this.queryParams.params
-      p.showUnitPrice = this.flag(this.columnOpts.showUnitPrice)
-      p.showBatchNumber = this.flag(this.columnOpts.showBatchNumber)
-      p.showExpiry = this.flag(this.columnOpts.showExpiry)
-      p.showBatchNo = this.flag(this.columnOpts.showBatchNo)
-    },
-    onColumnOptChange(key) {
-      if (key === 'showBatchNumber' && !this.columnOpts.showBatchNumber) {
-        this.queryParams.batchNumberKeyword = null
-      }
-      if (key === 'showBatchNo' && !this.columnOpts.showBatchNo) {
-        this.queryParams.batchNo = null
-      }
-      this.handleQuery()
-    },
-    sumRows(rows) {
-      const sums = {}
-      PSI_SUM_FIELDS.forEach((k) => { sums[k] = 0 })
-      ;(rows || []).forEach((row) => {
-        PSI_SUM_FIELDS.forEach((k) => {
-          const n = Number(row[k])
-          sums[k] += Number.isFinite(n) ? n : 0
-        })
-      })
-      return sums
-    },
-    buildSummaryRow(type, label, sums) {
-      const row = {
-        _summaryType: type,
-        warehouse_code: '',
-        warehouse_name: label,
-        material_code: '',
-        material_name: '',
-        speci: '',
-        model: '',
-        unit_name: '',
-        unit_price: '',
-        batch_number: '',
-        expiry_date: '',
-        batch_no: '',
-        supplier_code: '',
-        supplier_name: ''
-      }
-      PSI_SUM_FIELDS.forEach((k) => {
-        const n = Number(sums && sums[k])
-        row[k] = Number.isFinite(n) ? n : 0
-      })
-      return row
-    },
-    tableRowClassName({ row }) {
-      if (row && row._summaryType === 'subtotal') return 'psi-summary-subtotal'
-      if (row && row._summaryType === 'total') return 'psi-summary-total'
-      return ''
-    },
-    getList() {
-      this.loading = true;
-      this.syncShowFlagsToParams();
-      const src = { ...this.queryParams };
-      this.applyMoreSearchToQueryParams(src);
-      const queryParams = {
-        pageNum: src.pageNum,
-        pageSize: src.pageSize,
-        warehouseId: src.warehouseId,
-        materialNameLike: src.materialNameLike || undefined,
-        materialSpeciLike: src.materialSpeciLike || undefined,
-        supplierKeyword: src.supplierKeyword || undefined,
-        beginDate: src.beginDate || undefined,
-        endDate: src.endDate || undefined,
-        showUnitPrice: this.flag(this.columnOpts.showUnitPrice),
-        showBatchNumber: this.flag(this.columnOpts.showBatchNumber),
-        showExpiry: this.flag(this.columnOpts.showExpiry),
-        showBatchNo: this.flag(this.columnOpts.showBatchNo),
-        params: {
-          showUnitPrice: this.flag(this.columnOpts.showUnitPrice),
-          showBatchNumber: this.flag(this.columnOpts.showBatchNumber),
-          showExpiry: this.flag(this.columnOpts.showExpiry),
-          showBatchNo: this.flag(this.columnOpts.showBatchNo)
-        }
-      };
-      if (queryParams.beginDate && String(queryParams.beginDate).length === 10) {
-        queryParams.beginDate = queryParams.beginDate + ' 00:00:00';
-      }
-      if (queryParams.endDate && String(queryParams.endDate).length === 10) {
-        queryParams.endDate = queryParams.endDate + ' 23:59:59';
-      }
-      if (this.columnOpts.showBatchNumber && this.queryParams.batchNumberKeyword) {
-        queryParams.batchNumberKeyword = this.queryParams.batchNumberKeyword;
-      }
-      if (this.columnOpts.showBatchNo && this.queryParams.batchNo) {
-        queryParams.batchNo = this.queryParams.batchNo;
-      }
-      selectWarehousePsiReportByMaterial(queryParams).then(response => {
-        const rows = (response && (response.rows || response.data)) || [];
-        this.inventoryList = (Array.isArray(rows) ? rows : []).map((row) => this.normalizePsiRow(row));
-        this.total = (response && response.total) != null ? response.total : this.inventoryList.length;
-        const params = response && response.totalInfo && response.totalInfo.params
-        this.grandTotalSums = (params && params.psiSums) || this.sumRows(this.inventoryList)
-        this.loading = false;
-        this.$nextTick(() => this.updateTableHeight());
-      }).catch(() => {
-        this.inventoryList = [];
-        this.grandTotalSums = {};
-        this.total = 0;
-        this.loading = false;
-        this.$nextTick(() => this.updateTableHeight());
-      });
-    },
-    normalizePsiRow(row) {
-      if (!row || typeof row !== 'object') return row
-      const pick = (...keys) => {
-        for (const k of keys) {
-          if (row[k] !== undefined && row[k] !== null && row[k] !== '') return row[k]
-        }
-        return null
-      }
-      return {
-        ...row,
-        unit_price: pick('unit_price', 'unitPrice', 'UNIT_PRICE'),
-        batch_number: pick('batch_number', 'batchNumber', 'BATCH_NUMBER'),
-        expiry_date: pick('expiry_date', 'expiryDate', 'EXPIRY_DATE'),
-        batch_no: pick('batch_no', 'batchNo', 'BATCH_NO')
-      }
+    toDayEnd(dateStr) {
+      if (!dateStr) return null;
+      const s = String(dateStr).trim();
+      if (!s) return null;
+      return s.length === 10 ? `${s} 23:59:59` : s;
     },
     getStatDate() {
-      const myDate = new Date();
-      myDate.setDate(myDate.getDate() - 5);
-      return this.formatDate(myDate) + " 00:00:00";
+      const d = new Date();
+      d.setDate(1);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
     },
     getEndDate() {
-      return this.formatDate(new Date()) + " 23:59:59";
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const last = new Date(y, d.getMonth() + 1, 0).getDate();
+      return `${y}-${m}-${String(last).padStart(2, "0")}`;
     },
-    formatDate(myDate) {
-      const year = myDate.getFullYear();
-      let month = myDate.getMonth() + 1;
-      month = month < 10 ? "0" + month : month;
-      let day = myDate.getDate();
-      day = day < 10 ? "0" + day : day;
-      return year + "-" + month + "-" + day;
+    buildQuery() {
+      return {
+        pageNum: this.queryParams.pageNum,
+        pageSize: this.queryParams.pageSize,
+        beginDate: this.toDayStart(this.queryParams.beginDate),
+        endDate: this.toDayEnd(this.queryParams.endDate),
+        warehouseId: this.queryParams.warehouseId || undefined,
+        departmentId: this.queryParams.departmentId || undefined
+      };
+    },
+    normalizeRow(row) {
+      if (!row || typeof row !== "object") return row;
+      const pick = (keys) => {
+        for (let i = 0; i < keys.length; i++) {
+          const k = keys[i];
+          if (row[k] !== undefined && row[k] !== null) return row[k];
+        }
+        return null;
+      };
+      return {
+        ...row,
+        department_id: pick(["department_id", "departmentId"]),
+        department_code: pick(["department_code", "departmentCode"]),
+        department_name: pick(["department_name", "departmentName"]),
+        warehouse_category_name: pick(["warehouse_category_name", "warehouseCategoryName", "wCategoryName"]),
+        qty: pick(["qty", "quantity", "totalQty"]),
+        amount: pick(["amount", "amt", "totalAmt"]),
+        _isSubtotal: false
+      };
+    },
+    departmentGroupKey(row) {
+      if (!row) return "";
+      if (row.department_id !== undefined && row.department_id !== null && row.department_id !== "") {
+        return `id:${row.department_id}`;
+      }
+      return `code:${row.department_code || ""}|name:${row.department_name || ""}`;
+    },
+    toNum(val) {
+      const n = Number(val);
+      return Number.isNaN(n) ? 0 : n;
+    },
+    /** 相同科室相邻放一起；每个科室组后插入小计（含仅一条） */
+    buildRowsWithSubtotal(rows) {
+      const list = Array.isArray(rows) ? rows.slice() : [];
+      list.sort((a, b) => {
+        const codeA = String(a.department_code || "");
+        const codeB = String(b.department_code || "");
+        if (codeA !== codeB) return codeA.localeCompare(codeB, "zh-CN");
+        const nameA = String(a.department_name || "");
+        const nameB = String(b.department_name || "");
+        if (nameA !== nameB) return nameA.localeCompare(nameB, "zh-CN");
+        const catA = String(a.warehouse_category_name || "");
+        const catB = String(b.warehouse_category_name || "");
+        return catA.localeCompare(catB, "zh-CN");
+      });
+      const result = [];
+      let i = 0;
+      while (i < list.length) {
+        const key = this.departmentGroupKey(list[i]);
+        let j = i + 1;
+        while (j < list.length && this.departmentGroupKey(list[j]) === key) {
+          j += 1;
+        }
+        const group = list.slice(i, j);
+        result.push(...group);
+        let qtySum = 0;
+        let amtSum = 0;
+        group.forEach((r) => {
+          qtySum += this.toNum(r.qty);
+          amtSum += this.toNum(r.amount);
+        });
+        result.push({
+          _isSubtotal: true,
+          department_id: group[0].department_id,
+          department_code: "小计",
+          department_name: "",
+          warehouse_category_name: "",
+          qty: qtySum,
+          amount: amtSum
+        });
+        i = j;
+      }
+      return result;
+    },
+    rowSelectable(row) {
+      return !(row && row._isSubtotal);
+    },
+    tableRowClassName({ row }) {
+      return row && row._isSubtotal ? "yj-subtotal-row" : "";
+    },
+    getList() {
+      if (!this.queryParams.beginDate || !this.queryParams.endDate) {
+        this.$modal && this.$modal.msgWarning
+          ? this.$modal.msgWarning("请选择日期")
+          : this.$message.warning("请选择日期");
+        return;
+      }
+      this.loading = true;
+      deptConsumeByCategory(this.buildQuery())
+        .then((response) => {
+          const rows = (response && response.rows) || [];
+          const normalized = (rows || []).map((r) => this.normalizeRow(r));
+          this.inventoryList = this.buildRowsWithSubtotal(normalized);
+          this.total = response.total || 0;
+          const psiSums =
+            (response &&
+              response.totalInfo &&
+              response.totalInfo.params &&
+              response.totalInfo.params.psiSums) ||
+            {};
+          this.grandTotalSums = psiSums || {};
+          this.loading = false;
+          this.$nextTick(() => this.updateTableHeight());
+        })
+        .catch((error) => {
+          console.error("查询科室领用报表失败:", error);
+          this.inventoryList = [];
+          this.total = 0;
+          this.grandTotalSums = {};
+          this.loading = false;
+          this.$nextTick(() => this.updateTableHeight());
+        });
     },
     handleQuery() {
       this.queryParams.pageNum = 1;
@@ -673,75 +383,308 @@ export default {
     resetQuery() {
       this.resetForm("queryForm");
       this.queryParams.warehouseId = null;
-      this.queryParams.materialNameLike = null;
-      this.queryParams.materialSpeciLike = null;
-      this.queryParams.supplierKeyword = null;
-      this.queryParams.batchNumberKeyword = null;
-      this.queryParams.batchNo = null;
+      this.queryParams.departmentId = null;
       this.queryParams.beginDate = this.getStatDate();
       this.queryParams.endDate = this.getEndDate();
-      this.columnOpts = {
-        showUnitPrice: false,
-        showBatchNumber: false,
-        showExpiry: false,
-        showBatchNo: false
-      };
-      this.queryParams.params = {
-        showUnitPrice: '0',
-        showBatchNumber: '0',
-        showExpiry: '0',
-        showBatchNo: '0'
-      };
-      this.moreSearchTypes = this.loadMoreSearchDefaults();
-      this.onMoreSearchTypesChange();
+      this.queryParams.pageNum = 1;
       this.handleQuery();
     },
-    moreSearchFieldClass(t) {
-      if (t === 'warehouse') {
-        return 'more-search-field--select';
-      }
-      return 'more-search-field--text';
+    handleSizeChange(val) {
+      this.queryParams.pageSize = val;
+      this.queryParams.pageNum = 1;
+      this.getList();
     },
-    loadMoreSearchDefaults() {
-      const bar = this.$refs.moreSearchBar;
-      if (bar && typeof bar.loadDefaults === "function") {
-        return bar.loadDefaults();
-      }
-      const fallback = this.builtInMoreSearchDefaults.slice();
-      try {
-        const raw = localStorage.getItem(this.moreSearchStorageKey);
-        if (!raw) return fallback;
-        const parsed = JSON.parse(raw);
-        if (!Array.isArray(parsed)) return fallback;
-        const allow = new Set(this.moreSearchOptions.map(o => o.value));
-        const cleaned = parsed.filter(v => allow.has(v));
-        return cleaned.length ? cleaned : fallback;
-      } catch (e) {
-        return fallback;
-      }
+    handleCurrentChange(val) {
+      this.queryParams.pageNum = val;
+      this.getList();
     },
-    applyMoreSearchToQueryParams(target) {
-      const set = new Set(this.moreSearchTypes || []);
-      const map = {
-        warehouse: 'warehouseId',
-        materialNameLike: 'materialNameLike',
-        materialSpeciLike: 'materialSpeciLike'
-      };
-      Object.keys(map).forEach((type) => {
-        if (!set.has(type)) {
-          target[map[type]] = null;
+    handleSelectionChange(selection) {
+      this.selectedRows = selection || [];
+    },
+    getTotalSummaries(param) {
+      const { columns } = param;
+      const sums = [];
+      const src = this.grandTotalSums || {};
+      columns.forEach((column, index) => {
+        if (index === 0) {
+          sums[index] = "合计";
+          return;
         }
+        const prop = column.property;
+        if (!prop) {
+          sums[index] = "";
+          return;
+        }
+        if (SUM_QTY_PROPS.includes(prop)) {
+          const v = src[prop] != null ? src[prop] : this.sumPage(prop);
+          sums[index] = this.formatQty(v);
+          return;
+        }
+        if (SUM_AMT_PROPS.includes(prop)) {
+          const v = src[prop] != null ? src[prop] : this.sumPage(prop);
+          sums[index] = this.formatMoney(v);
+          return;
+        }
+        sums[index] = "";
       });
+      return sums;
     },
-    onMoreSearchTypesChange() {
-      this.applyMoreSearchToQueryParams(this.queryParams);
+    sumPage(prop) {
+      return (this.inventoryList || []).reduce((acc, row) => {
+        if (row && row._isSubtotal) return acc;
+        const n = Number(row[prop]);
+        return acc + (Number.isNaN(n) ? 0 : n);
+      }, 0);
     },
     handleExport() {
-      this.$modal.msgWarning('导出功能暂未开放，请先搜索后使用页面数据');
+      const rows = (this.selectedRows && this.selectedRows.length)
+        ? this.selectedRows
+        : (this.inventoryList || []);
+      if (!rows.length) {
+        this.$message.warning("暂无数据可导出");
+        return;
+      }
+      const previewRows = rows.map((r, idx) => ({
+        序号: idx + 1,
+        科室编码: r._isSubtotal ? "小计" : (r.department_code || ""),
+        科室名称: r._isSubtotal ? "" : (r.department_name || ""),
+        库房分类: r._isSubtotal ? "" : (r.warehouse_category_name || ""),
+        数量: Number(r.qty || 0),
+        金额: Number(r.amount || 0)
+      }));
+      exportPreviewRowsToXlsx(previewRows, `dept_consume_by_category_${new Date().getTime()}.xlsx`, {
+        sheetName: "科室领用报表"
+      });
     }
   }
 };
 </script>
+
+<style>
+.app-container.first-inventory-page.yj-stmt-query {
+  padding-top: 0 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  padding-bottom: 0 !important;
+  display: flex;
+  flex-direction: column;
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+.yj-stmt-query .pagination-wrapper {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  flex: 0 0 auto !important;
+  gap: 12px !important;
+  margin-top: 4px !important;
+  margin-bottom: 0 !important;
+  padding: 4px 0 6px !important;
+  min-height: 40px !important;
+  overflow: visible !important;
+}
+.yj-stmt-query .pagination-wrapper .pagination-container {
+  position: relative !important;
+  height: auto !important;
+  min-height: 32px !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  margin-left: auto !important;
+  padding: 0 4px !important;
+  flex: 0 0 auto !important;
+  overflow: visible !important;
+  background: transparent !important;
+}
+.yj-stmt-query .pagination-wrapper .pagination-container .el-pagination {
+  position: relative !important;
+  right: auto !important;
+  padding: 0 !important;
+  white-space: nowrap;
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+}
+
+.yj-stmt-query .yj-stmt-main-table .el-table__header-wrapper th,
+.yj-stmt-query .yj-stmt-main-table .el-table__header-wrapper th.el-table__cell,
+.yj-stmt-query .yj-stmt-main-table .el-table__fixed-header-wrapper th,
+.yj-stmt-query .yj-stmt-main-table .el-table__fixed-header-wrapper th.el-table__cell {
+  background-color: #f1f5f9 !important;
+  color: #334155 !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  border-right-color: #e2e8f0 !important;
+  border-bottom-color: #e2e8f0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  vertical-align: middle !important;
+}
+.yj-stmt-query .yj-stmt-main-table .el-table__header th.gutter {
+  background-color: #f1f5f9 !important;
+}
+.yj-stmt-query .yj-stmt-main-table .el-table__header-wrapper th .cell,
+.yj-stmt-query .yj-stmt-main-table .el-table__fixed-header-wrapper th .cell {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 42px !important;
+  line-height: 20px !important;
+  box-sizing: border-box !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+}
+.yj-stmt-query .yj-stmt-main-table .el-table__body td.el-table__cell {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  box-sizing: border-box !important;
+}
+.yj-stmt-query .yj-stmt-main-table .el-table__body td.el-table__cell > .cell {
+  height: 42px !important;
+  line-height: 20px !important;
+  display: flex !important;
+  align-items: center !important;
+  box-sizing: border-box !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+}
+.yj-stmt-query .yj-stmt-main-table .el-table__body tr:hover > td {
+  background-color: #D6EBFF !important;
+}
+.yj-stmt-query .yj-stmt-main-table .el-table__footer-wrapper td.el-table__cell {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+}
+.yj-stmt-query .yj-stmt-main-table .el-table__footer-wrapper td.el-table__cell > .cell {
+  height: 42px !important;
+  line-height: 20px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.yj-stmt-query .yj-stmt-main-table.el-table {
+  position: relative;
+}
+.yj-stmt-query .yj-stmt-main-table th.yj-select-col,
+.yj-stmt-query .yj-stmt-main-table td.yj-select-col,
+.yj-stmt-query .yj-stmt-main-table th.el-table-column--selection,
+.yj-stmt-query .yj-stmt-main-table td.el-table-column--selection {
+  position: sticky !important;
+  left: 0 !important;
+  z-index: 3;
+  box-sizing: border-box !important;
+  border-right: 1px solid #e2e8f0;
+  text-align: center !important;
+}
+.yj-stmt-query .yj-stmt-main-table th.yj-index-col,
+.yj-stmt-query .yj-stmt-main-table td.yj-index-col {
+  position: sticky !important;
+  left: 48px !important;
+  z-index: 3;
+  box-sizing: border-box !important;
+  border-right: 1px solid #e2e8f0;
+  text-align: center !important;
+}
+.yj-stmt-query .yj-stmt-main-table th.yj-select-col,
+.yj-stmt-query .yj-stmt-main-table th.el-table-column--selection,
+.yj-stmt-query .yj-stmt-main-table th.yj-index-col,
+.yj-stmt-query .yj-stmt-main-table .el-table__footer-wrapper td.yj-select-col,
+.yj-stmt-query .yj-stmt-main-table .el-table__footer-wrapper td.el-table-column--selection,
+.yj-stmt-query .yj-stmt-main-table .el-table__footer-wrapper td.yj-index-col {
+  z-index: 4;
+  background-color: #f1f5f9 !important;
+}
+.yj-stmt-query .yj-stmt-main-table .el-table__footer-wrapper td.yj-select-col,
+.yj-stmt-query .yj-stmt-main-table .el-table__footer-wrapper td.el-table-column--selection {
+  position: sticky !important;
+  left: 0 !important;
+}
+.yj-stmt-query .yj-stmt-main-table .el-table__footer-wrapper td.yj-index-col {
+  position: sticky !important;
+  left: 48px !important;
+}
+.yj-stmt-query .yj-stmt-main-table .el-table__body tr:not(:hover) > td.yj-select-col,
+.yj-stmt-query .yj-stmt-main-table .el-table__body tr:not(:hover) > td.el-table-column--selection,
+.yj-stmt-query .yj-stmt-main-table .el-table__body tr:not(:hover) > td.yj-index-col {
+  background-color: #fff !important;
+}
+.yj-stmt-query .yj-stmt-main-table .el-table__body tr.el-table__row--striped:not(:hover) > td.yj-select-col,
+.yj-stmt-query .yj-stmt-main-table .el-table__body tr.el-table__row--striped:not(:hover) > td.el-table-column--selection,
+.yj-stmt-query .yj-stmt-main-table .el-table__body tr.el-table__row--striped:not(:hover) > td.yj-index-col {
+  background-color: #fafafa !important;
+}
+.yj-stmt-query .yj-stmt-main-table .el-table__body tr:hover > td.yj-select-col,
+.yj-stmt-query .yj-stmt-main-table .el-table__body tr:hover > td.el-table-column--selection,
+.yj-stmt-query .yj-stmt-main-table .el-table__body tr:hover > td.yj-index-col {
+  background-color: #D6EBFF !important;
+}
+.yj-stmt-query .yj-stmt-main-table td.yj-select-col .cell,
+.yj-stmt-query .yj-stmt-main-table td.el-table-column--selection .cell,
+.yj-stmt-query .yj-stmt-main-table td.yj-index-col .cell,
+.yj-stmt-query .yj-stmt-main-table th.yj-select-col .cell,
+.yj-stmt-query .yj-stmt-main-table th.el-table-column--selection .cell,
+.yj-stmt-query .yj-stmt-main-table th.yj-index-col .cell {
+  background-color: transparent !important;
+  justify-content: center !important;
+  text-align: center !important;
+  width: 100%;
+}
+.yj-stmt-query .yj-stmt-main-table .col-serial-center-text {
+  display: inline-block;
+  width: 100%;
+  text-align: center;
+}
+.yj-stmt-query .yj-stmt-main-table .el-table__body tr.el-table__row,
+.yj-stmt-query .yj-stmt-main-table .el-table__body tr.el-table__row:hover {
+  transition: none !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.yj-stmt-query .yj-stmt-main-table .el-table__body-wrapper::-webkit-scrollbar {
+  width: 8px !important;
+  height: 12px !important;
+}
+.yj-stmt-query .yj-stmt-main-table .el-table__body-wrapper::-webkit-scrollbar:horizontal {
+  height: 12px !important;
+}
+.yj-stmt-query .yj-stmt-main-table .el-table__body-wrapper::-webkit-scrollbar-thumb {
+  background: #909090 !important;
+  border-radius: 4px !important;
+}
+.yj-stmt-query .yj-stmt-main-table .el-table__body-wrapper::-webkit-scrollbar-track {
+  background: #e8e8e8 !important;
+  border-radius: 4px !important;
+}
+
+.yj-stmt-query .yj-stmt-main-table .el-table__body tr.yj-subtotal-row > td {
+  background-color: #f8fafc !important;
+  font-weight: 700 !important;
+}
+.yj-stmt-query .yj-stmt-main-table .el-table__body tr.yj-subtotal-row:hover > td {
+  background-color: #eef2f7 !important;
+}
+.yj-stmt-query .yj-stmt-main-table .el-table__body tr.yj-subtotal-row > td.yj-select-col,
+.yj-stmt-query .yj-stmt-main-table .el-table__body tr.yj-subtotal-row > td.el-table-column--selection,
+.yj-stmt-query .yj-stmt-main-table .el-table__body tr.yj-subtotal-row > td.yj-index-col {
+  background-color: #f8fafc !important;
+}
+.yj-stmt-query .yj-stmt-main-table .el-table__body tr.yj-subtotal-row:hover > td.yj-select-col,
+.yj-stmt-query .yj-stmt-main-table .el-table__body tr.yj-subtotal-row:hover > td.el-table-column--selection,
+.yj-stmt-query .yj-stmt-main-table .el-table__body tr.yj-subtotal-row:hover > td.yj-index-col {
+  background-color: #eef2f7 !important;
+}
+.yj-stmt-query .yj-stmt-main-table .yj-subtotal-label {
+  font-weight: 700;
+}
+</style>
 
 <style scoped>
 .app-container {
@@ -756,117 +699,71 @@ export default {
   box-sizing: border-box;
 }
 
-.query-item-inline {
-  display: inline-block;
-  margin-right: 16px;
-  margin-bottom: 2px;
+.list-query-panel .el-form .query-row-first {
+  margin-bottom: 0;
 }
-
-.query-select-wrapper {
-  width: 180px;
+.list-query-panel .el-form .query-row-first-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
 }
-
-.more-search-dynamic-field {
+.list-query-panel .el-form .query-row-first-inner > .el-form-item {
+  margin-bottom: 0 !important;
+  margin-right: 0 !important;
   display: inline-flex;
   align-items: center;
-  flex-wrap: nowrap;
-  gap: 6px;
+}
+.list-query-panel .el-form .apply-query-field {
+  width: 170px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+}
+.list-query-panel .el-form .query-row-first-inner .more-search-select-wrap.apply-query-field > * {
+  width: 100%;
+}
+.list-query-panel .el-form .query-row-first-inner .query-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
   height: 32px;
 }
-
-.more-search-label {
-  color: #606266;
-  font-size: 12px;
-  line-height: 32px;
-  white-space: nowrap;
-}
-
-.more-search-input--dynamic {
-  width: 180px;
-}
-
-.ctk-query-top-fields {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  margin-bottom: 8px;
-  box-sizing: border-box;
-}
-
-.ctk-more-search-bar--hidden {
-  display: none !important;
-  height: 0 !important;
+.list-query-panel .el-form .query-row-first-inner .query-actions .el-button {
   margin: 0 !important;
-  padding: 0 !important;
-  overflow: hidden !important;
 }
-
-.query-row-second {
-  margin-top: 0;
-  margin-bottom: 0;
+.list-query-panel .el-form .query-row-first-inner .query-actions .el-button + .el-button {
+  margin-left: 0 !important;
 }
-
-.query-row-second-inner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  width: 100%;
-  gap: 8px;
-  padding-bottom: 0;
+.list-query-panel .el-form .apply-query-date.el-date-editor {
+  width: 148px;
 }
-
-.query-row-second-inner .el-form-item {
-  flex: 0 0 auto;
+.list-query-panel .el-form .query-date-range-form-item {
   margin-bottom: 0 !important;
-  margin-right: 0;
-  white-space: nowrap;
+  margin-right: 0 !important;
 }
-
-.query-row-second-inner .el-form-item .el-form-item__content {
+.list-query-panel .el-form .query-date-range-form-item .el-form-item__label {
+  line-height: 32px;
+  padding: 0 8px 0 0;
+}
+.list-query-panel .el-form .query-date-range-form-item .el-form-item__content {
   display: flex;
-  align-items: center;
   flex-wrap: nowrap;
-}
-
-.ctk-query-actions {
-  margin-left: 0;
-  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
+  gap: 6px 8px;
+  line-height: 32px;
 }
-
-.query-row-second .el-form-item {
-  white-space: nowrap;
-  margin-bottom: 0;
-}
-
-.column-opts ::v-deep .el-checkbox {
-  margin-right: 12px;
-}
-
-.query-item-date-range .query-date-start,
-.query-item-date-range .query-date-end {
-  width: 150px;
-}
-.query-item-date-range .query-date-start {
-  margin-right: 6px;
-}
-.query-item-date-range .query-date-end {
-  margin-left: 6px;
-}
-.query-item-date-range .query-date-sep {
-  margin: 0 2px;
-  flex-shrink: 0;
+.query-date-sep {
+  color: #909399;
+  padding: 0 2px;
+  line-height: 32px;
 }
 
 .form-fields-container {
   margin-bottom: 4px;
   margin-top: 0;
-  margin-left: 0;
-  margin-right: 0;
   flex: 0 0 auto;
 }
 
@@ -874,6 +771,8 @@ export default {
   margin-top: 0 !important;
   margin-bottom: 4px !important;
   flex: 0 0 auto;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
 }
 
 .table-container {
@@ -883,145 +782,7 @@ export default {
   width: 100%;
   min-width: 0;
   min-height: 0;
-  margin-left: 0;
-  margin-right: 0;
   position: relative;
   flex: 1 1 auto;
-}
-
-.table-container ::v-deep .el-table__body-wrapper::-webkit-scrollbar {
-  width: 8px !important;
-  height: 12px !important;
-}
-
-.table-container ::v-deep .el-table__body-wrapper::-webkit-scrollbar:horizontal {
-  height: 12px !important;
-}
-
-.table-container ::v-deep .el-table__body-wrapper::-webkit-scrollbar:vertical {
-  width: 8px !important;
-}
-
-.table-container ::v-deep .el-table__body-wrapper::-webkit-scrollbar-track {
-  background: #f1f1f1 !important;
-  border-radius: 3px !important;
-}
-
-.table-container ::v-deep .el-table__body-wrapper::-webkit-scrollbar-thumb {
-  background: #a8a8a8 !important;
-  border-radius: 3px !important;
-  min-width: 2px !important;
-  min-height: 4px !important;
-  background-clip: padding-box;
-  border: 2px solid transparent;
-}
-
-.table-container ::v-deep .el-table__body-wrapper::-webkit-scrollbar-thumb:hover {
-  background: #909090 !important;
-}
-
-.table-container ::v-deep .el-table th.el-table__cell,
-.table-container ::v-deep .el-table td.el-table__cell {
-  padding: 10px 6px !important;
-}
-
-.table-container ::v-deep .el-table thead th.el-table__cell > .cell,
-.table-container ::v-deep .el-table tbody td.el-table__cell > .cell {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  line-height: 23px;
-  word-break: normal;
-}
-
-.table-container ::v-deep .el-table .cell {
-  padding: 0 4px;
-}
-
-.table-container ::v-deep .el-table th.ctk-col-left .cell {
-  text-align: center !important;
-  justify-content: center !important;
-}
-
-.table-container ::v-deep .el-table td.ctk-col-left .cell {
-  text-align: left !important;
-  justify-content: flex-start !important;
-}
-
-.table-container ::v-deep .el-table th.col-serial-center .cell,
-.table-container ::v-deep .el-table td.col-serial-center .cell {
-  text-align: center !important;
-  justify-content: center;
-}
-
-.table-container ::v-deep .col-serial-center-text {
-  display: block;
-  width: 100%;
-  text-align: center;
-}
-
-.table-container ::v-deep .psi-summary-subtotal td {
-  background: #fafafa !important;
-  font-weight: 600;
-}
-
-.table-container ::v-deep .psi-summary-total td {
-  background: #fff7e6 !important;
-  font-weight: 700;
-  color: #cf1322;
-}
-
-.pagination-wrapper {
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  flex: 0 0 auto;
-  gap: 12px;
-  margin-top: 4px;
-  margin-bottom: 0;
-  padding: 4px 0 6px;
-  min-height: 40px;
-  overflow: visible;
-}
-
-.pagination-wrapper .pagination-container {
-  position: relative;
-  height: auto;
-  min-height: 32px;
-  margin-top: 0;
-  margin-bottom: 0;
-  margin-left: auto;
-  padding: 0 4px;
-  flex: 0 0 auto;
-  overflow: visible;
-  background: transparent;
-}
-
-.pagination-wrapper .pagination-container .el-pagination {
-  position: relative;
-  right: auto;
-  padding: 0;
-  white-space: nowrap;
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
-}
-</style>
-
-<style>
-.yj-stmt-query .ctk-list-toolbar .toolbar-more-search .more-search-type,
-.yj-stmt-query .ctk-list-toolbar .toolbar-more-search .more-search-type.el-select,
-.yj-stmt-query .ctk-list-toolbar .toolbar-more-search .el-select {
-  width: 148px !important;
-  min-width: 148px !important;
-  max-width: 148px !important;
-}
-.yj-stmt-query .ctk-list-toolbar .toolbar-more-search .el-select > .el-input,
-.yj-stmt-query .ctk-list-toolbar .toolbar-more-search .el-select .el-input__inner {
-  width: 148px !important;
-  max-width: 148px !important;
-}
-.yj-stmt-query .ctk-list-toolbar .toolbar-more-search .el-select-dropdown {
-  min-width: 148px !important;
 }
 </style>

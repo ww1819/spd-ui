@@ -1,22 +1,23 @@
 <template>
-  <el-select v-model="financeCategory"
-             popper-class="select-dropdown--multiline"
-             filterable
-             :filter-method="filterMethod"
-             clearable
-             :multiple="multiple"
-             :collapse-tags="multiple"
-             :collapse-tags-tooltip="multiple"
-             :placeholder="placeholder || (multiple ? '财务分类多选' : '财务分类编码/名称/简码搜索')"
-             :disabled="value2"
-             no-data-text="无法选择"
-             no-match-text="无法选择"
+  <el-select
+    v-model="financeCategory"
+    popper-class="select-dropdown--multiline"
+    filterable
+    :filter-method="filterMethod"
+    clearable
+    :multiple="multiple"
+    :collapse-tags="multiple"
+    :collapse-tags-tooltip="multiple"
+    :placeholder="placeholder || (multiple ? '财务分类多选' : '财务分类编码/名称/简码搜索')"
+    :disabled="value2"
+    no-data-text="无法选择"
+    no-match-text="无法选择"
   >
     <el-option
       v-for="item in financeCategoryOptions"
       :key="item.financeCategoryId"
       :label="item.financeCategoryName"
-      :value="item.financeCategoryId"
+      :value="normalizeId(item.financeCategoryId)"
     >
       <el-tooltip
         :content="item.financeCategoryName || ''"
@@ -32,11 +33,10 @@
 </template>
 
 <script>
-import { listFinanceCategoryAll} from "@/api/foundation/financeCategory";
+import { listFinanceCategoryAll, getFinanceCategory } from "@/api/foundation/financeCategory";
 import { pinyin } from "pinyin-pro";
 
 export default {
-  // props: ['value','size'],
   props: {
     value: {
       type: [Number, String, Array],
@@ -57,71 +57,42 @@ export default {
   },
   data() {
     return {
-      // 财务分类选项
       financeCategoryOptions: [],
-      allFinanceCategoryOptions: [],
-      // 表单参数
-      form: {},
-    }
+      allFinanceCategoryOptions: []
+    };
   },
   computed: {
     financeCategory: {
       get() {
         if (this.multiple) {
-          return Array.isArray(this.value) ? this.value : [];
+          return (Array.isArray(this.value) ? this.value : []).map(v => this.normalizeId(v));
         }
-        // 确保返回的值类型与选项中的value类型一致
-        if (this.value != null && this.financeCategoryOptions.length > 0) {
-          // 如果value是字符串，转换为数字；如果是数字，保持原样
-          const valueNum = typeof this.value === 'string' ? parseInt(this.value) : this.value;
-          // 检查选项列表中是否存在该值
-          const exists = this.financeCategoryOptions.some(item =>
-            item.financeCategoryId === valueNum ||
-            item.financeCategoryId === this.value ||
-            String(item.financeCategoryId) === String(this.value)
-          );
-          if (exists) {
-            return valueNum;
-          }
-        }
-        return this.value;
+        return this.normalizeId(this.value);
       },
       set(v) {
-        this.$emit('input', v);
+        this.$emit("input", v);
       }
     }
   },
   watch: {
     value: {
-      handler(newVal) {
-        // 当value变化时，确保选项已加载
-        if (newVal != null && this.financeCategoryOptions.length === 0) {
-          this.getList();
-        } else if (newVal != null && this.financeCategoryOptions.length > 0) {
-          // 选项已加载，强制更新显示
-          this.$nextTick(() => {
-            // 确保el-select能正确匹配并显示名称
-          });
-        }
+      handler() {
+        this.syncSelectedOptions();
       },
       immediate: true
-    },
-    financeCategoryOptions: {
-      handler() {
-        // 当选项列表加载完成后，确保能正确显示当前值
-        if (this.value != null) {
-          this.$nextTick(() => {
-            // 强制更新组件以显示正确的名称
-          });
-        }
-      },
-      deep: true
     }
   },
   created() {
     this.getList();
   },
   methods: {
+    normalizeId(v) {
+      if (v == null || v === '') return v == null ? null : '';
+      if (typeof v === 'number') return v;
+      const s = String(v).trim();
+      if (/^\d+$/.test(s)) return Number(s);
+      return s;
+    },
     optionsWithSelectedOnly() {
       const all = this.allFinanceCategoryOptions || [];
       if (this.multiple) {
@@ -134,20 +105,62 @@ export default {
       const hit = all.find(item => String(item.financeCategoryId) === String(this.value));
       return hit ? [hit] : [];
     },
-    /** 查询财务分类列表 */
+    syncSelectedOptions() {
+      if (!this.allFinanceCategoryOptions.length) return;
+      this.financeCategoryOptions = this.optionsWithSelectedOnly();
+      this.ensureSelectedOption();
+    },
+    ensureSelectedOption() {
+      if (this.multiple) {
+        const ids = Array.isArray(this.value) ? this.value : [];
+        ids.forEach(id => this.ensureOneSelected(id));
+        return;
+      }
+      this.ensureOneSelected(this.value);
+    },
+    ensureOneSelected(id) {
+      if (id == null || id === '') return;
+      const exists = (this.financeCategoryOptions || []).some(
+        item => String(item.financeCategoryId) === String(id)
+      );
+      if (exists) return;
+      const hit = (this.allFinanceCategoryOptions || []).find(
+        item => String(item.financeCategoryId) === String(id)
+      );
+      if (hit) {
+        this.financeCategoryOptions = [hit, ...(this.financeCategoryOptions || [])];
+        return;
+      }
+      getFinanceCategory(id).then(response => {
+        const row = response && response.data ? response.data : response;
+        if (row && row.financeCategoryId != null) {
+          this.allFinanceCategoryOptions = [
+            row,
+            ...(this.allFinanceCategoryOptions || []).filter(
+              i => String(i.financeCategoryId) !== String(row.financeCategoryId)
+            )
+          ];
+          this.financeCategoryOptions = [
+            row,
+            ...(this.financeCategoryOptions || []).filter(
+              i => String(i.financeCategoryId) !== String(row.financeCategoryId)
+            )
+          ];
+        }
+      }).catch(() => {});
+    },
     getList() {
-      this.loading = true;
       listFinanceCategoryAll().then(response => {
-        this.allFinanceCategoryOptions = response || [];
-        this.financeCategoryOptions = this.optionsWithSelectedOnly();
-        this.loading = false;
-      }).catch(() => {
-        this.loading = false;
-      });
+        this.allFinanceCategoryOptions = Array.isArray(response)
+          ? response
+          : (response && response.data) || [];
+        this.syncSelectedOptions();
+      }).catch(() => {});
     },
     filterMethod(query) {
       if (!query || !String(query).trim()) {
         this.financeCategoryOptions = this.optionsWithSelectedOnly();
+        this.ensureSelectedOption();
         return;
       }
       const q = query.trim().toUpperCase();
@@ -167,5 +180,5 @@ export default {
       }
     }
   }
-}
+};
 </script>

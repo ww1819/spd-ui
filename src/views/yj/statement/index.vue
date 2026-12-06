@@ -1,17 +1,19 @@
 ﻿<template>
   <div class="app-container yj-statement-page">
     <el-tabs v-model="activeName" type="card" class="inventory-tabs-compact">
-      <el-tab-pane label="进销存明细表" name="first"></el-tab-pane>
+      <el-tab-pane label="月结存报表" name="first"></el-tab-pane>
       <el-tab-pane label="月结存明细表" name="second"></el-tab-pane>
-      <el-tab-pane label="月结存汇总报表" name="third"></el-tab-pane>
-      <el-tab-pane label="进销存汇总表" name="forth"></el-tab-pane>
-      <el-tab-pane label="进销存产品汇总表" name="fifth"></el-tab-pane>
+      <el-tab-pane label="采购购入报表（按分类）" name="third"></el-tab-pane>
+      <el-tab-pane label="采购购入报表（按供应商）" name="forth"></el-tab-pane>
+      <el-tab-pane label="科室领用报表" name="fifth"></el-tab-pane>
+      <el-tab-pane label="科室领用汇总报表" name="sixth"></el-tab-pane>
     </el-tabs>
     <PurInventoryTable v-if="activeName === 'first'" key="yj-first" />
     <MonthlyDetailTable v-if="activeName === 'second'" key="yj-second" />
     <MonthlySummaryTable v-if="activeName === 'third'" key="yj-third" />
     <WarehousePsiReport v-if="activeName === 'forth'" key="yj-forth" />
     <WarehousePsiReportByMaterial v-if="activeName === 'fifth'" key="yj-fifth" />
+    <DeptConsumeSummaryReport v-if="activeName === 'sixth'" key="yj-sixth" />
   </div>
 </template>
 
@@ -21,6 +23,7 @@ import MonthlyDetailTable from "@/views/yj/statement/components/MonthlyDetailTab
 import MonthlySummaryTable from "@/views/yj/statement/components/MonthlySummaryTable.vue";
 import WarehousePsiReport from "@/views/yj/statement/components/WarehousePsiReport.vue";
 import WarehousePsiReportByMaterial from "@/views/yj/statement/components/WarehousePsiReportByMaterial.vue";
+import DeptConsumeSummaryReport from "@/views/yj/statement/components/DeptConsumeSummaryReport.vue";
 
 export default {
   name: "Statement",
@@ -29,7 +32,8 @@ export default {
     MonthlyDetailTable,
     MonthlySummaryTable,
     WarehousePsiReport,
-    WarehousePsiReportByMaterial
+    WarehousePsiReportByMaterial,
+    DeptConsumeSummaryReport
   },
   data() {
     return {
