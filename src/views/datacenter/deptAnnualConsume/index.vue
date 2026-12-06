@@ -64,6 +64,7 @@
         :summary-method="getTotalSummaries"
         border
         stripe
+        :default-sort="{ prop: 'amount', order: 'descending' }"
         @selection-change="handleSelectionChange"
       >
         <el-table-column
@@ -85,8 +86,18 @@
             <span class="col-serial-center-text">{{ (queryParams.pageNum - 1) * queryParams.pageSize + scope.$index + 1 }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="科室编码" align="left" header-align="center" prop="department_code" min-width="130" show-overflow-tooltip resizable />
-        <el-table-column label="科室名称" align="left" header-align="center" prop="department_name" min-width="160" show-overflow-tooltip resizable />
+        <el-table-column
+          label="科室编码"
+          align="center"
+          header-align="center"
+          prop="department_code"
+          min-width="108"
+          sortable
+          :sort-method="sortDeptCode"
+          show-overflow-tooltip
+          resizable
+        />
+        <el-table-column label="科室名称" align="center" header-align="center" prop="department_name" min-width="108" show-overflow-tooltip resizable />
         <el-table-column
           v-for="col in monthColumns"
           :key="col.prop"
@@ -102,7 +113,17 @@
             <span>{{ formatMoney(scope.row[col.prop]) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="金额" align="center" header-align="center" prop="amount" min-width="120" show-overflow-tooltip resizable>
+        <el-table-column
+          label="金额"
+          align="center"
+          header-align="center"
+          prop="amount"
+          min-width="108"
+          sortable
+          :sort-method="sortAmount"
+          show-overflow-tooltip
+          resizable
+        >
           <template slot-scope="scope">
             <span>{{ formatMoney(scope.row.amount) }}</span>
           </template>
@@ -258,6 +279,21 @@ export default {
         if (row[k] !== undefined && row[k] !== null) return row[k];
       }
       return null;
+    },
+    sortDeptCode(a, b) {
+      const ca = String((a && a.department_code) || "").trim();
+      const cb = String((b && b.department_code) || "").trim();
+      const na = Number(ca);
+      const nb = Number(cb);
+      if (ca !== "" && cb !== "" && !Number.isNaN(na) && !Number.isNaN(nb)) {
+        return na - nb;
+      }
+      return ca.localeCompare(cb, "zh");
+    },
+    sortAmount(a, b) {
+      const na = Number(a && a.amount);
+      const nb = Number(b && b.amount);
+      return (Number.isNaN(na) ? 0 : na) - (Number.isNaN(nb) ? 0 : nb);
     },
     normalizeRow(row) {
       if (!row || typeof row !== "object") return row;
