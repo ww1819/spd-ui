@@ -1,73 +1,65 @@
 <template>
-  <div class="app-container list-page finance-invoice-page">
+  <div class="app-container list-page finance-invoice-page invoice-detail-host" :class="{ 'is-modal-open': transferDialogVisible || detailDialogVisible }">
     <div class="form-fields-container list-query-panel" v-show="showSearch">
       <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" class="query-form">
-        <more-search-bar
-          ref="moreSearchBar"
-          v-model="moreSearchTypes"
-          :options="moreSearchOptions"
-          :storage-key="moreSearchStorageKey"
-          :default-types="builtInMoreSearchDefaults"
-          :auto-load="false"
-          @change="onMoreSearchTypesChange"
-          @search="handleQuery"
-          @reset="resetQuery"
-        >
-          <div
-            v-for="t in moreSearchTypes"
-            :key="t"
-            class="more-search-dynamic-field"
-            :class="moreSearchFieldClass(t)"
-          >
-            <template v-if="t === 'supplier'">
-              <div class="query-select-wrapper more-search-select-wrap">
-                <SelectSupplier v-model="queryParams.supplierId" />
-              </div>
-            </template>
+        <el-row :gutter="16" class="query-row-first">
+          <el-col :span="24" class="query-row-first-inner">
             <el-input
-              v-else-if="t === 'invoiceCode'"
-              v-model="queryParams.invoiceCode"
-              placeholder="发票代码"
-              clearable
-              class="more-search-input more-search-input--dynamic"
-              @keyup.enter.native="handleQuery"
-            />
-            <el-input
-              v-else-if="t === 'buyerName'"
-              v-model="queryParams.buyerName"
-              placeholder="购方名称"
-              clearable
-              class="more-search-input more-search-input--dynamic"
-              @keyup.enter.native="handleQuery"
-            />
-            <el-input
-              v-else
               v-model="queryParams.invoiceNo"
-              placeholder="发票号码"
+              placeholder="发票编码"
               clearable
-              class="more-search-input more-search-input--dynamic"
+              class="apply-query-input apply-query-field"
               @keyup.enter.native="handleQuery"
             />
-          </div>
-        </more-search-bar>
+            <el-input
+              v-model="queryParams.billNo"
+              placeholder="单号"
+              clearable
+              class="apply-query-input apply-query-field"
+              @keyup.enter.native="handleQuery"
+            />
+            <div class="query-select-wrapper more-search-select-wrap apply-query-field">
+              <SelectWarehouse v-model="queryParams.warehouseId" />
+            </div>
+            <div class="query-select-wrapper more-search-select-wrap apply-query-field">
+              <SelectSupplier v-model="queryParams.supplierId" />
+            </div>
+            <div class="query-actions">
+              <el-button type="primary" size="small" icon="el-icon-search" class="spd-btn spd-btn--primary" @click="handleQuery">搜索</el-button>
+              <el-button size="small" icon="el-icon-refresh" class="spd-btn spd-btn--secondary" @click="resetQuery">重置</el-button>
+            </div>
+          </el-col>
+        </el-row>
 
         <el-row :gutter="16" class="query-row-second">
           <el-col :span="24" class="query-row-second-inner">
-            <el-form-item class="query-item-inline query-item-date-range">
+            <el-form-item class="query-date-range-form-item query-item-inline">
+              <el-radio-group v-model="queryParams.dateQueryType" size="small" class="apply-date-type-group">
+                <el-radio-button label="invoice">开票日期</el-radio-button>
+                <el-radio-button label="audit">复核日期</el-radio-button>
+              </el-radio-group>
               <el-date-picker
-                v-model="dateRange"
-                type="daterange"
-                range-separator="至"
-                start-placeholder="开始日期"
-                end-placeholder="结束日期"
+                v-model="queryParams.beginDate"
+                type="date"
                 value-format="yyyy-MM-dd"
-                class="query-date-picker"
+                placeholder="起始日期"
+                clearable
+                class="query-date-picker apply-query-date"
+              />
+              <span class="query-date-sep">至</span>
+              <el-date-picker
+                v-model="queryParams.endDate"
+                type="date"
+                value-format="yyyy-MM-dd"
+                placeholder="截止日期"
+                clearable
+                class="query-date-picker apply-query-date"
               />
             </el-form-item>
-            <el-form-item prop="auditStatus" class="query-item-inline">
-              <el-select v-model="queryParams.auditStatus" placeholder="审核状态" clearable class="more-search-select-wrap">
-                <el-option label="待审核" :value="0" />
-                <el-option label="已审核" :value="1" />
+            <el-form-item class="query-item-inline query-item-status">
+              <el-select v-model="queryParams.transferStatus" placeholder="移交状态" clearable class="apply-query-field">
+                <el-option label="未移交" :value="0" />
+                <el-option label="已移交" :value="1" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -80,24 +72,12 @@
         <el-button
           type="primary"
           size="small"
+          icon="el-icon-s-promotion"
           class="spd-btn spd-btn--primary"
-          @click="handleAdd"
-          v-hasPermi="['finance:invoice:add']"
-        >新增</el-button>
-        <el-button
-          size="small"
-          class="spd-btn spd-btn--secondary"
-          :disabled="single"
-          @click="handleUpdate(selectedRow)"
-          v-hasPermi="['finance:invoice:edit']"
-        >修改</el-button>
-        <el-button
-          size="small"
-          class="spd-btn spd-btn--danger"
           :disabled="multiple"
-          @click="handleDelete"
-          v-hasPermi="['finance:invoice:remove']"
-        >删除</el-button>
+          :loading="transferring"
+          @click="handleTransfer"
+        >移交</el-button>
       </div>
       <div class="list-toolbar-right">
         <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
@@ -105,420 +85,498 @@
     </el-row>
 
     <div class="apply-table-panel" ref="tablePanel">
-    <el-table ref="applyMainTable" v-loading="loading" :data="invoiceList" class="table-compact apply-main-table"
-              row-key="id"
-              :row-class-name="applyMainRowClassName"
-              @selection-change="handleSelectionChange" :height="mainTableHeight" border stripe>
-      <el-table-column type="selection" width="55" align="center" :reserve-selection="true" class-name="apply-select-col" />
-      <el-table-column label="发票号码" align="center" prop="invoiceNo" width="120" show-overflow-tooltip />
-      <el-table-column label="发票代码" align="center" prop="invoiceCode" width="120" show-overflow-tooltip />
-      <el-table-column label="开票日期" align="center" prop="invoiceDate" width="110">
-        <template slot-scope="scope">{{ parseTime(scope.row.invoiceDate, '{y}-{m}-{d}') }}</template>
-      </el-table-column>
-      <el-table-column label="金额" align="right" prop="amount" width="100">
-        <template slot-scope="scope">{{ scope.row.amount != null ? this.formatAmount(scope.row.amount) : '--' }}</template>
-      </el-table-column>
-      <el-table-column label="税额" align="right" prop="taxAmount" width="100">
-        <template slot-scope="scope">{{ scope.row.taxAmount != null ? this.formatAmount(scope.row.taxAmount) : '--' }}</template>
-      </el-table-column>
-      <el-table-column label="价税合计" align="right" prop="totalAmount" width="110">
-        <template slot-scope="scope">{{ scope.row.totalAmount != null ? this.formatAmount(scope.row.totalAmount) : '--' }}</template>
-      </el-table-column>
-      <el-table-column label="供应商" align="center" prop="supplierName" width="140" show-overflow-tooltip />
-      <el-table-column label="购方名称" align="center" prop="buyerName" min-width="140" show-overflow-tooltip />
-      <el-table-column label="销方名称" align="center" prop="sellerName" min-width="140" show-overflow-tooltip />
-      <el-table-column label="审核状态" align="center" prop="auditStatus" width="90">
-        <template slot-scope="scope">
-          <el-tag :type="scope.row.auditStatus === 1 ? 'success' : 'warning'">{{ scope.row.auditStatus === 1 ? '已审核' : '待审核' }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="审核人" align="center" prop="auditBy" width="90" show-overflow-tooltip />
-      <el-table-column label="审核时间" align="center" prop="auditTime" width="160">
-        <template slot-scope="scope">{{ scope.row.auditTime ? parseTime(scope.row.auditTime, '{y}-{m}-{d} {h}:{i}') : '--' }}</template>
-      </el-table-column>
-      <el-table-column label="备注" align="center" prop="remark" show-overflow-tooltip />
-      <el-table-column label="操作" align="center" width="220" class-name="apply-action-col small-padding fixed-width">
-        <template slot-scope="scope">
-          <el-button size="mini" type="text" icon="el-icon-edit" @click="handleUpdate(scope.row)" v-hasPermi="['finance:invoice:edit']" :disabled="scope.row.auditStatus === 1">修改</el-button>
-          <el-button size="mini" type="text" icon="el-icon-check" @click="handleAudit(scope.row)" v-hasPermi="['finance:invoice:audit']" v-if="scope.row.auditStatus !== 1">审核</el-button>
-          <el-button size="mini" type="text" icon="el-icon-delete" @click="handleDelete(scope.row)" v-hasPermi="['finance:invoice:remove']">删除</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+      <el-table
+        ref="applyMainTable"
+        v-loading="loading"
+        :data="invoiceList"
+        class="table-compact apply-main-table"
+        row-key="id"
+        :row-class-name="applyMainRowClassName"
+        :height="mainTableHeight"
+        border
+        stripe
+        @selection-change="handleSelectionChange"
+        @row-dblclick="handleMainRowDblclick"
+      >
+        <el-table-column type="selection" width="55" align="center" :reserve-selection="true" class-name="apply-select-col" />
+        <el-table-column label="序号" width="55" align="center" class-name="apply-index-col" show-overflow-tooltip>
+          <template slot-scope="scope">
+            {{ (queryParams.pageNum - 1) * queryParams.pageSize + scope.$index + 1 }}
+          </template>
+        </el-table-column>
+        <el-table-column label="发票编码" prop="invoiceNo" min-width="120" align="center" header-align="center" show-overflow-tooltip resizable>
+          <template slot-scope="scope">{{ scope.row.invoiceNo || "--" }}</template>
+        </el-table-column>
+        <el-table-column label="发票金额" prop="amount" min-width="110" align="center" header-align="center" show-overflow-tooltip resizable>
+          <template slot-scope="scope">
+            <span v-if="scope.row.amount != null && scope.row.amount !== ''">{{ formatAmount(scope.row.amount) }}</span>
+            <span v-else>--</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="单号" prop="billNo" min-width="150" align="left" header-align="center" show-overflow-tooltip resizable class-name="apply-col-billno">
+          <template slot-scope="scope">{{ scope.row.billNo || "--" }}</template>
+        </el-table-column>
+        <el-table-column label="仓库" prop="warehouseName" min-width="120" align="left" header-align="center" show-overflow-tooltip resizable class-name="apply-col-warehouse">
+          <template slot-scope="scope">{{ scope.row.warehouseName || "--" }}</template>
+        </el-table-column>
+        <el-table-column label="供应商" prop="supplierName" min-width="160" align="left" header-align="center" show-overflow-tooltip resizable class-name="apply-col-supplier">
+          <template slot-scope="scope">{{ scope.row.supplierName || "--" }}</template>
+        </el-table-column>
+        <el-table-column label="复核人" min-width="90" align="center" header-align="center" show-overflow-tooltip resizable>
+          <template slot-scope="scope">{{ scope.row.reviewByName || scope.row.auditBy || "--" }}</template>
+        </el-table-column>
+        <el-table-column label="复核日期" min-width="110" align="center" header-align="center" show-overflow-tooltip resizable>
+          <template slot-scope="scope">{{ formatMaybeDate(scope.row.reviewDate || scope.row.auditTime) }}</template>
+        </el-table-column>
+        <el-table-column label="经办人" min-width="90" align="center" header-align="center" show-overflow-tooltip resizable>
+          <template slot-scope="scope">{{ scope.row.handlerName || "--" }}</template>
+        </el-table-column>
+        <el-table-column label="移交状态" min-width="100" align="center" header-align="center" show-overflow-tooltip resizable>
+          <template slot-scope="scope">
+            <el-tag :type="Number(scope.row.transferStatus) === 1 ? 'success' : 'info'">
+              {{ Number(scope.row.transferStatus) === 1 ? "已移交" : "未移交" }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="移交人" min-width="90" align="center" header-align="center" show-overflow-tooltip resizable>
+          <template slot-scope="scope">{{ scope.row.transferByName || "--" }}</template>
+        </el-table-column>
+        <el-table-column label="移交日期" min-width="110" align="center" header-align="center" show-overflow-tooltip resizable>
+          <template slot-scope="scope">{{ formatMaybeDate(scope.row.transferDate) }}</template>
+        </el-table-column>
+        <el-table-column label="备注" prop="remark" min-width="140" align="left" header-align="center" show-overflow-tooltip resizable>
+          <template slot-scope="scope">{{ scope.row.remark || "--" }}</template>
+        </el-table-column>
+        <el-table-column label="操作" align="center" header-align="center" width="90" class-name="apply-action-col small-padding fixed-width">
+          <template slot-scope="scope">
+            <el-button size="mini" type="text" icon="el-icon-view" @click.stop="handleView(scope.row)">查看</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
 
-    <div class="apply-pagination-wrap" ref="paginationWrap">
-    <pagination :total="total" :page.sync="queryParams.pageNum" :limit.sync="queryParams.pageSize" @pagination="getList" />
-    </div>
+      <div class="apply-pagination-wrap" ref="paginationWrap">
+        <pagination :total="total" :page.sync="queryParams.pageNum" :limit.sync="queryParams.pageSize" @pagination="getList" />
+      </div>
     </div>
 
-    <!-- 新增/修改弹窗 -->
-    <FinanceInvoiceEditDialog
-      v-if="editDialogMounted"
-      v-show="open"
+    <FinanceInvoiceTransferDialog
+      :visible.sync="transferDialogVisible"
+      :bill-nos="transferBillNos"
+      :user-options="userOptions"
+      :saving="transferring"
+      :value="transferForm"
+      @save="submitTransferForm"
     />
+    <InvoiceEntryDetailDialog v-if="detailDialogVisible" />
   </div>
 </template>
 
 <script>
-import { listInvoice, getInvoice, addInvoice, updateInvoice, delInvoice, auditInvoice } from '@/api/finance/invoice'
-import SelectSupplier from '@/components/SelectModel/SelectSupplier'
+import { listInvoice } from "@/api/finance/invoice";
+import { getInWarehouse, updateWarehouse } from "@/api/warehouse/warehouse";
+import { listUserAll } from "@/api/system/user";
+import SelectSupplier from "@/components/SelectModel/SelectSupplier";
+import SelectWarehouse from "@/components/SelectModel/SelectWarehouse";
+import { parseTime } from "@/utils/ruoyi";
 
 export default {
-  name: 'FinanceInvoice',
+  name: "FinanceInvoice",
   components: {
     SelectSupplier,
-    FinanceInvoiceEditDialog: () => import('./components/FinanceInvoiceEditDialog')
+    SelectWarehouse,
+    FinanceInvoiceTransferDialog: () => import("./components/FinanceInvoiceTransferDialog"),
+    InvoiceEntryDetailDialog: () => import("@/views/fp/init/components/InvoiceEntryDetailDialog")
   },
   data() {
     return {
-      loading: false, // A2：延后拉数前勿卡住转圈
+      loading: false,
       ids: [],
       single: true,
       multiple: true,
       showSearch: true,
       mainTableHeight: 400,
       selectedRowMap: {},
-      moreSearchTypes: [],
-      moreSearchOptions: [
-        { label: "发票号码", value: "invoiceNo" },
-        { label: "发票代码", value: "invoiceCode" },
-        { label: "供应商", value: "supplier" },
-        { label: "购方名称", value: "buyerName" }
-      ],
       total: 0,
       invoiceList: [],
-      title: '',
-      open: false,
-      // 方案 A：首次打开后保持挂载
-      editDialogMounted: false,
-      dateRange: [],
+      transferring: false,
+      transferDialogVisible: false,
+      detailDialogVisible: false,
+      transferBillNos: [],
+      transferTargetRows: [],
+      userOptions: [],
+      transferForm: {
+        transferUserKey: "",
+        transferDate: "",
+        transferStatus: 1
+      },
+      detailForm: {
+        id: null,
+        billNo: "",
+        supplierName: "",
+        warehouseName: "",
+        createrName: "",
+        billDate: "",
+        totalAmount: "",
+        invoiceNumber: "",
+        invoiceAmount: "",
+        invoiceTime: "",
+        stkIoBillEntryList: []
+      },
       queryParams: {
         pageNum: 1,
         pageSize: 10,
         invoiceNo: undefined,
-        invoiceCode: undefined,
-        auditStatus: undefined,
+        billNo: undefined,
+        warehouseId: undefined,
         supplierId: undefined,
-        buyerName: undefined
+        transferStatus: undefined,
+        reviewedOnly: 1,
+        dateQueryType: "invoice",
+        beginDate: undefined,
+        endDate: undefined
       },
-      form: {},
-      selectedRow: null,
-      rules: {
-        invoiceNo: [{ required: true, message: '请输入发票号码', trigger: 'blur' }]
-      }
-    }
-  },
-  computed: {
-    moreSearchStorageKey() {
-      return 'spd.finance.invoice.moreSearchTypes'
-    },
-    builtInMoreSearchDefaults() {
-      return this.moreSearchOptions.map(o => o.value)
-    }
-  },
-  created() {
-    this.moreSearchTypes = this.loadMoreSearchDefaults()
-    this.onMoreSearchTypesChange()
+      selectedRow: null
+    };
   },
   mounted() {
-    this.$nextTick(() => {
-      this.prefetchEditDialog();
-    });
-    window.addEventListener('resize', this.onApplyWindowResize)
-    this.scheduleApplyLayoutRefresh()
-    // A2：先画壳再拉列表
+    window.addEventListener("resize", this.onApplyWindowResize);
+    this.scheduleApplyLayoutRefresh();
+    this.loadUserOptions();
     this.$nextTick(() => {
       requestAnimationFrame(() => {
-        this.getList()
-      })
-    })
+        this.getList();
+      });
+    });
   },
   beforeDestroy() {
-    window.removeEventListener('resize', this.onApplyWindowResize)
+    window.removeEventListener("resize", this.onApplyWindowResize);
   },
   watch: {
     showSearch() {
-      this.$nextTick(() => this.updateMainTableHeight())
+      this.$nextTick(() => this.updateMainTableHeight());
     },
     total() {
-      this.$nextTick(() => this.updateMainTableHeight())
+      this.$nextTick(() => this.updateMainTableHeight());
+    },
+    detailDialogVisible() {
+      this.$nextTick(() => this.updateMainTableHeight());
+    },
+    transferDialogVisible() {
+      this.$nextTick(() => this.updateMainTableHeight());
     }
   },
   methods: {
-    /** 预热异步组件并隐藏挂载，首开只切 v-show */
-    prefetchEditDialog() {
-      const run = () => {
-        import('./components/FinanceInvoiceEditDialog').catch(() => {});
-        if (!this.editDialogMounted) {
-          this.editDialogMounted = true;
-        }
-      };
-      if (typeof requestIdleCallback === 'function') {
-        requestIdleCallback(() => run(), { timeout: 1500 });
-      } else {
-        setTimeout(run, 300);
-      }
-    },
-    /** 打开编辑弹窗：先保证挂载，再用 open 显示（方案 A） */
-    showEditDialog() {
-      if (!this.editDialogMounted) {
-        this.editDialogMounted = true;
-        this.$nextTick(() => {
-          requestAnimationFrame(() => {
-            this.open = true;
-          });
-        });
-        return;
-      }
-      this.open = true;
-    },
-
     onApplyWindowResize() {
-      this.updateMainTableHeight()
+      this.updateMainTableHeight();
     },
     scheduleApplyLayoutRefresh() {
       this.$nextTick(() => {
-        this.updateMainTableHeight()
-        requestAnimationFrame(() => this.updateMainTableHeight())
-      })
+        this.updateMainTableHeight();
+        requestAnimationFrame(() => this.updateMainTableHeight());
+      });
     },
     updateMainTableHeight() {
-      const panel = this.$refs.tablePanel
-      const pagWrap = this.$refs.paginationWrap
-      if (!panel || !panel.getBoundingClientRect) return
-      const panelH = panel.clientHeight || panel.getBoundingClientRect().height
-      if (!panelH) return
-      const pagH = Math.max((pagWrap && pagWrap.offsetHeight) || 0, 56) + 8
-      const height = Math.max(200, Math.floor(panelH - pagH))
+      const panel = this.$refs.tablePanel;
+      const pagWrap = this.$refs.paginationWrap;
+      if (!panel || !panel.getBoundingClientRect) return;
+      const panelH = panel.clientHeight || panel.getBoundingClientRect().height;
+      if (!panelH) return;
+      const pagH = Math.max((pagWrap && pagWrap.offsetHeight) || 0, 56) + 8;
+      const height = Math.max(200, Math.floor(panelH - pagH));
       if (Math.abs(this.mainTableHeight - height) >= 2) {
-        this.mainTableHeight = height
+        this.mainTableHeight = height;
       }
       this.$nextTick(() => {
-        const table = this.$refs.applyMainTable
-        if (table && table.doLayout) table.doLayout()
+        const table = this.$refs.applyMainTable;
+        if (table && table.doLayout) table.doLayout();
         this.$nextTick(() => {
-          this.syncApplyTableSticky()
-          requestAnimationFrame(() => this.syncApplyTableSticky())
-        })
-      })
+          this.syncApplyTableSticky();
+          requestAnimationFrame(() => this.syncApplyTableSticky());
+        });
+      });
     },
     syncApplyTableSticky() {
-      const table = this.$refs.applyMainTable
-      const root = table && table.$el
-      if (!root) return
-      const bodyWrap = root.querySelector('.el-table__body-wrapper')
-      if (!bodyWrap) return
-      const sw = Math.max(0, bodyWrap.offsetWidth - bodyWrap.clientWidth)
-      root.style.setProperty('--apply-v-scrollbar', `${sw}px`)
+      const table = this.$refs.applyMainTable;
+      const root = table && table.$el;
+      if (!root) return;
+      const bodyWrap = root.querySelector(".el-table__body-wrapper");
+      if (!bodyWrap) return;
+      const sw = Math.max(0, bodyWrap.offsetWidth - bodyWrap.clientWidth);
+      root.style.setProperty("--apply-v-scrollbar", `${sw}px`);
     },
     getApplyMainRowKey(row) {
-      return row && row.id != null ? String(row.id) : ''
+      return row && row.id != null ? String(row.id) : "";
     },
     applyMainRowClassName({ row }) {
-      const key = this.getApplyMainRowKey(row)
+      const key = this.getApplyMainRowKey(row);
       if (key && this.selectedRowMap && this.selectedRowMap[key]) {
-        return 'apply-row-selected'
+        return "apply-row-selected";
       }
-      return ''
+      return "";
     },
     restoreMainPageSelection() {
-      const table = this.$refs.applyMainTable
-      if (!table || !this.invoiceList || !this.invoiceList.length) return
-      const keys = this.selectedRowMap || {}
-      if (!Object.keys(keys).length) return
+      const table = this.$refs.applyMainTable;
+      if (!table || !this.invoiceList || !this.invoiceList.length) return;
+      const keys = this.selectedRowMap || {};
+      if (!Object.keys(keys).length) return;
       this.invoiceList.forEach((row) => {
-        const key = this.getApplyMainRowKey(row)
+        const key = this.getApplyMainRowKey(row);
         if (key && keys[key]) {
-          table.toggleRowSelection(row, true)
+          table.toggleRowSelection(row, true);
         }
-      })
+      });
+    },
+    formatAmount(val) {
+      const n = Number(val);
+      if (Number.isNaN(n)) return "--";
+      return n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    },
+    formatMaybeDate(val) {
+      if (!val) return "--";
+      return parseTime(val, "{y}-{m}-{d}") || "--";
     },
     getList() {
-      this.loading = true
-      const params = { ...this.queryParams }
-      this.applyMoreSearchToQueryParams(params)
-      if (this.dateRange && this.dateRange.length === 2) {
-        params.params = {}
-        params.params.beginTime = this.dateRange[0]
-        params.params.endTime = this.dateRange[1]
-      }
-      listInvoice(params).then(res => {
-        this.invoiceList = res.rows || []
-        this.total = res.total || 0
-        this.loading = false
-        this.$nextTick(() => {
-          this.restoreMainPageSelection()
-          this.scheduleApplyLayoutRefresh()
+      this.loading = true;
+      const params = {
+        ...this.queryParams,
+        reviewedOnly: 1
+      };
+      listInvoice(params)
+        .then((res) => {
+          this.invoiceList = res.rows || [];
+          this.total = res.total || 0;
+          this.loading = false;
+          this.$nextTick(() => {
+            this.restoreMainPageSelection();
+            this.scheduleApplyLayoutRefresh();
+          });
         })
-      }).catch(() => {
-        this.loading = false
-        this.scheduleApplyLayoutRefresh()
-      })
-    },
-    cancel() {
-      this.open = false
-      this.resetForm('form')
-      this.form = {}
-    },
-    reset() {
-      this.form = {
-        id: undefined,
-        invoiceNo: undefined,
-        invoiceCode: undefined,
-        invoiceDate: undefined,
-        amount: undefined,
-        taxAmount: undefined,
-        totalAmount: undefined,
-        supplierId: undefined,
-        buyerName: undefined,
-        buyerTaxNo: undefined,
-        sellerName: undefined,
-        sellerTaxNo: undefined,
-        remark: undefined,
-        auditStatus: 0
-      }
-      this.resetForm('form')
-    },
-    handleAdd() {
-      this.reset()
-      this.showEditDialog()
-      this.title = '新增发票'
-    },
-    handleUpdate(row) {
-      this.reset()
-      const id = row && row.id ? row.id : (this.ids && this.ids[0])
-      if (!id) {
-        this.$modal.msgWarning('请选择一条记录')
-        return
-      }
-      getInvoice(id).then(res => {
-        this.form = res.data || {}
-        this.showEditDialog()
-        this.title = this.form.auditStatus === 1 ? '查看发票（已审核不可修改）' : '修改发票'
-      })
-    },
-    calcTotal() {
-      const a = parseFloat(this.form.amount)
-      const t = parseFloat(this.form.taxAmount)
-      if (!isNaN(a) || !isNaN(t)) {
-        this.form.totalAmount = (isNaN(a) ? 0 : a) + (isNaN(t) ? 0 : t)
-      }
-    },
-    submitForm() {
-      this.$refs.form.validate(valid => {
-        if (!valid) return
-        if (this.form.id) {
-          updateInvoice(this.form).then(() => {
-            this.$modal.msgSuccess('修改成功')
-            this.open = false
-            this.getList()
-          })
-        } else {
-          addInvoice(this.form).then(() => {
-            this.$modal.msgSuccess('新增成功')
-            this.open = false
-            this.getList()
-          })
-        }
-      })
-    },
-    handleAudit(row) {
-      const id = row.id
-      this.$modal.confirm('是否确认审核该发票？审核后将不可再修改发票信息。').then(() => {
-        return auditInvoice(id)
-      }).then(() => {
-        this.$modal.msgSuccess('审核成功')
-        this.getList()
-      }).catch(() => {})
-    },
-    handleDelete(row) {
-      const ids = row && row.id ? [row.id] : this.ids
-      if (!ids || !ids.length) {
-        this.$modal.msgWarning('请选择要删除的记录')
-        return
-      }
-      this.$modal.confirm('是否确认删除所选发票？').then(() => {
-        return delInvoice(ids[0])
-      }).then(() => {
-        this.$modal.msgSuccess('删除成功')
-        this.getList()
-      }).catch(() => {})
+        .catch(() => {
+          this.loading = false;
+          this.scheduleApplyLayoutRefresh();
+        });
     },
     handleSelectionChange(selection) {
       const pageKeys = (this.invoiceList || [])
         .map((row) => this.getApplyMainRowKey(row))
-        .filter(Boolean)
+        .filter(Boolean);
       pageKeys.forEach((key) => {
         if (this.selectedRowMap[key]) {
-          this.$delete(this.selectedRowMap, key)
+          this.$delete(this.selectedRowMap, key);
         }
-      })
-      ;(selection || []).forEach((row) => {
-        const key = this.getApplyMainRowKey(row)
+      });
+      (selection || []).forEach((row) => {
+        const key = this.getApplyMainRowKey(row);
         if (key) {
-          this.$set(this.selectedRowMap, key, row)
+          this.$set(this.selectedRowMap, key, row);
         }
-      })
+      });
       this.ids = Object.keys(this.selectedRowMap || {}).map((key) => {
-        const n = Number(key)
-        return Number.isNaN(n) ? key : n
-      })
-      this.single = this.ids.length !== 1
-      this.multiple = !this.ids.length
-      this.selectedRow = this.ids.length === 1 ? this.selectedRowMap[String(this.ids[0])] : null
+        const n = Number(key);
+        return Number.isNaN(n) ? key : n;
+      });
+      this.single = this.ids.length !== 1;
+      this.multiple = !this.ids.length;
+      this.selectedRow = this.ids.length === 1 ? this.selectedRowMap[String(this.ids[0])] : null;
+    },
+    handleMainRowDblclick(row, column) {
+      if (!row || !this.$refs.applyMainTable) return;
+      const type = column && column.type;
+      const label = column && column.label;
+      if (type === "selection" || label === "操作") return;
+      this.$refs.applyMainTable.toggleRowSelection(row);
     },
     handleQuery() {
-      this.queryParams.pageNum = 1
-      this.getList()
+      this.queryParams.pageNum = 1;
+      this.getList();
+    },
+    handleView(row) {
+      if (!row || !row.id) return;
+      getInWarehouse(row.id)
+        .then((response) => {
+          const data = response.data || {};
+          const entryList = (data.stkIoBillEntryList || []).map((item) => ({
+            ...item,
+            materialCode: (item.material && item.material.code) || item.materialCode || "--",
+            materialName: (item.material && item.material.name) || item.materialName || "--",
+            materialSpeci: (item.material && item.material.speci) || item.materialSpeci || "--",
+            materialModel: (item.material && item.material.model) || item.materialModel || "--",
+            unitName: (item.material && item.material.fdUnit && item.material.fdUnit.unitName) || item.unitName || "--",
+            factoryName: (item.material && item.material.fdFactory && item.material.fdFactory.factoryName) || item.factoryName || "--",
+            supplierName: (item.material && item.material.supplier && item.material.supplier.name) || (item.supplier && item.supplier.name) || item.supplierName || "--",
+            registerNo: (item.material && item.material.registerNo) || item.registerNo || "--",
+            warehouseCategoryName: (item.material && item.material.fdWarehouseCategory && item.material.fdWarehouseCategory.warehouseCategoryName) || item.warehouseCategoryName || "--"
+          }));
+          this.detailForm = {
+            id: data.id,
+            billNo: data.billNo || "--",
+            supplierName: (data.supplier && data.supplier.name) || data.supplierName || "--",
+            warehouseName: (data.warehouse && data.warehouse.name) || data.warehouseName || "--",
+            createrName: (data.creater && data.creater.nickName) || (data.creater && data.creater.userName) || data.createrName || "--",
+            billDate: data.billDate ? parseTime(data.billDate, "{y}-{m}-{d}") : "--",
+            totalAmount: data.totalAmount != null ? this.formatAmount(data.totalAmount) : "--",
+            invoiceNumber: data.invoiceNumber || "--",
+            invoiceAmount: data.invoiceAmount != null ? this.formatAmount(data.invoiceAmount) : "--",
+            invoiceTime: data.invoiceTime ? parseTime(data.invoiceTime, "{y}-{m}-{d}") : "--",
+            stkIoBillEntryList: entryList
+          };
+          this.detailDialogVisible = true;
+        })
+        .catch((error) => {
+          console.error("获取入库单详情失败:", error);
+          this.$modal.msgError("获取入库单详情失败");
+        });
+    },
+    closeDetailView() {
+      this.detailDialogVisible = false;
+      this.detailForm = {
+        id: null,
+        billNo: "",
+        supplierName: "",
+        warehouseName: "",
+        createrName: "",
+        billDate: "",
+        totalAmount: "",
+        invoiceNumber: "",
+        invoiceAmount: "",
+        invoiceTime: "",
+        stkIoBillEntryList: []
+      };
+    },
+    loadUserOptions() {
+      listUserAll({})
+        .then((res) => {
+          this.userOptions = res.rows || res.data || [];
+        })
+        .catch(() => {
+          this.userOptions = [];
+        });
+    },
+    handleTransfer() {
+      const rows = Object.keys(this.selectedRowMap || {}).map((key) => this.selectedRowMap[key]).filter(Boolean);
+      if (!rows.length) {
+        this.$modal.msgWarning("请先选择要移交的发票");
+        return;
+      }
+      const currentUserId = this.$store.getters && this.$store.getters.userId != null
+        ? String(this.$store.getters.userId)
+        : "";
+      this.transferTargetRows = rows;
+      this.transferBillNos = rows.map((r) => r.billNo || r.invoiceNo || r.id).filter(Boolean);
+      this.transferForm = {
+        transferUserKey: currentUserId,
+        transferDate: parseTime(new Date(), "{y}-{m}-{d}"),
+        transferStatus: 1
+      };
+      this.transferDialogVisible = true;
+    },
+    submitTransferForm(payload) {
+      const rows = this.transferTargetRows || [];
+      if (!rows.length) {
+        this.$modal.msgWarning("请先选择要移交的发票");
+        return;
+      }
+      const transferStatus = payload && payload.transferStatus != null ? Number(payload.transferStatus) : 1;
+      const transferBy = (payload && payload.transferBy) || "";
+      const transferByName = (payload && payload.transferByName) || "";
+      const transferDate = (payload && payload.transferDate) || parseTime(new Date(), "{y}-{m}-{d}");
+      this.transferring = true;
+      const tasks = rows.map((row) =>
+        getInWarehouse(row.id).then((response) => {
+          const formData = response.data || {};
+          formData.stkIoBillEntryList = null;
+          formData.transferStatus = transferStatus;
+          formData.transferBy = transferBy;
+          formData.transferByName = transferByName;
+          formData.transferDate = transferDate;
+          return updateWarehouse(formData);
+        })
+      );
+      Promise.all(tasks)
+        .then(() => {
+          this.$modal.msgSuccess("移交成功");
+          this.transferDialogVisible = false;
+          this.transferTargetRows = [];
+          this.transferBillNos = [];
+          if (this.$refs.applyMainTable) this.$refs.applyMainTable.clearSelection();
+          this.selectedRowMap = {};
+          this.ids = [];
+          this.multiple = true;
+          this.single = true;
+          this.selectedRow = null;
+          this.getList();
+        })
+        .catch((error) => {
+          console.error("移交失败:", error);
+          const msg = (error && (error.msg || error.message)) || "移交失败";
+          this.$modal.msgError(msg);
+        })
+        .finally(() => {
+          this.transferring = false;
+        });
     },
     resetQuery() {
-      this.dateRange = []
-      this.resetForm('queryForm')
-      this.moreSearchTypes = this.loadMoreSearchDefaults()
-      this.onMoreSearchTypesChange()
-      this.handleQuery()
-    },
-    moreSearchFieldClass(t) {
-      if (t === 'supplier') {
-        return 'more-search-field--select'
-      }
-      return 'more-search-field--text'
-    },
-    loadMoreSearchDefaults() {
-      const bar = this.$refs.moreSearchBar
-      if (bar && typeof bar.loadDefaults === 'function') {
-        return bar.loadDefaults()
-      }
-      const fallback = this.builtInMoreSearchDefaults.slice()
-      try {
-        const raw = localStorage.getItem(this.moreSearchStorageKey)
-        if (!raw) return fallback
-        const parsed = JSON.parse(raw)
-        if (!Array.isArray(parsed)) return fallback
-        const allow = new Set(this.moreSearchOptions.map(o => o.value))
-        const cleaned = parsed.filter(v => allow.has(v))
-        return cleaned.length ? cleaned : fallback
-      } catch (e) {
-        return fallback
-      }
-    },
-    applyMoreSearchToQueryParams(target) {
-      const set = new Set(this.moreSearchTypes || [])
-      const map = {
-        invoiceNo: 'invoiceNo',
-        invoiceCode: 'invoiceCode',
-        supplier: 'supplierId',
-        buyerName: 'buyerName'
-      }
-      Object.keys(map).forEach((type) => {
-        if (!set.has(type)) {
-          target[map[type]] = null
-        }
-      })
-    },
-    onMoreSearchTypesChange() {
-      this.applyMoreSearchToQueryParams(this.queryParams)
+      this.queryParams.invoiceNo = undefined;
+      this.queryParams.billNo = undefined;
+      this.queryParams.warehouseId = undefined;
+      this.queryParams.supplierId = undefined;
+      this.queryParams.transferStatus = undefined;
+      this.queryParams.dateQueryType = "invoice";
+      this.queryParams.beginDate = undefined;
+      this.queryParams.endDate = undefined;
+      this.queryParams.reviewedOnly = 1;
+      this.handleQuery();
     }
   }
-}
+};
 </script>
+
+<style lang="scss">
+html body .app-container.finance-invoice-page .apply-main-table td.apply-col-warehouse.el-table__cell > .cell,
+html body .app-container.finance-invoice-page .apply-main-table .el-table__body td.apply-col-warehouse > .cell,
+html body .app-container.finance-invoice-page .apply-main-table td.apply-col-supplier.el-table__cell > .cell,
+html body .app-container.finance-invoice-page .apply-main-table .el-table__body td.apply-col-supplier > .cell,
+html body .app-container.finance-invoice-page .apply-main-table td.apply-col-billno.el-table__cell > .cell,
+html body .app-container.finance-invoice-page .apply-main-table .el-table__body td.apply-col-billno > .cell {
+  justify-content: flex-start !important;
+  text-align: left !important;
+}
+
+html body .app-container.finance-invoice-page .apply-main-table th.apply-index-col,
+html body .app-container.finance-invoice-page .apply-main-table td.apply-index-col {
+  position: sticky !important;
+  left: 55px !important;
+  z-index: 3;
+  box-sizing: border-box !important;
+  width: 55px !important;
+  min-width: 55px !important;
+  max-width: 55px !important;
+}
+
+html body .app-container.finance-invoice-page .apply-main-table td.apply-index-col {
+  background-color: #fff !important;
+  border-right: 1px solid #e2e8f0;
+}
+
+html body .app-container.finance-invoice-page .apply-main-table th.apply-index-col {
+  z-index: 4;
+  background-color: #f1f5f9 !important;
+  border-right: 1px solid #e2e8f0;
+}
+
+html body .app-container.finance-invoice-page .apply-main-table .el-table__body tr.el-table__row--striped td.apply-index-col {
+  background-color: #fafafa !important;
+}
+
+html body .app-container.finance-invoice-page .apply-main-table .el-table__body tr:hover > td.apply-index-col {
+  background-color: #d6ebff !important;
+}
+
+html body .app-container.finance-invoice-page .apply-main-table .el-table__body tr.apply-row-selected > td.apply-index-col {
+  background-color: #b8daff !important;
+}
+
+html body .app-container.finance-invoice-page .apply-main-table .el-table__body tr.apply-row-selected:hover > td.apply-index-col {
+  background-color: #a0cbff !important;
+}
+</style>

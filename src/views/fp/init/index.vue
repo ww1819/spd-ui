@@ -1,5 +1,5 @@
 <template>
-  <div class="app-container list-page invoice-entry-page" :class="{ 'is-modal-open': detailDialogVisible || invoiceDialogVisible }">
+  <div class="app-container list-page invoice-entry-page invoice-detail-host" :class="{ 'is-modal-open': detailDialogVisible || invoiceDialogVisible }">
     <div class="form-fields-container list-query-panel" v-show="showSearch">
       <el-form :model="searchForm" ref="queryForm" size="small" :inline="true" class="query-form">
         <el-row :gutter="16" class="query-row-first">
@@ -64,9 +64,9 @@
 
     <el-row :gutter="0" class="mb8 list-toolbar">
       <div class="list-toolbar-left">
-        <el-button type="primary" size="small" class="spd-btn spd-btn--primary" @click="onInvoiceSupplement" :disabled="selectedRows.length === 0">发票补录</el-button>
-        <el-button type="primary" size="small" class="spd-btn spd-btn--primary" @click="onReviewEntry">复核入库</el-button>
-        <el-button size="small" class="spd-btn spd-btn--secondary" @click="onUploadPlatform">上传供应链平台</el-button>
+        <el-button type="primary" size="small" icon="el-icon-edit" class="spd-btn spd-btn--primary" @click="onInvoiceSupplement" :disabled="selectedRows.length === 0">发票补录</el-button>
+        <el-button type="primary" size="small" icon="el-icon-circle-check" class="spd-btn spd-btn--primary" :loading="reviewing" @click="onReviewEntry">复核入库</el-button>
+        <el-button size="small" icon="el-icon-upload2" class="spd-btn spd-btn--secondary" @click="onUploadPlatform">上传供应链平台</el-button>
         <el-button type="warning" size="small" icon="el-icon-download" class="spd-btn" @click="onExport">导出</el-button>
       </div>
       <div class="list-toolbar-right">
@@ -86,6 +86,7 @@
         border
         stripe
         @selection-change="handleSelectionChange"
+        @row-dblclick="handleMainRowDblclick"
       >
         <el-table-column type="selection" width="55" align="center" :reserve-selection="true" class-name="apply-select-col" />
         <el-table-column label="序号" width="55" align="center" class-name="apply-index-col" show-overflow-tooltip>
@@ -171,7 +172,7 @@
         </el-table-column>
         <el-table-column label="复核人" min-width="90" align="center" header-align="center" show-overflow-tooltip resizable>
           <template slot-scope="scope">
-            {{ displayUser(scope.row.reviewPerson || scope.row.reviewer, scope.row.reviewByNickName || scope.row.reviewBy || scope.row.reviewerName) }}
+            {{ displayUser(scope.row.reviewPerson || scope.row.reviewer, scope.row.reviewByName || scope.row.reviewByNickName || scope.row.reviewerName || scope.row.reviewBy) }}
           </template>
         </el-table-column>
         <el-table-column label="复核日期" min-width="110" align="center" header-align="center" show-overflow-tooltip resizable>
@@ -249,6 +250,7 @@ export default {
       tableData: [],
       total: 0,
       selectedRows: [],
+      reviewing: false,
       invoiceDialogVisible: false,
       detailDialogVisible: false,
       viewMode: false,
@@ -419,6 +421,20 @@ export default {
     handleSelectionChange(selection) {
       this.selectedRows = selection || [];
     },
+    handleMainRowDblclick(row, column) {
+      if (!row || !this.$refs.applyMainTable) return;
+      const type = column && column.type;
+      const label = column && column.label;
+      if (type === "selection" || label === "操作") return;
+      this.$refs.applyMainTable.toggleRowSelection(row);
+    },
+    hasInvoiceInfo(row) {
+      if (!row) return false;
+      const number = row.invoiceNumber != null ? String(row.invoiceNumber).trim() : "";
+      const amount = row.invoiceAmount != null ? String(row.invoiceAmount).trim() : "";
+      const date = row.invoiceTime != null ? String(row.invoiceTime).trim() : "";
+      return number !== "" && amount !== "" && date !== "";
+    },
     handleView(row) {
       getInWarehouse(row.id)
         .then((response) => {
@@ -524,7 +540,46 @@ export default {
         });
     },
     onReviewEntry() {
-      this.$message.info("复核入库功能待完善");
+      const rows = this.selectedRows || [];
+      if (!rows.length) {
+        this.$modal.msgWarning("请先选择要复核入库的单据");
+        return;
+      }
+      if (rows.some((row) => !this.hasInvoiceInfo(row))) {
+        this.$modal.msgWarning("未补录发票信息");
+        return;
+      }
+      const nickName = (this.$store.getters && this.$store.getters.nickName) || "";
+      const userName = (this.$store.getters && this.$store.getters.name) || "";
+      const reviewByName = nickName || userName;
+      const reviewDate = parseTime(new Date(), "{y}-{m}-{d} {h}:{i}:{s}");
+      this.reviewing = true;
+      const tasks = rows.map((row) =>
+        getInWarehouse(row.id).then((response) => {
+          const formData = response.data || {};
+          formData.stkIoBillEntryList = null;
+          formData.reviewStatus = 1;
+          formData.reviewBy = userName;
+          formData.reviewByName = reviewByName;
+          formData.reviewDate = reviewDate;
+          return updateWarehouse(formData);
+        })
+      );
+      Promise.all(tasks)
+        .then(() => {
+          this.$modal.msgSuccess("复核入库成功");
+          if (this.$refs.applyMainTable) this.$refs.applyMainTable.clearSelection();
+          this.selectedRows = [];
+          this.getList();
+        })
+        .catch((error) => {
+          console.error("复核入库失败:", error);
+          const msg = (error && (error.msg || error.message)) || "复核入库失败";
+          this.$modal.msgError(msg);
+        })
+        .finally(() => {
+          this.reviewing = false;
+        });
     },
     onUploadPlatform() {
       this.$message.info("上传供应链平台功能待完善");

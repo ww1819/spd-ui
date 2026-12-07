@@ -92,6 +92,7 @@ export function buildGzAcceptancePrintRowFromDetail(summaryRow, detailData, prin
     const fdUnit = prod.fdUnit || {}
     return {
       batchNumber: line.batchNumber || '',
+      inHospitalCode: line.inHospitalCode || '',
       amt: line.amt,
       qty: line.qty,
       price: line.price,

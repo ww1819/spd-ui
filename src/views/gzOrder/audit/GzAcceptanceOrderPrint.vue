@@ -42,7 +42,18 @@
       </div>
 
       <table class="detail-table" :style="tableStyle">
-        <colgroup>
+        <colgroup v-if="isShipmentPrint">
+          <col style="width: 16%;" />
+          <col style="width: 10%;" />
+          <col style="width: 5%;" />
+          <col style="width: 6%;" />
+          <col style="width: 9%;" />
+          <col style="width: 10%;" />
+          <col style="width: 12%;" />
+          <col style="width: 14%;" />
+          <col style="width: 18%;" />
+        </colgroup>
+        <colgroup v-else>
           <col style="width: 20%;" />
           <col style="width: 12%;" />
           <col style="width: 5%;" />
@@ -61,6 +72,7 @@
             <th><span class="th-text">采购价</span></th>
             <th><span class="th-text">采购金额</span></th>
             <th><span class="th-text">批号</span></th>
+            <th v-if="isShipmentPrint"><span class="th-text">院内码</span></th>
             <th><span class="th-text">产地</span></th>
           </tr>
         </thead>
@@ -73,6 +85,7 @@
             <td>{{ formatPrice(item.unitPrice != null ? item.unitPrice : item.price) }}</td>
             <td>{{ formatAmt(item.amt) }}</td>
             <td class="cell-textual"><span class="cell-text">{{ item.batchNumber || '' }}</span></td>
+            <td v-if="isShipmentPrint" class="cell-textual"><span class="cell-text">{{ item.inHospitalCode || '' }}</span></td>
             <td class="cell-textual"><span class="cell-text">{{ item.factoryName || '' }}</span></td>
           </tr>
           <tr v-if="pageIndex === pagedDetailList.length - 1" class="print-total-row">
@@ -81,6 +94,7 @@
             </td>
             <td class="total-amt-cell">{{ row.totalAmt != null ? formatAmt(row.totalAmt) : '' }}</td>
             <td></td>
+            <td v-if="isShipmentPrint"></td>
             <td></td>
           </tr>
         </tbody>
@@ -130,8 +144,11 @@ export default {
     }
   },
   computed: {
+    isShipmentPrint() {
+      return this.printKind === 'shipment' || (this.row && this.row.printKind === 'shipment')
+    },
     documentTitle() {
-      return this.printKind === 'shipment' ? '高值备货出库单' : '高值备货验收单'
+      return this.isShipmentPrint ? '高值备货出库单' : '高值备货验收单'
     },
     partyDisplayName() {
       if (!this.row) return ''
