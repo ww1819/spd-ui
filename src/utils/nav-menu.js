@@ -78,6 +78,9 @@ const MEGA_GROUP_ICON_FALLBACK = {
   人员权限: 'peoples',
   系统管理: 'system',
   财务管理: 'money',
+  月结管理: 'table',
+  结算管理: 'money',
+  发票管理: 'form',
   数据中心: 'chart',
   高值管理: 'skill'
 }
@@ -283,6 +286,14 @@ export function buildMegaGroups(item) {
       '科室盘点',
       '新品申购',
       '科室管理'
+    ])
+  }
+  // 财务管理：月结 | 结算 | 发票
+  if (menuTitle(item) === '财务管理') {
+    groups = sortGroupsByPreferred(groups, [
+      '月结管理',
+      '结算管理',
+      '发票管理'
     ])
   }
   return { groups, leafTo: null }
