@@ -241,7 +241,7 @@ export default {
         invoiceNumber: "",
         beginDate: "",
         endDate: "",
-        reviewStatus: ""
+        reviewStatus: "未复核"
       },
       queryParams: {
         pageNum: 1,
@@ -381,7 +381,7 @@ export default {
         invoiceNumber: "",
         beginDate: "",
         endDate: "",
-        reviewStatus: ""
+        reviewStatus: "未复核"
       };
       this.queryParams.pageNum = 1;
       this.getList();
@@ -592,6 +592,11 @@ export default {
 </script>
 
 <style lang="scss">
+/* 日期检索框缩短（覆盖全局 apply-query-date 200px） */
+html body .app-container.invoice-entry-page .list-query-panel .el-form .apply-query-date.el-date-editor {
+  width: 140px !important;
+}
+
 /* 仓库 / 供应商：表头居中，明细左对齐（覆盖 body .cell 的 justify-content:center） */
 html body .app-container.invoice-entry-page .apply-main-table td.apply-col-warehouse.el-table__cell > .cell,
 html body .app-container.invoice-entry-page .apply-main-table .el-table__body td.apply-col-warehouse > .cell,
