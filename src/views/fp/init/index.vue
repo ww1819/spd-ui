@@ -93,13 +93,32 @@
             {{ (queryParams.pageNum - 1) * queryParams.pageSize + scope.$index + 1 }}
           </template>
         </el-table-column>
-        <el-table-column label="单号" prop="billNo" min-width="150" align="left" header-align="center" show-overflow-tooltip resizable />
-        <el-table-column label="仓库" min-width="120" align="center" header-align="center" show-overflow-tooltip resizable>
+        <el-table-column label="单号" prop="billNo" min-width="150" align="left" header-align="center" show-overflow-tooltip resizable class-name="apply-col-billno" />
+        <el-table-column
+          label="仓库"
+          min-width="120"
+          align="left"
+          header-align="center"
+          show-overflow-tooltip
+          resizable
+          class-name="apply-col-warehouse"
+        >
           <template slot-scope="scope">
             {{ (scope.row.warehouse && scope.row.warehouse.name) || scope.row.warehouseName || "--" }}
           </template>
         </el-table-column>
-        <el-table-column label="供应商" min-width="160" align="left" header-align="center" show-overflow-tooltip resizable>
+        <el-table-column
+          label="供应商"
+          prop="supplier.name"
+          min-width="160"
+          align="left"
+          header-align="center"
+          show-overflow-tooltip
+          resizable
+          sortable
+          class-name="apply-col-supplier"
+          :sort-method="(a, b) => sortByNested(a, b, 'supplier.name')"
+        >
           <template slot-scope="scope">
             {{ (scope.row.supplier && scope.row.supplier.name) || scope.row.supplierName || "--" }}
           </template>
@@ -168,9 +187,9 @@
         <el-table-column label="备注" prop="remark" min-width="140" align="left" header-align="center" show-overflow-tooltip resizable>
           <template slot-scope="scope">{{ scope.row.remark || "--" }}</template>
         </el-table-column>
-        <el-table-column label="操作" align="center" width="90" fixed="right" class-name="apply-action-col small-padding fixed-width">
+        <el-table-column label="操作" align="center" header-align="center" width="90" class-name="apply-action-col small-padding fixed-width">
           <template slot-scope="scope">
-            <el-button size="mini" type="text" icon="el-icon-view" @click="handleView(scope.row)">查看</el-button>
+            <el-button size="mini" type="text" icon="el-icon-view" @click.stop="handleView(scope.row)">查看</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -286,6 +305,25 @@ export default {
   },
   methods: {
     parseTime,
+    sortByNested(a, b, path) {
+      const getVal = (obj) => {
+        if (!obj) return "";
+        const keys = path.split(".");
+        let v = obj;
+        for (const k of keys) {
+          v = v && v[k];
+        }
+        if (v == null && path === "supplier.name") {
+          v = obj.supplierName;
+        }
+        return v != null ? String(v) : "";
+      };
+      const va = getVal(a);
+      const vb = getVal(b);
+      if (va < vb) return -1;
+      if (va > vb) return 1;
+      return 0;
+    },
     updateMainTableHeight() {
       const panel = this.$refs.tablePanel;
       const pagWrap = this.$refs.paginationWrap;
@@ -351,6 +389,7 @@ export default {
       const params = {
         ...this.queryParams,
         billType: "101",
+        billStatus: 2,
         warehouseId: this.searchForm.warehouseId || undefined,
         supplierId: this.searchForm.supplierId || undefined,
         billNo: this.searchForm.billNo || undefined,
@@ -360,7 +399,7 @@ export default {
       };
       listWarehouse(params)
         .then((response) => {
-          let rows = response.rows || [];
+          let rows = (response.rows || []).filter((r) => String(r.billStatus) === "2");
           if (this.searchForm.reviewStatus === "已复核") {
             rows = rows.filter((r) => this.displayReviewStatus(r) === "已复核");
           } else if (this.searchForm.reviewStatus === "未复核") {
@@ -493,3 +532,26 @@ export default {
   }
 };
 </script>
+
+<style lang="scss">
+/* 仓库 / 供应商：表头居中，明细左对齐（覆盖 body .cell 的 justify-content:center） */
+html body .app-container.invoice-entry-page .apply-main-table td.apply-col-warehouse.el-table__cell > .cell,
+html body .app-container.invoice-entry-page .apply-main-table .el-table__body td.apply-col-warehouse > .cell,
+html body .app-container.invoice-entry-page .apply-main-table td.apply-col-supplier.el-table__cell > .cell,
+html body .app-container.invoice-entry-page .apply-main-table .el-table__body td.apply-col-supplier > .cell,
+html body .app-container.invoice-entry-page .apply-main-table td.apply-col-billno.el-table__cell > .cell,
+html body .app-container.invoice-entry-page .apply-main-table .el-table__body td.apply-col-billno > .cell {
+  justify-content: flex-start !important;
+  text-align: left !important;
+}
+html body .app-container.invoice-entry-page .apply-main-table th.apply-col-warehouse .cell,
+html body .app-container.invoice-entry-page .apply-main-table th.apply-col-supplier .cell,
+html body .app-container.invoice-entry-page .apply-main-table th.apply-col-billno .cell {
+  justify-content: center !important;
+  text-align: center !important;
+}
+html body .app-container.invoice-entry-page .apply-main-table td.apply-action-col .el-button--text {
+  color: #2563eb;
+  padding: 0 4px;
+}
+</style>
