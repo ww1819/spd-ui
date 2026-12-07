@@ -502,10 +502,12 @@ export default {
       }
       getInWarehouse(this.invoiceForm.id)
         .then((response) => {
-          const formData = response.data;
+          const formData = response.data || {};
           formData.invoiceNumber = this.invoiceForm.invoiceNumber;
           formData.invoiceAmount = this.invoiceForm.invoiceAmount;
           formData.invoiceTime = this.invoiceForm.invoiceTime;
+          // 补录只改主表发票字段；不回传明细，避免已审核单被当成「改明细」拦截（与退货无关）
+          formData.stkIoBillEntryList = null;
           return updateWarehouse(formData);
         })
         .then(() => {
@@ -517,7 +519,8 @@ export default {
         })
         .catch((error) => {
           console.error("发票补录失败:", error);
-          this.$modal.msgError("发票补录失败");
+          const msg = (error && (error.msg || error.message)) || "发票补录失败";
+          this.$modal.msgError(msg);
         });
     },
     onReviewEntry() {
