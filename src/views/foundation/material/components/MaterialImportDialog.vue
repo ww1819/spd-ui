@@ -160,7 +160,7 @@
       </div>
 
       <el-dialog
-        title="校验解析进度"
+        :title="upload.progressTitle || '校验解析进度'"
         :visible.sync="upload.validateProgressVisible"
         width="420px"
         append-to-body
