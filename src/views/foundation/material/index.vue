@@ -884,7 +884,7 @@
 </template>
 
 <script>
-import { listMaterial, getMaterial, delMaterial, addMaterial, updateMaterial, pushMaterialArchive, updateMaterialReferred, batchUpdateMaterial, disableMaterial, enableMaterial, getMaterialStatusLog, getMaterialChangeLog, getMaterialTimeline, validateMaterialImportAdd, importMaterialAddData, validateMaterialImportUpdate, importMaterialUpdateData, createFactoriesForMaterialImport, listHisChargeItem, fetchHisChargeItemMirror, exportHisChargeItem, updateHisChargeItemValueLevel, batchUpdateHisChargeItemValueLevel, syncMaterialValueLevelToHisChargeItem } from "@/api/foundation/material";
+import { listMaterial, getMaterial, delMaterial, addMaterial, updateMaterial, pushMaterialArchive, updateMaterialReferred, batchUpdateMaterial, disableMaterial, enableMaterial, getMaterialStatusLog, getMaterialChangeLog, getMaterialTimeline, validateMaterialImportAdd, importMaterialAddPrepare, importMaterialAddChunk, validateMaterialImportUpdate, importMaterialUpdatePrepare, importMaterialUpdateChunk, createFactoriesForMaterialImport, listHisChargeItem, fetchHisChargeItemMirror, exportHisChargeItem, updateHisChargeItemValueLevel, batchUpdateHisChargeItemValueLevel, syncMaterialValueLevelToHisChargeItem } from "@/api/foundation/material";
 import { matchFocus18ByMedicalNo } from "@/api/foundation/focus18";
 import {
   exportPreviewRowsToXlsx,
@@ -2398,27 +2398,32 @@ export default {
     /**
      * 校验解析 / 确认导入共用进度弹窗（绿色进度条）
      * @param {'validate'|'import'} kind
+     * @param {{ total?: number, imported?: number }} real 导入真实进度（仅 import）
      */
-    startMaterialImportValidateProgress(kind) {
+    startMaterialImportValidateProgress(kind, real) {
       const isImport = kind === "import";
       this.stopMaterialImportValidateProgress();
       this._materialImportProgressStartedAt = Date.now();
       this._materialImportProgressKind = isImport ? "import" : "validate";
       this.upload.progressTitle = isImport ? "确认导入进度" : "校验解析进度";
-      this.upload.validateProgress = 2;
-      this.upload.validateProgressVisible = true;
       this.upload.validateProgressStatus = undefined;
+      this.upload.validateProgressVisible = true;
+      if (isImport) {
+        const total = Math.max(0, Number((real && real.total) != null ? real.total : (this.upload.totalRows || 0)));
+        const imported = Math.max(0, Number((real && real.imported) != null ? real.imported : 0));
+        this.applyMaterialImportRealProgress(total, imported);
+        this.upload.validateProgressHint = "按块写入数据库，进度与已导入条数同步";
+        return;
+      }
+      this.upload.validateProgress = 2;
       const rows = this.upload.totalRows || ((this.importPreview.rows && this.importPreview.rows.length) || 0);
-      this.upload.validateProgressText = isImport
-        ? (rows ? "正在导入 " + rows + " 行数据…" : "正在确认导入…")
-        : (rows ? "正在上传并校验 " + rows + " 行数据…" : "正在上传并校验解析…");
-      this.upload.validateProgressHint = isImport
-        ? "大批量写入可能需要数分钟，请稍候，进度会在服务端完成后自动结束"
-        : "大文件可能需要数十秒，请稍候，进度会在服务端完成后自动结束";
-      // 服务端整批无实时进度：用缓升动画表示「仍在处理」，最高到 95%，返回后到 100%
+      this.upload.validateProgressText = rows
+        ? "正在上传并校验 " + rows + " 行数据…"
+        : "正在上传并校验解析…";
+      this.upload.validateProgressHint = "大文件可能需要数十秒，请稍候，进度会在服务端完成后自动结束";
+      // 校验仍为整批接口：缓升动画最高 95%，返回后到 100%
       this._materialImportProgressTimer = setInterval(() => {
         const elapsed = Date.now() - this._materialImportProgressStartedAt;
-        // 前 30 秒升到约 70%，之后缓慢逼近 95%，避免卡死在固定 90% 且无反馈
         let next;
         if (elapsed <= 30000) {
           next = 2 + (elapsed / 30000) * 68;
@@ -2430,16 +2435,19 @@ export default {
         if (next > this.upload.validateProgress) {
           this.upload.validateProgress = next;
         }
-        if (isImport) {
-          this.upload.validateProgressText = rows
-            ? "正在导入 " + rows + " 行…已用时 " + this.formatMaterialImportElapsed(elapsed)
-            : "正在确认导入…已用时 " + this.formatMaterialImportElapsed(elapsed);
-        } else {
-          this.upload.validateProgressText = rows
-            ? "正在校验 " + rows + " 行…已用时 " + this.formatMaterialImportElapsed(elapsed)
-            : "正在校验解析…已用时 " + this.formatMaterialImportElapsed(elapsed);
-        }
+        this.upload.validateProgressText = rows
+          ? "正在校验 " + rows + " 行…已用时 " + this.formatMaterialImportElapsed(elapsed)
+          : "正在校验解析…已用时 " + this.formatMaterialImportElapsed(elapsed);
       }, 300);
+    },
+    /** 确认导入：进度条与「共/已导入/剩余」条数一一对应 */
+    applyMaterialImportRealProgress(total, imported) {
+      const t = Math.max(0, Number(total) || 0);
+      const done = Math.min(t, Math.max(0, Number(imported) || 0));
+      const remain = Math.max(0, t - done);
+      const pct = t > 0 ? Math.min(100, Math.floor((done * 100) / t)) : 0;
+      this.upload.validateProgress = pct;
+      this.upload.validateProgressText = "共" + t + "条，正在导入" + done + "条，剩余" + remain + "条";
     },
     finishMaterialImportValidateProgress(ok) {
       this.stopMaterialImportValidateProgress();
@@ -2462,6 +2470,13 @@ export default {
         this.upload.validateProgressVisible = false;
       }, hideDelay);
       return hideDelay;
+    },
+    unwrapMaterialImportChunkPayload(res) {
+      if (!res) return {};
+      if (res.data && typeof res.data === "object" && (res.data.taskId != null || res.data.total != null || res.data.imported != null)) {
+        return res.data;
+      }
+      return res;
     },
     downloadMaterialImportTemplate() {
       if (this.upload.mode !== "update") {
@@ -2791,23 +2806,51 @@ export default {
         return;
       }
       this.upload.isUploading = true;
-      this.startMaterialImportValidateProgress("import");
+      const totalHint = this.upload.totalRows != null ? this.upload.totalRows : ((this.importPreview.rows && this.importPreview.rows.length) || 0);
+      this.startMaterialImportValidateProgress("import", { total: totalHint, imported: 0 });
       try {
         const isUpdate = this.upload.mode === "update";
-        const res2 = isUpdate ? await importMaterialUpdateData(f, true) : await importMaterialAddData(f, true);
-        const d2 = res2.data || {};
-        if (d2.previewRows && d2.previewRows.length) {
-          this.showMaterialImportPreviewFromPayload(d2, isUpdate ? "耗材档案更新导入 — 导入结果" : "耗材档案新增导入 — 导入结果");
+        const prepRes = isUpdate ? await importMaterialUpdatePrepare(f) : await importMaterialAddPrepare(f);
+        const prep = this.unwrapMaterialImportChunkPayload(prepRes);
+        const taskId = prep.taskId;
+        const total = Number(prep.total != null ? prep.total : totalHint) || 0;
+        if (!taskId) {
+          throw new Error("未获得导入任务号，请重试");
+        }
+        this.applyMaterialImportRealProgress(total, 0);
+        let finished = false;
+        let imported = 0;
+        let lastMsg = "";
+        const chunkLimit = 200;
+        for (let guard = 0; guard < 100000 && !finished; guard++) {
+          const chunkRes = isUpdate
+            ? await importMaterialUpdateChunk(taskId, chunkLimit)
+            : await importMaterialAddChunk(taskId, chunkLimit);
+          const chunk = this.unwrapMaterialImportChunkPayload(chunkRes);
+          imported = Number(chunk.imported != null ? chunk.imported : imported) || 0;
+          const t = Number(chunk.total != null ? chunk.total : total) || total;
+          this.applyMaterialImportRealProgress(t, imported);
+          finished = !!chunk.finished;
+          if (chunk.msg) {
+            lastMsg = String(chunk.msg);
+          }
+          if (!finished && imported <= 0 && guard > 2) {
+            // 防止空转
+            break;
+          }
         }
         const hideDelay = this.finishMaterialImportValidateProgress(true);
         await new Promise((resolve) => setTimeout(resolve, hideDelay));
-        this.$alert("<div style='overflow:auto;max-height:60vh;padding:10px 20px 0'>" + res2.msg + "</div>", "导入结果", { dangerouslyUseHTMLString: true });
+        const resultMsg = lastMsg || ("耗材档案" + (isUpdate ? "更新" : "新增") + "导入完成，共 " + imported + " 条");
+        this.$alert("<div style='overflow:auto;max-height:60vh;padding:10px 20px 0'>" + resultMsg + "</div>", "导入结果", { dangerouslyUseHTMLString: true });
         this.closeMaterialImport();
         this.refreshListAfterMutation();
       } catch (e) {
         this.finishMaterialImportValidateProgress(false);
         if (e !== "cancel" && e !== "close") {
-          /* request 已提示 */
+          if (e && !e.responseData && (e.message || e.msg)) {
+            this.$modal.msgError(String(e.message || e.msg));
+          }
         }
       } finally {
         this.upload.isUploading = false;

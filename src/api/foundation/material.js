@@ -238,6 +238,30 @@ export function importMaterialAddData(file, confirm) {
   })
 }
 
+/** 新增导入：准备分块任务 */
+export function importMaterialAddPrepare(file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return request({
+    url: '/foundation/material/importAddPrepare',
+    method: 'post',
+    data: formData,
+    timeout: MATERIAL_IMPORT_TIMEOUT_MS,
+    headers: { 'Content-Type': 'multipart/form-data', repeatSubmit: false }
+  })
+}
+
+/** 新增导入：按块落库（回报真实进度） */
+export function importMaterialAddChunk(taskId, limit = 200) {
+  return request({
+    url: '/foundation/material/importAddChunk',
+    method: 'post',
+    params: { taskId, limit },
+    timeout: MATERIAL_IMPORT_TIMEOUT_MS,
+    headers: { repeatSubmit: false }
+  })
+}
+
 /** 耗材档案更新导入：校验 */
 export function validateMaterialImportUpdate(file) {
   const formData = new FormData()
@@ -261,6 +285,30 @@ export function importMaterialUpdateData(file, confirm) {
     data: formData,
     timeout: MATERIAL_IMPORT_TIMEOUT_MS,
     headers: { 'Content-Type': 'multipart/form-data', repeatSubmit: false }
+  })
+}
+
+/** 更新导入：准备分块任务 */
+export function importMaterialUpdatePrepare(file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return request({
+    url: '/foundation/material/importUpdatePrepare',
+    method: 'post',
+    data: formData,
+    timeout: MATERIAL_IMPORT_TIMEOUT_MS,
+    headers: { 'Content-Type': 'multipart/form-data', repeatSubmit: false }
+  })
+}
+
+/** 更新导入：按块落库 */
+export function importMaterialUpdateChunk(taskId, limit = 200) {
+  return request({
+    url: '/foundation/material/importUpdateChunk',
+    method: 'post',
+    params: { taskId, limit },
+    timeout: MATERIAL_IMPORT_TIMEOUT_MS,
+    headers: { repeatSubmit: false }
   })
 }
 
