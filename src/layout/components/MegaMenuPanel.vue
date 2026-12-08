@@ -209,6 +209,7 @@ export default {
         const el = this.$refs.panel
         if (!el) return
         const h = el.offsetHeight
+        const w = el.offsetWidth
         const maxBottom = vh - pad
         // 优先：悬停项落在标题附近；空间不够时再整体上移/下压
         let nextTop = Math.round(itemMid - headerAlign)
@@ -216,9 +217,8 @@ export default {
           nextTop = maxBottom - h
         }
         nextTop = Math.min(Math.max(pad, nextTop), Math.max(pad, maxBottom - h))
-        if (nextTop !== this.pos.top) {
-          this.pos = { ...this.pos, top: nextTop }
-        }
+        // 锁定测宽，长菜单名悬停放大时不再撑开弹层
+        this.pos = { ...this.pos, top: nextTop, width: w }
       })
     }
   }
@@ -234,11 +234,13 @@ $text: #3a4350;
 .mega-menu-panel {
   position: fixed;
   z-index: 2000;
-  min-width: 560px;
-  max-width: min(900px, calc(100vw - 220px));
+  /* 加宽：长菜单名（如高值条码追溯查询）悬停放大时不撑开弹层 */
+  min-width: 760px;
+  max-width: min(1100px, calc(100vw - 200px));
   height: auto;
   max-height: calc(100vh - 24px);
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   background: $paper;
   color: $text;
   border: none;
@@ -340,15 +342,16 @@ $text: #3a4350;
 
 .mega-menu-inner {
   display: grid;
-  /* 一行三列；分组顶对齐，避免短列被撑出大块空白 */
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* 一行三列；列宽留足长文案+悬停放大余量 */
+  grid-template-columns: repeat(3, minmax(200px, 1fr));
   align-items: start;
-  gap: 22px 28px;
-  padding: 8px 28px 28px;
+  gap: 22px 56px;
+  padding: 8px 36px 28px;
 }
 
 .mega-group {
   min-width: 0;
+  overflow: visible;
 }
 
 .mega-group-title {
@@ -387,15 +390,17 @@ $text: #3a4350;
   padding: 7px 10px;
   margin: 0 -10px;
   border-radius: 8px;
-  transform: scale(1);
+  /* 按放大字号占位，常态缩小；悬停只改 scale，不撑开布局 */
+  font-size: 17px;
+  line-height: 22px;
+  transform: scale(0.88);
   transform-origin: left center;
-  transition: transform 0.18s ease, font-size 0.18s ease, color 0.15s ease, background 0.15s ease;
+  transition: transform 0.18s ease, color 0.15s ease, background 0.15s ease;
 }
 
 .mega-group-title--link:hover {
   background: color-mix(in srgb, var(--current-color, #2563eb) 12%, #fff);
   color: var(--current-color, #2563eb);
-  font-size: 17px;
   transform: scale(1.06);
 }
 
@@ -412,7 +417,8 @@ $text: #3a4350;
 
 .mega-link {
   display: block;
-  font-size: 15px;
+  /* 按 17px 占位，常态 scale(0.88)≈15px；悬停放大溢出到列间距 */
+  font-size: 17px;
   line-height: 22px;
   color: $muted;
   text-decoration: none;
@@ -420,19 +426,19 @@ $text: #3a4350;
   margin: 0 -10px;
   border-radius: 8px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow: visible;
   font-weight: 400;
-  transform: scale(1);
+  transform: scale(0.88);
   transform-origin: left center;
-  transition: transform 0.18s ease, font-size 0.18s ease, color 0.15s ease, background 0.15s ease;
+  transition: transform 0.18s ease, color 0.15s ease, background 0.15s ease;
 }
 
 .mega-link:hover {
   background: color-mix(in srgb, var(--current-color, #2563eb) 14%, #fff);
   color: var(--current-color, #2563eb);
-  font-size: 17px;
   transform: scale(1.06);
+  position: relative;
+  z-index: 2;
 }
 
 .mega-link.is-active {
@@ -442,7 +448,8 @@ $text: #3a4350;
 }
 
 .mega-link.is-active:hover {
-  font-size: 17px;
   transform: scale(1.06);
+  position: relative;
+  z-index: 2;
 }
 </style>

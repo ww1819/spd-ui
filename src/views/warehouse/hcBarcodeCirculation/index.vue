@@ -1,5 +1,5 @@
 <template>
-  <div class="app-container list-page hc-barcode-trace">
+  <div class="app-container list-page hc-barcode-trace hc-barcode-trace-page">
     <div class="form-fields-container list-query-panel">
       <el-form ref="queryForm" :model="queryParams" size="small" :inline="true" class="query-form trace-query-form">
         <el-form-item label="条码">
@@ -58,7 +58,7 @@
       </div>
 
       <div class="trace-flow-body" v-loading="flowLoading">
-        <div class="trace-flow-track">
+        <div class="trace-flow-track" :class="{ 'is-reverse': traceDirection === 'reverse' }">
           <div
             v-for="(node, idx) in displayNodes"
             :key="node.key"
@@ -67,33 +67,51 @@
               'is-' + node.status,
               { 'is-last': idx === displayNodes.length - 1 }
             ]"
-            @mouseenter="activeHoverKey = node.key"
-            @mouseleave="activeHoverKey = ''"
           >
-            <div class="trace-node-connector" v-if="idx < displayNodes.length - 1" />
-            <div class="trace-node-mark">
-              <i v-if="node.status === 'done'" class="el-icon-success" />
-              <span v-else class="trace-node-bullet" />
+            <div class="trace-node-connector" v-if="idx < displayNodes.length - 1">
+              <span class="trace-node-arrow" />
             </div>
-            <div class="trace-node-label">{{ node.label }}</div>
-            <div class="trace-node-place">{{ node.place || '—' }}</div>
-
-            <div
-              v-if="activeHoverKey === node.key && node.tip"
-              class="trace-node-tip"
+            <el-popover
+              placement="top"
+              trigger="hover"
+              :open-delay="80"
+              :visible-arrow="true"
+              popper-class="hc-trace-node-tip-popper"
             >
-              <div v-for="(line, li) in node.tipLines" :key="li" class="tip-line">{{ line }}</div>
-            </div>
+              <div class="tip-title">{{ node.label }}</div>
+              <div v-for="(item, li) in node.tipFields" :key="li" class="tip-line">
+                <span class="tip-k">{{ item.label }}:</span>
+                <span class="tip-v">{{ item.value }}</span>
+              </div>
+              <div slot="reference" class="trace-node-ref">
+                <div class="trace-node-mark">
+                  <i
+                    v-if="node.status === 'done' || node.status === 'settled' || node.status === 'current'"
+                    class="el-icon-check"
+                  />
+                  <i v-else :class="node.icon" class="trace-node-icon" />
+                </div>
+                <div class="trace-node-label">{{ node.label }}</div>
+                <div class="trace-node-place">{{ node.place || '—' }}</div>
+                <div class="trace-node-time">{{ node.timeText }}</div>
+                <div class="trace-node-sub">{{ node.subPlace }}</div>
+              </div>
+            </el-popover>
           </div>
         </div>
-        <div class="trace-flow-summary">{{ flowSummaryText }}</div>
       </div>
     </el-card>
 
-    <el-card shadow="never" class="trace-detail-card">
-      <div class="trace-detail-title">高值耗材追溯明细</div>
-      <el-table v-loading="loading" :data="dataList" border stripe size="small" :max-height="tableMaxHeight">
-        <el-table-column label="标签码" prop="barcodeValue" min-width="150" show-overflow-tooltip fixed="left" />
+    <el-card shadow="never" class="trace-detail-card" ref="detailCard">
+      <el-table
+        v-loading="loading"
+        :data="dataList"
+        border
+        stripe
+        class="trace-detail-table"
+        :height="tableHeight"
+      >
+        <el-table-column label="标签码" prop="barcodeValue" min-width="150" show-overflow-tooltip />
         <el-table-column label="单据类型" min-width="100" align="center">
           <template slot-scope="scope">
             <el-tag size="mini" :type="billTagType(scope.row)" effect="plain">{{ billTagText(scope.row) }}</el-tag>
@@ -132,13 +150,6 @@
         <el-table-column label="备注" prop="remark" min-width="120" show-overflow-tooltip />
       </el-table>
 
-      <pagination
-        v-show="total > 0"
-        :total="total"
-        :page.sync="queryParams.pageNum"
-        :limit.sync="queryParams.pageSize"
-        @pagination="getList"
-      />
     </el-card>
   </div>
 </template>
@@ -146,17 +157,16 @@
 <script>
 import { listHcBarcodeCirculation } from '@/api/warehouse/hcBarcodePublic'
 
-/** 固定履历节点（顺序不可少） */
+/** 固定履历节点（已去掉中心库入库） */
 const TRACE_NODE_DEFS = [
-  { key: 'supplierArrival', label: '供应商到货', place: '供应商', reach: 0 },
-  { key: 'arrivalAccept', label: '到货验收', place: '中心库', reach: 1 },
-  { key: 'udiCode', label: 'UDI/赋码', place: '中心库', reach: 2 },
-  { key: 'centerIn', label: '中心库入库', place: '中心库', reach: 3 },
-  { key: 'pickShip', label: '拣货配送', place: '中心库', reach: 4 },
-  { key: 'orReceive', label: '手术间接收', place: '手术间', reach: 5 },
-  { key: 'followUse', label: '跟台使用', place: '手术间', reach: 6 },
-  { key: 'consumeConfirm', label: '消耗确认', place: '消耗计费', reach: 7 },
-  { key: 'settleWriteoff', label: '结算核销', place: '已结算核销', reach: 8 }
+  { key: 'supplierArrival', label: '供应商到货', place: '供应商', reach: 0, icon: 'el-icon-truck' },
+  { key: 'arrivalAccept', label: '到货验收', place: '中心库', reach: 1, icon: 'el-icon-document-checked' },
+  { key: 'udiCode', label: 'UDI/赋码', place: '中心库', reach: 2, icon: 'el-icon-price-tag' },
+  { key: 'pickShip', label: '拣货配送', place: '中心库', reach: 3, icon: 'el-icon-s-promotion' },
+  { key: 'orReceive', label: '手术间接收', place: '手术间', reach: 4, icon: 'el-icon-receiving' },
+  { key: 'followUse', label: '跟台使用', place: '手术间', reach: 5, icon: 'el-icon-first-aid-kit' },
+  { key: 'consumeConfirm', label: '消耗确认', place: '消耗计费', reach: 6, icon: 'el-icon-s-claim' },
+  { key: 'settleWriteoff', label: '结算核销', place: '已结算核销', reach: 7, icon: 'el-icon-s-finance' }
 ]
 
 export default {
@@ -168,18 +178,20 @@ export default {
       total: 0,
       dataList: [],
       flowRows: [],
-      tableMaxHeight: 420,
+      /** 与库存明细一致的行高；表高按明细区剩余空间测算，保证页底 8px 留白 */
+      tableRowHeight: 42,
+      tableHeaderHeight: 42,
+      tableHeight: 420,
+      maxDetailRows: 9,
       traceDirection: 'forward',
-      activeHoverKey: '',
       queryParams: {
         pageNum: 1,
-        pageSize: 10,
+        pageSize: 9,
         hcBarcodeMasterId: undefined,
         barcodeValue: undefined,
         materialCode: undefined,
         billNo: undefined
-      },
-      _resizeHandler: null
+      }
     }
   },
   computed: {
@@ -196,11 +208,12 @@ export default {
         const s = String(r.masterStatus || r.master_status || '').toUpperCase()
         return s === 'CONSUMED'
       })
-      if (consumed && max < 7) max = 7
+      if (consumed && max < 6) max = 6
       return max
     },
     displayNodes() {
       const reached = this.reachedIndex
+      const lastIdx = TRACE_NODE_DEFS.length - 1
       const nodes = TRACE_NODE_DEFS.map((def) => {
         let status = 'pending'
         if (reached < 0) {
@@ -208,69 +221,64 @@ export default {
         } else if (def.reach < reached) {
           status = 'done'
         } else if (def.reach === reached) {
-          status = reached >= TRACE_NODE_DEFS.length - 1 ? 'done' : 'current'
+          status = reached >= lastIdx ? 'settled' : 'current'
         }
         const tipRow = this.pickTipRowForNode(def.reach)
-        const tipLines = tipRow ? this.buildTipLines(tipRow, def) : null
+        const holder = tipRow ? this.formatHolder(tipRow) : ''
         return {
           ...def,
           status,
-          tip: !!tipRow,
-          tipLines
+          tipFields: this.buildTipFields(tipRow, def),
+          timeText: tipRow ? this.formatNodeClock(tipRow) : '—',
+          subPlace: tipRow
+            ? ((holder && holder !== '—') ? holder : (def.place || '—'))
+            : '—'
         }
       })
       return this.traceDirection === 'reverse' ? nodes.slice().reverse() : nodes
-    },
-    flowSummaryText() {
-      if (this.reachedIndex < 0) {
-        return '请输入条码/产品编码查询后展示履历；全链路节点始终展示，完成情况随流水推进。'
-      }
-      const names = TRACE_NODE_DEFS.map(n => n.label)
-      const cur = Math.min(this.reachedIndex, names.length - 1)
-      const from = Math.max(0, cur - 2)
-      const slice = names.slice(from, cur + 1)
-      if (this.reachedIndex >= TRACE_NODE_DEFS.length - 1) {
-        return slice.join(' → ') + '，完成高值追溯闭环。'
-      }
-      return slice.join(' → ') + '，当前停留在「' + names[cur] + '」。'
     }
   },
   created() {
     this.getList()
   },
   mounted() {
-    this.$nextTick(() => {
-      this.updateTableMaxHeight()
-      this._resizeHandler = () => this.updateTableMaxHeight()
-      window.addEventListener('resize', this._resizeHandler)
-    })
+    this.$nextTick(() => this.updateTableHeight())
+    window.addEventListener('resize', this.updateTableHeight)
   },
   beforeDestroy() {
-    if (this._resizeHandler) {
-      window.removeEventListener('resize', this._resizeHandler)
-      this._resizeHandler = null
-    }
+    window.removeEventListener('resize', this.updateTableHeight)
   },
   methods: {
-    updateTableMaxHeight() {
-      const vh = typeof window !== 'undefined' ? window.innerHeight : 800
-      this.tableMaxHeight = Math.max(260, Math.min(520, vh - 460))
+    /** 明细表占满卡片剩余高度，页面顶/底 8px 留白不被内容顶掉 */
+    updateTableHeight() {
+      const card = this.$refs.detailCard && this.$refs.detailCard.$el
+      if (!card) return
+      const body = card.querySelector('.el-card__body')
+      if (!body) return
+      const style = window.getComputedStyle(body)
+      const pad =
+        (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0)
+      const minH = this.tableHeaderHeight + this.tableRowHeight
+      const next = Math.max(Math.floor(body.clientHeight - pad), minH)
+      if (next !== this.tableHeight) {
+        this.tableHeight = next
+      }
     },
     /** 事件码映射到履历节点下标（达到该节点即视为此前节点已完成） */
     eventReachIndex(row) {
       const code = String(row.eventCode || row.event_code || '').toUpperCase()
       const name = String(row.eventName || row.event_name || '')
-      if (code === 'KS_XH' || /消耗确认|科室消耗|计费/.test(name)) return 7
-      if (code === 'KS_TXH' || /退消耗|冲销/.test(name)) return 6
-      if (code === 'GZ_SHIP_OUT' || /出库至科室|拣货|配送|接收/.test(name)) return 5
-      if (code === 'GZ_PREP_IN' || code === 'LV_IN_AUDIT' || /验收入库|赋码|入库/.test(name)) return 3
-      if (code === 'GZ_REFUND_TK' || code === 'GZ_REFUND_TH' || code === 'LV_OUT_AUDIT') return 4
-      if (code === 'LV_TH_AUDIT' || code === 'LV_TK_AUDIT') return 3
-      if (/结算|核销/.test(name)) return 8
+      if (code === 'KS_XH' || /消耗确认|科室消耗|计费/.test(name)) return 6
+      if (code === 'KS_TXH' || /退消耗|冲销/.test(name)) return 5
+      if (code === 'GZ_SHIP_OUT' || /出库至科室|拣货|配送|接收/.test(name)) return 4
+      if (code === 'GZ_PREP_IN' || code === 'LV_IN_AUDIT' || /验收入库|赋码|入库/.test(name)) return 2
+      if (code === 'GZ_REFUND_TK' || code === 'GZ_REFUND_TH' || code === 'LV_OUT_AUDIT') return 3
+      if (code === 'LV_TH_AUDIT' || code === 'LV_TK_AUDIT') return 2
+      if (/结算|核销/.test(name)) return 7
       if (/到货验收|验收/.test(name)) return 1
       if (/到货|供应商/.test(name)) return 0
       if (/赋码|UDI/.test(name)) return 2
-      if (/跟台|手术/.test(name)) return 6
+      if (/跟台|手术/.test(name)) return 5
       return -1
     },
     pickTipRowForNode(reach) {
@@ -293,27 +301,49 @@ export default {
       })
       return rows[0]
     },
-    buildTipLines(row, def) {
-      const lines = []
-      const place = this.formatHolder(row)
-      if (place && place !== '—') lines.push((def.place || '位置') + '：' + place)
-      const bill = row.billNo || row.bill_no
-      if (bill) lines.push('单据：' + bill)
-      const op = row.operatorName || row.operator_name
-      if (op) lines.push('人员：' + op)
-      const t = this.formatEventTime(row)
-      if (t && t !== '—') lines.push('时间：' + t)
-      const ev = row.eventName || row.event_name
-      if (ev) lines.push('事件：' + ev)
-      return lines.length ? lines : ['暂无节点明细']
+    /** 悬停气泡字段：对齐效果图「标题 + 键值行」 */
+    tipFieldLabels(def) {
+      const key = def && def.key
+      if (key === 'followUse') {
+        return { place: '手术间', bill: '手术单号', person: '跟台人员', time: '操作时间' }
+      }
+      if (key === 'orReceive') {
+        return { place: '手术间', bill: '单据号', person: '接收人', time: '操作时间' }
+      }
+      if (key === 'consumeConfirm' || key === 'settleWriteoff') {
+        return { place: '科室/仓库', bill: '单据号', person: '操作人', time: '操作时间' }
+      }
+      if (key === 'pickShip') {
+        return { place: '仓库', bill: '单据号', person: '配送人', time: '操作时间' }
+      }
+      return { place: '位置', bill: '单据号', person: '操作人', time: '操作时间' }
+    },
+    buildTipFields(row, def) {
+      const labels = this.tipFieldLabels(def)
+      const place = row ? this.formatHolder(row) : ''
+      const bill = row ? (row.billNo || row.bill_no || '') : ''
+      const person = row ? (row.operatorName || row.operator_name || '') : ''
+      const time = row ? this.formatEventTime(row) : ''
+      return [
+        { label: labels.place, value: (place && place !== '—') ? place : '—' },
+        { label: labels.bill, value: bill || '—' },
+        { label: labels.person, value: person || '—' },
+        { label: labels.time, value: (time && time !== '—') ? time : '—' }
+      ]
     },
     onTraceDirectionChange() {
-      this.activeHoverKey = ''
+      // 方向切换后 popover 自行关闭，无需额外状态
     },
     formatEventTime(row) {
       const t = row.eventTime != null ? row.eventTime : (row.event_time != null ? row.event_time : row.createTime)
       if (!t) return '—'
       return this.parseTime(t, '{y}-{m}-{d} {h}:{i}:{s}')
+    },
+    /** 履历图时间节点：效果图口径 HH:mm */
+    formatNodeClock(row) {
+      const t = row.eventTime != null ? row.eventTime : (row.event_time != null ? row.event_time : row.createTime)
+      if (!t) return '—'
+      return this.parseTime(t, '{h}:{i}')
     },
     formatSpecModel(row) {
       const s = (row.materialSpeci || row.material_speci || '').toString()
@@ -372,6 +402,7 @@ export default {
         || (q.hcBarcodeMasterId && String(q.hcBarcodeMasterId).trim())
       if (!hasKey) {
         this.flowRows = []
+        this.$nextTick(() => this.updateTableHeight())
         return Promise.resolve()
       }
       this.flowLoading = true
@@ -382,9 +413,11 @@ export default {
       }).then((res) => {
         this.flowRows = res.rows || []
         this.flowLoading = false
+        this.$nextTick(() => this.updateTableHeight())
       }).catch(() => {
         this.flowRows = []
         this.flowLoading = false
+        this.$nextTick(() => this.updateTableHeight())
       })
     },
     getList() {
@@ -394,11 +427,13 @@ export default {
         this.total = res.total || 0
         this.loading = false
         this.loadFlowSeries()
+        this.$nextTick(() => this.updateTableHeight())
       }).catch(() => {
         this.dataList = []
         this.total = 0
         this.loading = false
         this.flowRows = []
+        this.$nextTick(() => this.updateTableHeight())
       })
     },
     handleQuery() {
@@ -409,7 +444,7 @@ export default {
       this.resetForm('queryForm')
       this.queryParams = {
         pageNum: 1,
-        pageSize: 10,
+        pageSize: 9,
         hcBarcodeMasterId: undefined,
         barcodeValue: undefined,
         materialCode: undefined,
@@ -430,36 +465,126 @@ export default {
 </script>
 
 <style scoped>
-.hc-barcode-trace {
-  padding-bottom: 12px;
+/* 与到货验收一致：顶/底/左右均为 8px，页面定高保证底边留白可见 */
+.hc-barcode-trace.hc-barcode-trace-page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 84px);
+  max-height: calc(100vh - 84px);
+  min-height: calc(100vh - 84px);
+  padding: 8px !important;
+  box-sizing: border-box;
+  overflow: hidden;
+  position: relative;
+}
+.hc-barcode-trace >>> .form-fields-container.list-query-panel,
+.list-query-panel {
+  flex-shrink: 0;
+  margin-bottom: 8px;
+  padding: 8px 14px !important;
+  min-height: 0;
 }
 .trace-query-form {
   margin-bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.trace-query-form >>> .el-form-item {
+  margin-bottom: 0;
+  margin-right: 12px;
+  vertical-align: middle;
 }
 .trace-query-actions {
-  margin-left: 4px;
+  margin-left: 0;
+  margin-right: 0 !important;
 }
-.list-query-panel {
-  margin-bottom: 10px;
+.trace-flow-card {
+  flex-shrink: 0;
+  margin-bottom: 8px;
+  position: relative;
+  z-index: 2;
+  overflow: visible;
 }
-.trace-flow-card,
+.trace-flow-card >>> .el-card__body {
+  overflow: visible;
+}
 .trace-detail-card {
-  margin-bottom: 12px;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-bottom: 0;
+  position: relative;
+  z-index: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
-.trace-flow-card >>> .el-card__body,
+/* 明细框内上下左右留白一致（均为 8px） */
 .trace-detail-card >>> .el-card__body {
-  padding: 14px 16px 12px;
+  flex: 1;
+  min-height: 0;
+  padding: 8px !important;
+  overflow: hidden;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+.trace-detail-card >>> .trace-detail-table {
+  width: 100%;
+  margin: 0 !important;
+  flex: 1;
+}
+.trace-detail-card >>> .trace-detail-table::before {
+  display: none !important;
+}
+/* 明细行高与库存查询「库存明细查询」一致：表头/数据行均为 42px */
+.trace-detail-card >>> .trace-detail-table .el-table__header-wrapper th,
+.trace-detail-card >>> .trace-detail-table .el-table__header-wrapper th.el-table__cell {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  vertical-align: middle !important;
+}
+.trace-detail-card >>> .trace-detail-table .el-table__header-wrapper th .cell {
+  height: 42px !important;
+  line-height: 20px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  box-sizing: border-box !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+}
+.trace-detail-card >>> .trace-detail-table .el-table__body td.el-table__cell {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 42px !important;
+  box-sizing: border-box !important;
+}
+.trace-detail-card >>> .trace-detail-table .el-table__body td.el-table__cell > .cell {
+  height: 42px !important;
+  line-height: 20px !important;
+  display: flex !important;
+  align-items: center !important;
+  box-sizing: border-box !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+}
+.trace-detail-card >>> .trace-detail-table .el-table__body-wrapper {
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+}
+.trace-flow-card >>> .el-card__body {
+  padding: 12px 14px 10px !important;
 }
 .trace-flow-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 18px;
+  margin-bottom: 8px;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
 }
-.trace-flow-title,
-.trace-detail-title {
+.trace-flow-title {
   font-size: 15px;
   font-weight: 600;
   color: #303133;
@@ -489,18 +614,21 @@ export default {
   display: inline-block;
 }
 .legend-dot--current {
-  background: #409eff;
-  box-shadow: 0 0 0 3px rgba(64, 158, 255, 0.25);
+  background: #2f6bff;
+  box-shadow: 0 0 0 3px rgba(47, 107, 255, 0.22);
 }
 .legend-check {
-  color: #67c23a;
+  color: #22c55e;
   font-size: 14px;
 }
 .trace-flow-body {
-  min-height: 140px;
-  padding: 8px 4px 4px;
-  background: linear-gradient(180deg, #f7fbff 0%, #ffffff 100%);
-  border-radius: 6px;
+  min-height: 168px;
+  padding: 8px 6px 6px;
+  background: #f7f9fc;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 .trace-flow-track {
   display: flex;
@@ -508,33 +636,65 @@ export default {
   justify-content: space-between;
   gap: 0;
   overflow-x: auto;
-  padding: 12px 8px 28px;
+  overflow-y: visible;
+  padding: 24px 16px 10px;
+  width: 100%;
+  box-sizing: border-box;
 }
 .trace-node {
   position: relative;
   flex: 1 1 0;
-  min-width: 96px;
+  min-width: 118px;
   text-align: center;
-  padding: 0 4px;
+  padding: 6px 8px 8px;
+  border-radius: 10px;
+  box-sizing: border-box;
+}
+.trace-node-ref {
+  display: block;
+  width: 100%;
+  text-align: center;
+  cursor: pointer;
+}
+.trace-node.is-current {
+  background: rgba(47, 107, 255, 0.08);
 }
 .trace-node-connector {
   position: absolute;
-  top: 14px;
-  left: calc(50% + 14px);
-  right: calc(-50% + 14px);
-  height: 2px;
-  background: #d9e6f5;
+  top: 26px;
+  left: calc(50% + 24px);
+  right: calc(-50% + 24px);
+  height: 3px;
+  background: #c9d7f5;
   z-index: 0;
 }
 .trace-node.is-done .trace-node-connector,
-.trace-node.is-current .trace-node-connector {
-  background: #8ec5ff;
+.trace-node.is-current .trace-node-connector,
+.trace-node.is-settled .trace-node-connector {
+  background: #2f6bff;
+}
+.trace-node-arrow {
+  position: absolute;
+  right: -1px;
+  top: 50%;
+  width: 0;
+  height: 0;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-left: 7px solid #2f6bff;
+  transform: translateY(-50%);
+}
+.trace-flow-track.is-reverse .trace-node-arrow {
+  right: auto;
+  left: -1px;
+  border-left: none;
+  border-right: 7px solid #2f6bff;
 }
 .trace-node-mark {
   position: relative;
   z-index: 1;
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
   margin: 0 auto 8px;
   border-radius: 50%;
   display: flex;
@@ -542,78 +702,138 @@ export default {
   justify-content: center;
   background: #fff;
   border: 2px solid #c0c4cc;
-  color: #c0c4cc;
-  font-size: 16px;
+  color: #909399;
+  box-sizing: border-box;
+  font-size: 20px;
+  cursor: pointer;
+}
+.trace-node-icon {
+  font-size: 22px;
+  line-height: 1;
 }
 .trace-node.is-done .trace-node-mark {
-  border-color: #67c23a;
-  color: #67c23a;
-  background: #f0f9eb;
+  border-color: #2f6bff;
+  color: #fff;
+  background: #2f6bff;
 }
 .trace-node.is-current .trace-node-mark {
-  border-color: #409eff;
-  background: #ecf5ff;
-  box-shadow: 0 0 0 4px rgba(64, 158, 255, 0.18);
+  border-color: #2f6bff;
+  color: #fff;
+  background: #2f6bff;
+  box-shadow: 0 0 0 4px rgba(47, 107, 255, 0.18);
 }
-.trace-node-bullet {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #c0c4cc;
-  display: inline-block;
-}
-.trace-node.is-current .trace-node-bullet {
-  background: #409eff;
+.trace-node.is-settled .trace-node-mark {
+  border-color: #22c55e;
+  color: #fff;
+  background: #22c55e;
 }
 .trace-node-label {
   font-size: 13px;
-  font-weight: 600;
-  color: #606266;
-  line-height: 1.3;
-  margin-bottom: 4px;
-}
-.trace-node.is-done .trace-node-label,
-.trace-node.is-current .trace-node-label {
+  font-weight: 700;
   color: #303133;
+  line-height: 1.25;
+  margin-bottom: 1px;
 }
 .trace-node.is-current .trace-node-label {
-  color: #409eff;
+  color: #2f6bff;
+}
+.trace-node.is-pending .trace-node-label {
+  color: #606266;
+  font-weight: 600;
 }
 .trace-node-place {
   font-size: 12px;
   color: #909399;
   line-height: 1.2;
+  margin-bottom: 4px;
+  min-height: 14px;
 }
-.trace-node-tip {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 8px);
-  transform: translateX(-50%);
-  z-index: 5;
-  min-width: 180px;
-  max-width: 240px;
-  padding: 8px 10px;
-  background: #fff;
-  border: 1px solid #e4e7ed;
-  border-radius: 4px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  text-align: left;
-  font-size: 12px;
-  color: #606266;
-  line-height: 1.6;
-  pointer-events: none;
+.trace-node-time {
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+  line-height: 1.2;
+  margin-bottom: 1px;
+  font-variant-numeric: tabular-nums;
 }
-.tip-line + .tip-line {
-  margin-top: 2px;
+.trace-node.is-pending .trace-node-time {
+  color: #c0c4cc;
 }
-.trace-flow-summary {
-  margin-top: 4px;
-  padding: 0 8px 4px;
+.trace-node-sub {
   font-size: 12px;
   color: #909399;
-  line-height: 1.5;
+  line-height: 1.2;
+  min-height: 14px;
 }
-.trace-detail-title {
-  margin-bottom: 12px;
+</style>
+
+<style>
+/* 非 scoped：与到货验收一致，强制顶/底/左右 8px，避免被全局 .app-container 覆盖 */
+.app-container.hc-barcode-trace-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 84px);
+  height: calc(100vh - 84px);
+  max-height: calc(100vh - 84px);
+  overflow: hidden;
+  box-sizing: border-box;
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+}
+.app-container.hc-barcode-trace-page .list-query-panel {
+  flex: 0 0 auto;
+}
+.app-container.hc-barcode-trace-page .trace-flow-card {
+  flex: 0 0 auto;
+}
+.app-container.hc-barcode-trace-page .trace-detail-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.app-container.hc-barcode-trace-page .trace-detail-card > .el-card__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 挂到 body，避免被履历卡片 overflow 裁切 */
+.hc-trace-node-tip-popper {
+  min-width: 180px;
+  max-width: 280px;
+  padding: 10px 12px;
+  border: 1px solid #e4e7ed;
+  border-radius: 8px;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
+  font-size: 12px;
+  color: #606266;
+  line-height: 1.55;
+  z-index: 5000 !important;
+}
+.hc-trace-node-tip-popper .tip-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #303133;
+  margin-bottom: 6px;
+}
+.hc-trace-node-tip-popper .tip-line {
+  display: flex;
+  gap: 4px;
+  white-space: nowrap;
+}
+.hc-trace-node-tip-popper .tip-line + .tip-line {
+  margin-top: 3px;
+}
+.hc-trace-node-tip-popper .tip-k {
+  color: #606266;
+  flex-shrink: 0;
+}
+.hc-trace-node-tip-popper .tip-v {
+  color: #303133;
 }
 </style>
