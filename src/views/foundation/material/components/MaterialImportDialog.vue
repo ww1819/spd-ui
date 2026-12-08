@@ -175,6 +175,7 @@
             :stroke-width="16"
             :status="upload.validateProgressStatus"
             :text-inside="true"
+            color="#67C23A"
           />
           <div class="material-import-progress-dialog-text">{{ upload.validateProgressText }}</div>
           <div v-if="upload.validateProgressHint" class="material-import-progress-dialog-hint">
@@ -485,6 +486,9 @@ export default {
 }
 .material-import-progress-dialog-body {
   padding: 4px 4px 8px;
+}
+.material-import-progress-dialog-body >>> .el-progress-bar__inner {
+  background-color: #67c23a !important;
 }
 .material-import-progress-dialog-text {
   margin-top: 12px;

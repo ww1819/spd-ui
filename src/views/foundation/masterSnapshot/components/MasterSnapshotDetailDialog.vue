@@ -22,3 +22,16 @@ export default {
   inheritAttrs: false
 }
 </script>
+
+<style scoped>
+.json-block {
+  max-height: 55vh;
+  overflow: auto;
+  font-size: 12px;
+  line-height: 1.4;
+  margin: 0;
+  padding: 12px;
+  background: #f5f7fa;
+  border-radius: 4px;
+}
+</style>

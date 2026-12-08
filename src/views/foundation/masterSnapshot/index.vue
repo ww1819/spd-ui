@@ -1,47 +1,36 @@
 <template>
-  <div class="app-container list-page">
-    <div class="query-container" v-show="showSearch">
-      <div class="form-fields-container list-query-panel">
-        <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" class="query-form">
-          <more-search-bar
-            ref="moreSearchBar"
-            v-model="moreSearchTypes"
-            :options="moreSearchOptions"
-            :storage-key="moreSearchStorageKey"
-            :default-types="builtInMoreSearchDefaults"
-            :auto-load="false"
-            @change="onMoreSearchTypesChange"
-            @search="handleQuery"
-            @reset="resetQuery"
-          >
-            <div
-              v-for="t in moreSearchTypes"
-              :key="t"
-              class="more-search-dynamic-field"
-              :class="t === 'entityType' ? 'more-search-field--select' : 'more-search-field--text'"
+  <div class="app-container list-page master-snapshot-page">
+    <div class="form-fields-container list-query-panel" v-show="showSearch">
+      <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" class="query-form">
+        <el-row :gutter="16" class="query-row-first">
+          <el-col :span="24" class="query-row-first-inner">
+            <el-select
+              v-model="queryParams.entityType"
+              placeholder="实体类型"
+              clearable
+              class="apply-query-field"
             >
-              <el-select
-                v-if="t === 'entityType'"
-                v-model="queryParams.entityType"
-                placeholder="实体类型"
-                clearable
-                class="more-search-select-wrap"
-                style="width: 190px"
-              >
-                <el-option v-for="o in entityTypeOptions" :key="o.value" :label="o.label" :value="o.value" />
-              </el-select>
-              <el-input
-                v-else
-                v-model="queryParams.entityId"
-                placeholder="实体主键"
-                clearable
-                class="more-search-input more-search-input--dynamic"
-                @keyup.enter.native="handleQuery"
+              <el-option
+                v-for="o in entityTypeOptions"
+                :key="o.value"
+                :label="o.label"
+                :value="o.value"
               />
+            </el-select>
+            <el-input
+              v-model="queryParams.entityId"
+              placeholder="实体主键"
+              clearable
+              class="apply-query-input apply-query-field"
+              @keyup.enter.native="handleQuery"
+            />
+            <div class="query-actions">
+              <el-button type="primary" size="small" icon="el-icon-search" class="spd-btn spd-btn--primary" @click="handleQuery">搜索</el-button>
+              <el-button size="small" icon="el-icon-refresh" class="spd-btn spd-btn--secondary" @click="resetQuery">重置</el-button>
             </div>
-          </more-search-bar>
-        </el-form>
-      </div>
+          </el-col>
+        </el-row>
+      </el-form>
     </div>
 
     <el-row :gutter="0" class="mb8 list-toolbar">
@@ -51,18 +40,54 @@
       </div>
     </el-row>
 
-    <el-table v-loading="loading" :data="dataList" border size="small">
-      <el-table-column label="快照主键" prop="id" width="280" show-overflow-tooltip />
-      <el-table-column label="类型" prop="entityType" width="160" />
-      <el-table-column label="实体主键" prop="entityId" width="120" />
-      <el-table-column label="操作人" prop="createBy" width="100" />
-      <el-table-column label="时间" prop="createTime" width="165" />
-      <el-table-column label="操作" width="120" align="center" fixed="right">
-        <template slot-scope="scope">
-          <el-button type="text" size="small" @click="openDetail(scope.row)">变更内容</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+    <div class="apply-table-panel" ref="tablePanel">
+      <el-table
+        ref="snapshotTable"
+        v-loading="loading"
+        :data="pageList"
+        class="table-compact apply-main-table"
+        border
+        stripe
+        row-key="id"
+        :height="mainTableHeight"
+        @selection-change="handleSelectionChange"
+      >
+        <el-table-column label="快照主键" prop="id" min-width="260" show-overflow-tooltip resizable />
+        <el-table-column type="selection" width="55" align="center" class-name="apply-select-col" />
+        <el-table-column label="序号" type="index" width="60" align="center" class-name="apply-index-col" :index="indexMethod" />
+        <el-table-column label="类型" prop="entityType" width="160" align="center" show-overflow-tooltip resizable />
+        <el-table-column label="实体主键" prop="entityId" width="140" align="center" show-overflow-tooltip resizable />
+        <el-table-column label="操作人" prop="createBy" width="110" align="center" show-overflow-tooltip resizable />
+        <el-table-column label="时间" prop="createTime" width="180" align="center" show-overflow-tooltip resizable>
+          <template slot-scope="scope">
+            <span>{{ formatCreateTime(scope.row) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="100" align="center" class-name="apply-action-col">
+          <template slot-scope="scope">
+            <el-button
+              type="text"
+              size="small"
+              style="padding: 0 5px; margin: 0;"
+              @click="openDetail(scope.row)"
+            >查看</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <div class="apply-pagination-wrap apply-pager-bar" ref="paginationWrap">
+        <div class="pagination-summary">
+          <span class="summary-label">合计：</span>
+          共 {{ total }} 条
+        </div>
+        <pagination
+          :total="total"
+          :page.sync="queryParams.pageNum"
+          :limit.sync="queryParams.pageSize"
+          @pagination="onPagination"
+        />
+      </div>
+    </div>
 
     <MasterSnapshotDetailDialog v-if="detailOpen" />
   </div>
@@ -76,25 +101,17 @@ export default {
   components: {
     MasterSnapshotDetailDialog: () => import('./components/MasterSnapshotDetailDialog')
   },
-  computed: {
-    moreSearchStorageKey() {
-      return 'spd.foundation.masterSnapshot.moreSearchTypes'
-    },
-    builtInMoreSearchDefaults() {
-      return ['entityType', 'entityId']
-    }
-  },
   data() {
     return {
       loading: false,
       showSearch: true,
-      dataList: [],
-      moreSearchTypes: [],
-      moreSearchOptions: [
-        { value: 'entityType', label: '实体类型' },
-        { value: 'entityId', label: '实体主键' }
-      ],
+      mainTableHeight: 400,
+      /** 接口全量（最多 200），前端分页 */
+      allList: [],
+      ids: [],
       queryParams: {
+        pageNum: 1,
+        pageSize: 10,
         entityType: undefined,
         entityId: undefined
       },
@@ -110,63 +127,121 @@ export default {
       detailTab: 'before'
     }
   },
+  computed: {
+    total() {
+      return (this.allList || []).length
+    },
+    pageList() {
+      const size = Number(this.queryParams.pageSize) || 10
+      const page = Math.max(1, Number(this.queryParams.pageNum) || 1)
+      const start = (page - 1) * size
+      return (this.allList || []).slice(start, start + size)
+    }
+  },
+  watch: {
+    showSearch() {
+      this.scheduleLayoutRefresh()
+    },
+    total() {
+      this.scheduleLayoutRefresh()
+    }
+  },
   created() {
-    // A2：与到货验收一致，先画查询壳再拉列表
-    this.moreSearchTypes = this.loadMoreSearchDefaults()
-    this.onMoreSearchTypesChange()
+    // A2：与到货验收一致，不在 created 同步拉数
   },
   mounted() {
+    this.scheduleLayoutRefresh()
+    window.addEventListener('resize', this.onWindowResize)
     this.$nextTick(() => {
       requestAnimationFrame(() => {
         this.getList()
       })
     })
   },
+  beforeDestroy() {
+    window.removeEventListener('resize', this.onWindowResize)
+  },
   methods: {
-    loadMoreSearchDefaults() {
-      const bar = this.$refs.moreSearchBar
-      if (bar && typeof bar.loadDefaults === 'function') {
-        return bar.loadDefaults()
-      }
-      const fallback = this.builtInMoreSearchDefaults.slice()
-      try {
-        const raw = localStorage.getItem(this.moreSearchStorageKey)
-        if (!raw) return fallback
-        const parsed = JSON.parse(raw)
-        if (!Array.isArray(parsed)) return fallback
-        const allow = new Set(this.moreSearchOptions.map(o => o.value))
-        const cleaned = parsed.filter(v => allow.has(v))
-        return cleaned.length ? cleaned : fallback
-      } catch (e) {
-        return fallback
-      }
+    onWindowResize() {
+      this.updateMainTableHeight()
     },
-    applyMoreSearchToQueryParams(target) {
-      const set = new Set(this.moreSearchTypes || [])
-      if (!set.has('entityType')) target.entityType = undefined
-      if (!set.has('entityId')) target.entityId = undefined
+    scheduleLayoutRefresh() {
+      const run = () => this.updateMainTableHeight()
+      this.$nextTick(() => {
+        run()
+        requestAnimationFrame(() => {
+          run()
+          ;[50, 120, 300].forEach((ms) => setTimeout(run, ms))
+        })
+      })
     },
-    onMoreSearchTypesChange() {
-      this.applyMoreSearchToQueryParams(this.queryParams)
+    updateMainTableHeight() {
+      const panel = this.$refs.tablePanel
+      const pagWrap = this.$refs.paginationWrap
+      if (!panel || !panel.getBoundingClientRect) return
+      const panelH = panel.clientHeight || panel.getBoundingClientRect().height
+      if (!panelH) return
+      const pagH = Math.max((pagWrap && pagWrap.offsetHeight) || 0, 56) + 8
+      const next = Math.floor(panelH - pagH)
+      const height = Math.max(200, next)
+      if (Math.abs(this.mainTableHeight - height) >= 2) {
+        this.mainTableHeight = height
+      }
+      this.$nextTick(() => {
+        const table = this.$refs.snapshotTable
+        if (table && table.doLayout) table.doLayout()
+      })
+    },
+    indexMethod(index) {
+      const size = Number(this.queryParams.pageSize) || 10
+      const page = Math.max(1, Number(this.queryParams.pageNum) || 1)
+      return (page - 1) * size + index + 1
+    },
+    formatCreateTime(row) {
+      const t = row && (row.createTime || row.create_time)
+      if (!t) return '—'
+      return this.parseTime(t, '{y}-{m}-{d} {h}:{i}:{s}') || String(t)
     },
     getList() {
       this.loading = true
-      const params = { ...this.queryParams }
-      this.applyMoreSearchToQueryParams(params)
-      listMasterSnapshot(params).then(res => {
-        this.dataList = res.data || []
-      }).finally(() => {
+      const { entityType, entityId } = this.queryParams
+      listMasterSnapshot({ entityType, entityId }).then(res => {
+        this.allList = res.data || []
+        const maxPage = Math.max(1, Math.ceil(this.total / (this.queryParams.pageSize || 10)) || 1)
+        if (this.queryParams.pageNum > maxPage) {
+          this.queryParams.pageNum = maxPage
+        }
         this.loading = false
+        this.scheduleLayoutRefresh()
+      }).catch(() => {
+        this.allList = []
+        this.loading = false
+        this.scheduleLayoutRefresh()
+      })
+    },
+    onPagination() {
+      this.$nextTick(() => {
+        const table = this.$refs.snapshotTable
+        if (table && table.clearSelection) table.clearSelection()
+        this.scheduleLayoutRefresh()
       })
     },
     handleQuery() {
+      this.queryParams.pageNum = 1
       this.getList()
     },
     resetQuery() {
-      this.moreSearchTypes = this.loadMoreSearchDefaults()
-      this.queryParams = { entityType: undefined, entityId: undefined }
-      this.onMoreSearchTypesChange()
+      this.queryParams = {
+        pageNum: 1,
+        pageSize: 10,
+        entityType: undefined,
+        entityId: undefined
+      }
+      this.resetForm('queryForm')
       this.getList()
+    },
+    handleSelectionChange(selection) {
+      this.ids = (selection || []).map(item => item.id)
     },
     openDetail(row) {
       this.detailRow = row
@@ -184,16 +259,3 @@ export default {
   }
 }
 </script>
-
-<style scoped>
-.json-block {
-  max-height: 55vh;
-  overflow: auto;
-  font-size: 12px;
-  line-height: 1.4;
-  margin: 0;
-  padding: 12px;
-  background: #f5f7fa;
-  border-radius: 4px;
-}
-</style>
