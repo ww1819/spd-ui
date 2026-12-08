@@ -531,10 +531,15 @@ export default {
           }).catch(err => {
             this.loading = false;
             const data = (err && err.responseData) || {}
+            const msg = String((err && (err.message || err.msg)) || data.msg || '')
             if (data.captchaRequired === true || data.accountLocked === true) {
               this.captchaRequired = true
             }
             if (typeof data.retryCount === 'number' && data.retryCount >= 3) {
+              this.captchaRequired = true
+            }
+            // 后端已要求验证码，但异常未带 captchaRequired 时（如「验证码已失效」）仍展示输入框
+            if (msg.indexOf('验证码') !== -1) {
               this.captchaRequired = true
             }
             if (this.showCaptcha) {

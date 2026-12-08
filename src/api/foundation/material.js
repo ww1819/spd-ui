@@ -252,7 +252,7 @@ export function importMaterialAddPrepare(file) {
 }
 
 /** 新增导入：按块落库（回报真实进度） */
-export function importMaterialAddChunk(taskId, limit = 200) {
+export function importMaterialAddChunk(taskId, limit = 1000) {
   return request({
     url: '/foundation/material/importAddChunk',
     method: 'post',
@@ -302,7 +302,7 @@ export function importMaterialUpdatePrepare(file) {
 }
 
 /** 更新导入：按块落库 */
-export function importMaterialUpdateChunk(taskId, limit = 200) {
+export function importMaterialUpdateChunk(taskId, limit = 500) {
   return request({
     url: '/foundation/material/importUpdateChunk',
     method: 'post',

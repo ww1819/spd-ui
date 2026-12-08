@@ -2821,7 +2821,7 @@ export default {
         let finished = false;
         let imported = 0;
         let lastMsg = "";
-        const chunkLimit = 200;
+        const chunkLimit = 1000;
         for (let guard = 0; guard < 100000 && !finished; guard++) {
           const chunkRes = isUpdate
             ? await importMaterialUpdateChunk(taskId, chunkLimit)
