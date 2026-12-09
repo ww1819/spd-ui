@@ -92,13 +92,15 @@ export function getHcCustomerMenuIds(customerId) {
   })
 }
 
-/** 耗材客户权限：保存（覆盖） */
+/** 耗材客户权限：保存（覆盖）；大批量勾选可能较慢，单独放宽超时 */
 export function saveHcCustomerMenus(customerId, menuIds) {
   return request({
     url: '/material/system/customer/menu',
     method: 'put',
     params: { customerId },
-    data: { menuIds: Array.isArray(menuIds) ? menuIds : [] }
+    data: { menuIds: Array.isArray(menuIds) ? menuIds : [] },
+    timeout: 120000,
+    timeoutMsg: '授权保存耗时较长，请稍后重试或减少一次勾选范围'
   })
 }
 
