@@ -102,11 +102,19 @@ export function saveHcCustomerMenus(customerId, menuIds) {
   })
 }
 
-/** 耗材功能重置（耗材客户菜单、super 岗位、super_01 权限重置为系统设置下非平台管理功能） */
+/** 耗材功能重置（耗材客户菜单、super 岗位、机构管理员权限重置为系统设置下非平台管理功能） */
 export function resetMaterialFunctions(customerId) {
   return request({
     url: '/material/system/customer/resetMaterial/' + customerId,
     method: 'put'
+  })
+}
+
+/** 开户初始化：生成/补齐 aspt_01 管理员及默认菜单 */
+export function initTenantAdmin(customerId) {
+  return request({
+    url: '/material/system/customer/initAdmin/' + customerId,
+    method: 'post'
   })
 }
 

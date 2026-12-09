@@ -14,6 +14,7 @@
       :node-key="nodeKey"
       :default-expand-all="defaultExpandAll"
       :expand-on-click-node="false"
+      :filter-node-method="filterNode"
       :style="treeStyle"
       :empty-text="emptyText"
     >
@@ -62,7 +63,9 @@ export default {
     },
     defaultExpandAll: { type: Boolean, default: false },
     maxHeight: { type: String, default: '300px' },
-    emptyText: { type: String, default: '加载中，请稍候' }
+    emptyText: { type: String, default: '加载中，请稍候' },
+    /** 菜单名称过滤关键字（由工具栏搜索框传入） */
+    filterText: { type: String, default: '' }
   },
   data() {
     return {
@@ -83,6 +86,9 @@ export default {
     },
     childrenKey() {
       return (this.treeProps && this.treeProps.children) || 'children';
+    },
+    labelKey() {
+      return (this.treeProps && this.treeProps.label) || 'label';
     }
   },
   watch: {
@@ -96,13 +102,27 @@ export default {
       if (nodes && nodes.length) {
         this.syncSelectedFromValue(this.value);
         this.tryAutoPreselectExisting();
+        this.$nextTick(() => this.applyFilter());
       }
     },
     existingMenuIds() {
       this.tryAutoPreselectExisting();
+    },
+    filterText() {
+      this.applyFilter();
     }
   },
   methods: {
+    filterNode(value, data) {
+      if (!value) return true;
+      const label = data && (data[this.labelKey] != null ? data[this.labelKey] : data.label);
+      return String(label == null ? '' : label).toLowerCase().indexOf(String(value).toLowerCase()) !== -1;
+    },
+    applyFilter() {
+      const tree = this.$refs.tree;
+      if (!tree || typeof tree.filter !== 'function') return;
+      tree.filter(this.filterText == null ? '' : String(this.filterText).trim());
+    },
     resolveNodeId(nodeData) {
       if (!nodeData) return null;
       const k = this.nodeKey;

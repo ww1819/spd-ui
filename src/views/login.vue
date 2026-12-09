@@ -16,22 +16,6 @@
     <div class="login-card">
       <div class="login-card-header" aria-hidden="true"></div>
       <el-form ref="loginForm" :model="loginForm" :rules="loginRules" class="login-form">
-        <el-form-item v-if="showOrgSelector" prop="customerId" label="组织机构">
-          <el-select
-            v-model="loginForm.customerId"
-            placeholder="请选择组织机构"
-            clearable
-            filterable
-            style="width: 100%"
-          >
-            <el-option
-              v-for="item in customerOptions"
-              :key="item.customerId"
-              :label="item.customerName"
-              :value="item.customerId"
-            />
-          </el-select>
-        </el-form-item>
         <el-form-item prop="username">
           <el-input
             v-model="loginForm.username"
@@ -323,15 +307,9 @@ export default {
         if (current && !currentValid) {
           Cookies.remove("customerId");
         }
-        if (def) {
-          this.loginForm.customerId = currentValid ? current : def;
-          this.showOrgSelector = false;
-        } else {
-          this.showOrgSelector = true;
-          if (!currentValid) {
-            this.loginForm.customerId = ids.length ? ids[0] : "";
-          }
-        }
+        // 登录不再选机构：后端按账号自动归属组织机构
+        this.showOrgSelector = false;
+        this.loginForm.customerId = "";
       }).catch(() => {
         this.customerOptions = [];
         this.showOrgSelector = true;
@@ -514,20 +492,12 @@ export default {
             Cookies.remove("customerId");
           }
           this.$store.dispatch("Login", this.loginForm).then(() => {
-            // 无论是否记住密码，都记下所选机构，供平台管理员请求头 / 模式选择兜底
+            // admin=平台超管，aspt_*=机构管理员：登录后直接进系统，不再跳转租户切换
             if (this.loginForm.customerId) {
               Cookies.set("customerId", this.loginForm.customerId, { expires: 30 });
             }
-            const username = (this.loginForm.username || '').trim()
             const redirectPath = this.redirect || '/'
-            if (username && username.toLowerCase() === 'admin') {
-              this.$router.push({
-                path: '/tenant-switch/index',
-                query: { redirect: redirectPath }
-              }).catch(() => {})
-            } else {
-              this.$router.push({ path: redirectPath }).catch(() => {})
-            }
+            this.$router.push({ path: redirectPath }).catch(() => {})
           }).catch(err => {
             this.loading = false;
             const data = (err && err.responseData) || {}

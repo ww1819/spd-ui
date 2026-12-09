@@ -55,7 +55,7 @@ export function getCurrentTenant() {
   })
 }
 
-/** 平台管理员切换为指定租户的机构管理员（super_01） */
+/** 平台管理员切换为指定租户的机构管理员（aspt_01） */
 export function switchTenant(customerId, systemType) {
   return request({
     url: '/switchTenant',

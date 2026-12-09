@@ -22,13 +22,13 @@
             <el-input :value="form.tenantKey" disabled />
           </el-form-item>
           <el-form-item v-if="!form.customerId && form.tenantKey" label="机构编码(自动)">
-            <el-input :value="selectedTenantEnum ? selectedTenantEnum.customerId : ''" disabled />
+            <el-input :value="previewCustomerId" disabled :placeholder="isExclusiveTenantBinding ? '' : '根据机构名称拼音自动生成'" />
           </el-form-item>
           <el-form-item label="机构名称" prop="customerName">
-            <el-input v-model="form.customerName" placeholder="请输入机构名称" maxlength="100" show-word-limit />
+            <el-input v-model="form.customerName" placeholder="请输入机构名称" maxlength="100" show-word-limit @input="onCustomerNameInput" />
           </el-form-item>
           <el-form-item label="简码" prop="customerCode">
-            <el-input v-model="form.customerCode" placeholder="请输入简码" maxlength="64" show-word-limit :disabled="!!selectedTenantEnum" />
+            <el-input v-model="form.customerCode" placeholder="根据机构名称自动生成，可改" maxlength="64" show-word-limit :disabled="isExclusiveTenantBinding" />
           </el-form-item>
           <el-form-item label="社会统一信用代码" prop="socialCreditCode">
             <el-input v-model="form.socialCreditCode" placeholder="请输入社会统一信用代码" maxlength="32" show-word-limit />

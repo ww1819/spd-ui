@@ -265,7 +265,7 @@ const user = {
       })
     },
 
-    /** 平台管理员 → 目标租户 super_01 */
+    /** 平台管理员 → 目标租户机构管理员 aspt_01 */
     SwitchTenant({ commit }, { customerId, systemType }) {
       return new Promise((resolve, reject) => {
         if (!customerId) {

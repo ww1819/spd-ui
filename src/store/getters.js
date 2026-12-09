@@ -21,6 +21,7 @@ const getters = {
   defaultWarehouseId: state => state.user.defaultWarehouseId,
   defaultDepartmentId: state => state.user.defaultDepartmentId,
   customerId: state => (state.user.tenant && state.user.tenant.customerId) ? state.user.tenant.customerId : '',
+  customerName: state => (state.user.tenant && state.user.tenant.customerName) ? state.user.tenant.customerName : '',
   /** 科室导入：衡水市第三人民医院须填 HIS 科室 ID（tenantKey=HS_003 或 customerId 与 TenantEnum.HS_003 一致） */
   departImportRequiresHisDeptId: state => {
     const t = state.user.tenant

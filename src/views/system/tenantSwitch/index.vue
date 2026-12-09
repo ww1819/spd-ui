@@ -15,7 +15,7 @@
       <el-form label-width="120px" size="small">
         <el-form-item label="登录模式">
           <el-radio-group v-model="mode">
-            <el-radio label="tenant">机构管理员（super_01）</el-radio>
+            <el-radio label="tenant">机构管理员（aspt_01）</el-radio>
             <el-radio label="platform">平台管理员</el-radio>
           </el-radio-group>
         </el-form-item>

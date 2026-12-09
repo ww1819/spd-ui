@@ -22,7 +22,7 @@
         <!-- 组织机构显示框 -->
         <div class="organization-wrapper">
           <span class="organization-label">组织机构：</span>
-          <span class="organization-name">{{ organizationUnit || '组织机构' }}</span>
+          <span class="organization-name">{{ displayOrgName }}</span>
         </div>
 
         <search id="header-search" class="right-menu-item" />
@@ -196,8 +196,20 @@ export default {
       'device',
       'name',
       'nickName',
-      'messageReminderKeys'
+      'roles',
+      'messageReminderKeys',
+      'customerName'
     ]),
+    /** 平台超级管理员：顶栏组织机构留空 */
+    isPlatformAdmin() {
+      if (this.name === 'admin') return true
+      const roles = this.roles || []
+      return roles.includes('admin')
+    },
+    displayOrgName() {
+      if (this.isPlatformAdmin) return ''
+      return this.customerName || this.organizationUnit || ''
+    },
     setting: {
       get() {
         return this.$store.state.settings.showSettings
@@ -346,14 +358,20 @@ export default {
         })
       }).catch(() => {});
     },
-    // 获取参数设置第七条参数值（机构单位）
+    // 兜底：未带出租户名时，读 sys.hospital.name（后端已映射为当前组织机构名称）；超管不读
     getOrganizationUnit() {
-      listConfig({}).then(response => {
-        if (response.rows && response.rows.length >= 7) {
-          // 获取第七条参数的值（索引从0开始，第七条是索引6）
-          const seventhConfig = response.rows[6]
-          this.organizationUnit = seventhConfig.configValue || ''
-        }
+      if (this.isPlatformAdmin) {
+        this.organizationUnit = ''
+        return
+      }
+      if (this.customerName) {
+        this.organizationUnit = this.customerName
+        return
+      }
+      listConfig({ configKey: 'sys.hospital.name' }).then(response => {
+        const rows = response.rows || []
+        const hit = rows.find(r => r && r.configKey === 'sys.hospital.name') || rows[0]
+        this.organizationUnit = (hit && hit.configValue) || ''
       }).catch(() => {
         this.organizationUnit = ''
       })

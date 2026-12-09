@@ -147,19 +147,29 @@
             >启停用记录</el-button>
           </template>
         </el-table-column>
+        <el-table-column label="清理" align="center" width="120" class-name="small-padding fixed-width" resizable>
+          <template slot-scope="scope">
+            <el-button
+              size="mini"
+              type="text"
+              class="text-danger"
+              icon="el-icon-remove-outline"
+              style="padding: 0 5px; margin: 0;"
+              @click="handlePurgeHc(scope.row)"
+            >清理耗材数据</el-button>
+          </template>
+        </el-table-column>
+        <!-- 不用 el-table fixed，改用页面 sticky（apply-action-col），避免固定列空白 -->
         <el-table-column
           label="操作"
           align="center"
           header-align="center"
-          width="360"
+          width="120"
           class-name="apply-action-col small-padding fixed-width"
-          fixed="right"
         >
           <template slot-scope="scope">
-            <span style="white-space: nowrap; display: inline-block;">
-              <el-button size="mini" type="text" icon="el-icon-s-operation" style="padding: 0 5px; margin: 0;" @click="handleAssignMenu(scope.row)" v-hasPermi="['hc:system:customer:query']">授权</el-button>
-              <el-button size="mini" type="text" icon="el-icon-refresh-right" style="padding: 0 5px; margin: 0;" @click="handleResetMaterial(scope.row)" v-hasPermi="['hc:system:customerMenuManage:edit']">初始化</el-button>
-              <el-button size="mini" type="text" class="text-danger" icon="el-icon-remove-outline" style="padding: 0 5px; margin: 0;" @click="handlePurgeHc(scope.row)" v-hasPermi="['hc:system:customer:purgeHc']">清理耗材数据</el-button>
+            <span class="hc-customer-action-btns">
+              <el-button size="mini" type="text" icon="el-icon-s-operation" @click="handleAssignMenu(scope.row)">授权</el-button>
             </span>
           </template>
         </el-table-column>
@@ -189,8 +199,9 @@
 </template>
 
 <script>
-import { addCustomer, delCustomer, getTenantEnumList, listHcCustomers, getHcCustomer, updateHcCustomer, changeHcStatus, getCustomerStatusLogs, getCustomerPeriodLogs, treeselectHcMenu, getHcCustomerMenuIds, saveHcCustomerMenus, resetMaterialFunctions, initFullDatabase, purgeConsumablesData, submitMoneyScale, approveMoneyScale, rejectMoneyScale, listMoneyScaleAudits } from '@/api/material/customer'
+import { addCustomer, delCustomer, getTenantEnumList, listHcCustomers, getHcCustomer, updateHcCustomer, changeHcStatus, getCustomerStatusLogs, getCustomerPeriodLogs, treeselectHcMenu, getHcCustomerMenuIds, saveHcCustomerMenus, initFullDatabase, purgeConsumablesData, submitMoneyScale, approveMoneyScale, rejectMoneyScale, listMoneyScaleAudits } from '@/api/material/customer'
 import { toMenuIdNumbers } from '@/utils/menuAuthUtils'
+import { getMaterialPinyinInitials } from '@/utils/materialSearch'
 
 export default {
   name: 'HcCustomer',
@@ -264,6 +275,19 @@ export default {
     selectedTenantEnum() {
       if (!this.form.tenantKey || !this.tenantEnumList.length) return null
       return this.tenantEnumList.find(t => t.name === this.form.tenantKey) || null
+    },
+    /** 衡水三院/枣强等：固定枚举 customerId；DEFAULT 等按名称生成 */
+    isExclusiveTenantBinding() {
+      const t = this.selectedTenantEnum
+      return !!(t && t.exclusiveCustomerBinding)
+    },
+    previewCustomerId() {
+      if (this.isExclusiveTenantBinding && this.selectedTenantEnum) {
+        return this.selectedTenantEnum.customerId || ''
+      }
+      const initials = getMaterialPinyinInitials(this.form.customerName || '')
+      // 预览默认 -01；实际落库由后端查重后叠加 -02…
+      return initials ? (String(initials).toLowerCase() + '-01') : ''
     }
   },
   watch: {
@@ -366,15 +390,33 @@ export default {
         address: undefined,
         contactName: undefined,
         contactPhone: undefined,
-        tenantKey: undefined,
+        tenantKey: 'DEFAULT',
         status: '0',
         hcStatus: '0',
         hcPlannedDisableTime: undefined,
         remark: undefined
       }
       this.resetForm('form')
+      this.onTenantKeyChange(this.form.tenantKey)
     },
-    onTenantKeyChange(val) { const item = this.tenantEnumList.find(t => t.name === val); if (item) this.form.customerCode = item.customerCode },
+    onTenantKeyChange(val) {
+      const item = this.tenantEnumList.find(t => t.name === val)
+      if (!item) return
+      if (item.exclusiveCustomerBinding) {
+        this.form.customerCode = item.customerCode
+      } else {
+        this.syncCodeFromName()
+      }
+    },
+    onCustomerNameInput() {
+      if (!this.form.customerId && !this.isExclusiveTenantBinding) {
+        this.syncCodeFromName()
+      }
+    },
+    syncCodeFromName() {
+      const initials = getMaterialPinyinInitials(this.form.customerName || '')
+      this.form.customerCode = initials || undefined
+    },
     handleAdd() { this.reset(); this.showEditDialog(); this.title = '新增机构' },
     handleUpdate(row) {
       this.reset()
@@ -405,13 +447,21 @@ export default {
             contactPhone: this.form.contactPhone
           }).then(() => { this.$modal.msgSuccess('修改成功'); this.open = false; this.getList() })
         } else {
-          addCustomer(this.form).then(() => { this.$modal.msgSuccess('新增成功'); this.open = false; this.getList() })
+          addCustomer(this.form).then(res => {
+            const data = (res && res.data) || {}
+            const userName = data.adminUserName || 'aspt_01'
+            const pwd = data.initPassword || 'a123456'
+            const tip = data.message || ('新增成功。管理员账号 ' + userName + '，初始密码：' + pwd)
+            this.$modal.msgSuccess(tip)
+            this.open = false
+            this.getList()
+          })
         }
       })
     },
     handleDelete(row) {
       const ids = row && row.customerId ? [row.customerId] : this.ids
-      this.$modal.confirm('是否确认删除所选客户？').then(() => delCustomer(ids[0])).then(() => { this.getList(); this.$modal.msgSuccess('删除成功') }).catch(() => {})
+      this.$modal.confirm('确认删除所选机构？仅无业务/基础档案的空机构可删；衡水三院等已有数据的机构不可删。').then(() => delCustomer(ids[0])).then(() => { this.getList(); this.$modal.msgSuccess('删除成功') }).catch(() => {})
     },
     handleSelectionChange(selection) { this.ids = selection.map(item => item.customerId); this.single = selection.length !== 1; this.multiple = !selection.length },
     handleQuery() { this.queryParams.pageNum = 1; this.getList() },
@@ -434,6 +484,7 @@ export default {
       this.menuForm = { customerId: row.customerId, customerName: row.customerName }
       this.openMenu = true
       this.menuOptions = []
+      this.menuSelectedIds = []
       const customerId = row.customerId != null ? String(row.customerId) : ''
       Promise.all([treeselectHcMenu(), getHcCustomerMenuIds(customerId)]).then(([treeRes, idsRes]) => {
         const rawTree = treeRes.data || []
@@ -442,30 +493,41 @@ export default {
         const allowed = this.collectCustomerMenuTreeIds(this.menuOptions)
         const filtered = ids.map(String).filter(id => allowed.has(id))
         this.menuExistingIds = filtered.slice()
+        // vue-treeselect multiple：id 与 options 中 id 类型需一致（Number）
         this.menuSelectedIds = toMenuIdNumbers(filtered)
-        this.$nextTick(() => {
-          if (this.$refs.menuAuthDualTree) {
-            this.$refs.menuAuthDualTree.resetAutoPreselectState()
-            this.$refs.menuAuthDualTree.setSelectedIds(this.menuSelectedIds)
-          }
-        })
       })
     },
     mapTreeToMenuKeys(nodes) {
       if (!nodes || !nodes.length) return []
-      return nodes.map(n => ({
-        menuId: n.id != null ? n.id : n.menuId,
-        menuName: n.label != null ? n.label : n.menuName,
-        children: n.children && n.children.length ? this.mapTreeToMenuKeys(n.children) : undefined
-      }))
+      return nodes.map(n => {
+        const menuId = n.id != null ? n.id : n.menuId
+        let menuName = n.label != null ? n.label : n.menuName
+        // 兼容脏数据：纯数字菜单名在授权树里像「未归类」节点
+        if (menuName == null || menuName === '' || /^\d+$/.test(String(menuName))) {
+          menuName = (n.remark && !/^\d+$/.test(String(n.remark)))
+            ? n.remark
+            : (`未命名菜单(${menuId != null ? menuId : '-'})`)
+        }
+        return {
+          menuId,
+          menuName,
+          children: n.children && n.children.length ? this.mapTreeToMenuKeys(n.children) : undefined
+        }
+      })
     },
-    handleMenuTreeExpand(v) {
-      if (this.$refs.menuAuthDualTree) this.$refs.menuAuthDualTree.setExpandAll(!!v)
+    collectAllMenuIds(nodes, acc) {
+      const list = acc || []
+      if (!nodes || !nodes.length) return list
+      nodes.forEach(n => {
+        const id = n.menuId != null ? n.menuId : n.id
+        if (id != null && id !== '') list.push(id)
+        if (n.children && n.children.length) this.collectAllMenuIds(n.children, list)
+      })
+      return list
     },
     handleMenuSelectAll(v) {
-      if (!this.$refs.menuAuthDualTree) return
-      if (v) this.$refs.menuAuthDualTree.selectAllCheckable()
-      else this.$refs.menuAuthDualTree.clearSelection()
+      if (v) this.menuSelectedIds = toMenuIdNumbers(this.collectAllMenuIds(this.menuOptions))
+      else this.menuSelectedIds = []
     },
     handleChangeStatus(row, status) {
       this.statusForm = { customerId: row.customerId, customerName: row.customerName, status: status, statusChangeReason: '' }
@@ -487,10 +549,6 @@ export default {
       this.periodLogList = []
       getCustomerStatusLogs(row.customerId).then(res => { this.statusLogList = res.data || [] })
       getCustomerPeriodLogs(row.customerId).then(res => { this.periodLogList = res.data || [] })
-    },
-    handleResetMaterial(row) {
-      const name = row.customerName || row.customerId
-      this.$modal.confirm('是否确认将客户“' + name + '”的耗材功能重置？将重置耗材客户菜单权限、super 岗位及 super_01 的菜单权限为系统设置下非平台管理功能；若 super 岗位或 super_01 不存在则会创建。').then(() => resetMaterialFunctions(row.customerId)).then(() => { this.$modal.msgSuccess('耗材功能重置成功'); this.getList() }).catch(() => {})
     },
     openFullInitDialog() {
       this.fullInitTokenInput = ''
@@ -515,11 +573,8 @@ export default {
       }).catch(() => {})
     },
     submitMenuForm() {
-      const menuIds = (this.$refs.menuAuthDualTree
-        ? this.$refs.menuAuthDualTree.getSelectedIds()
-        : this.menuSelectedIds || []
-      ).map(String)
-      saveHcCustomerMenus(this.menuForm.customerId, menuIds).then(() => { this.$modal.msgSuccess('保存成功'); this.openMenu = false })
+      const menuIds = (this.menuSelectedIds || []).map(String)
+      saveHcCustomerMenus(this.menuForm.customerId, menuIds).then(() => { this.$modal.msgSuccess('授权成功'); this.openMenu = false })
     },
     handleMoneyScale(row) {
       this.moneyScaleForm = {
@@ -584,4 +639,22 @@ export default {
 
 <style scoped>
 .text-danger { color: #f56c6c; }
+.hc-customer-action-btns {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.hc-customer-action-btns .el-button {
+  padding: 0 4px;
+  margin: 0;
+}
+</style>
+
+<style>
+/* 覆盖 sticky 列内按钮可点、单元格不裁切 */
+.app-container.hc-customer-page .apply-main-table td.apply-action-col .cell {
+  overflow: visible;
+  white-space: nowrap;
+}
 </style>

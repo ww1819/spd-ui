@@ -2,7 +2,7 @@
     <!-- 批量修改密码 -->
     <el-dialog title="批量修改密码" :visible.sync="batchPasswordOpen" width="440px" append-to-body @close="resetBatchPasswordForm">
       <p style="color:#909399; margin: 0 0 12px; line-height: 1.5;">
-        将为本租户下<b>所有普通用户</b>统一设置新密码，<b>不包含</b>平台 admin 账号及机构 super 账号（含 super_01、super 工作组用户）。
+        将为本租户下<b>所有普通用户</b>统一设置新密码，<b>不包含</b>平台 admin 账号及机构管理员账号（含 aspt_01、历史 super_01、super 工作组用户）。
       </p>
       <el-form ref="batchPasswordForm" :model="batchPasswordForm" :rules="batchPasswordRules" label-width="88px" size="small">
         <el-form-item label="新密码" prop="password">
