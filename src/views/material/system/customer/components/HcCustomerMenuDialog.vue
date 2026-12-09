@@ -1,5 +1,5 @@
 <template>
-  <!-- 组织机构授权：TreeSelect 多选勾选（对齐 antd TreeSelect treeCheckable） -->
+  <!-- 组织机构授权：独立搜索 + 勾选树（默认收起） -->
   <el-dialog
     v-dialogDrag
     :title="menuAuthTitle"
@@ -13,34 +13,36 @@
   >
     <div class="hc-org-auth-pane">
       <div class="user-auth-pane-toolbar">
-        <span class="hc-org-auth-count">
-          {{ (menuSelectedIds || []).length }} 项已选
-        </span>
+        <el-input
+          v-model="menuFilterText"
+          size="mini"
+          clearable
+          placeholder="搜索菜单"
+          prefix-icon="el-icon-search"
+          class="hc-org-auth-search"
+        />
+        <span class="hc-org-auth-count">{{ selectedCount }} 项已选</span>
         <el-button size="mini" @click="handleMenuSelectAll(true)">全选</el-button>
         <el-button size="mini" @click="handleMenuSelectAll(false)">取消</el-button>
         <el-checkbox v-model="menuParentChildLinked" style="margin-left: 4px;">父子联动</el-checkbox>
       </div>
-      <treeselect
-        ref="menuTreeSelect"
-        v-model="menuSelectedIds"
-        :options="menuOptions"
-        :normalizer="normalizer"
-        :multiple="true"
-        :searchable="true"
-        :clearable="true"
-        :flat="!menuParentChildLinked"
-        value-consists-of="ALL"
-        :always-open="true"
-        :default-expand-level="1"
-        :limit="3"
-        :limit-text="limitText"
-        placeholder="请选择菜单"
-        search-prompt-text="输入菜单名称搜索"
-        no-results-text="无匹配菜单"
-        no-options-text="暂无菜单"
-        :max-height="360"
-        class="hc-org-auth-treeselect"
-      />
+      <div class="hc-org-auth-tree-wrap">
+        <el-tree
+          ref="menuTree"
+          class="hc-org-auth-tree"
+          :data="menuOptions"
+          node-key="menuId"
+          show-checkbox
+          :props="{ label: 'menuName', children: 'children' }"
+          :default-expand-all="false"
+          :expand-on-click-node="false"
+          :check-strictly="!menuParentChildLinked"
+          :filter-node-method="filterNode"
+          empty-text="暂无菜单"
+          @check="syncCheckedFromTree"
+          @node-expand="handleMenuNodeExpand"
+        />
+      </div>
     </div>
     <div slot="footer" class="dialog-footer hc-org-auth-footer">
       <el-button type="primary" icon="el-icon-check" class="spd-btn spd-btn--primary" @click="submitMenuForm">保 存</el-button>
@@ -51,32 +53,110 @@
 
 <script>
 import { createHostProxyMixin } from '@/mixins/hostProxyMixin'
-import Treeselect from '@riophae/vue-treeselect'
-import '@riophae/vue-treeselect/dist/vue-treeselect.css'
+import { toMenuIdNumbers } from '@/utils/menuAuthUtils'
 
 export default {
   name: 'HcCustomerMenuDialog',
   mixins: [createHostProxyMixin(vm => vm.$options && vm.$options.name === 'HcCustomer')],
-  components: { Treeselect },
   inheritAttrs: false,
+  data() {
+    return {
+      menuFilterText: '',
+      syncingTree: false
+    }
+  },
   computed: {
     menuAuthTitle() {
       const form = this.menuForm || {}
       const code = form.customerId || '-'
       const name = form.customerName || '-'
       return `授权 机构编码 ${code} 机构名称 ${name}`
+    },
+    selectedCount() {
+      return (this.menuSelectedIds || []).length
+    }
+  },
+  watch: {
+    openMenu(val) {
+      if (val) {
+        this.menuFilterText = ''
+        this.$nextTick(() => this.applyCheckedToTree())
+      }
+    },
+    menuOptions: {
+      deep: false,
+      handler(list) {
+        if (list && list.length) {
+          this.$nextTick(() => this.applyCheckedToTree())
+        }
+      }
+    },
+    menuSelectedIds() {
+      if (this.syncingTree) return
+      this.$nextTick(() => this.applyCheckedToTree())
+    },
+    menuFilterText(val) {
+      const tree = this.$refs.menuTree
+      if (tree) tree.filter(val == null ? '' : String(val).trim())
+    },
+    menuParentChildLinked() {
+      // check-strictly 切换后需重挂勾选状态
+      this.$nextTick(() => this.applyCheckedToTree())
     }
   },
   methods: {
-    normalizer(node) {
-      return {
-        id: node.menuId != null ? node.menuId : node.id,
-        label: node.menuName != null ? node.menuName : node.label,
-        children: node.children && node.children.length ? node.children : undefined
-      }
+    filterNode(value, data) {
+      if (!value) return true
+      const name = data && data.menuName != null ? String(data.menuName) : ''
+      return name.toLowerCase().indexOf(String(value).toLowerCase()) !== -1
     },
-    limitText(count) {
-      return `和另外 ${count} 项`
+    /** 同级手风琴：展开某节点时收起同级其它已展开节点（一级/二级同理） */
+    handleMenuNodeExpand(data, node) {
+      if (!node || !node.parent) return
+      const siblings = node.parent.childNodes || []
+      siblings.forEach(sibling => {
+        if (sibling !== node && sibling.expanded) {
+          sibling.expanded = false
+          // 收起同级时一并收起其子孙，避免残留展开态
+          this.collapseTreeNodeDeep(sibling)
+        }
+      })
+    },
+    collapseTreeNodeDeep(node) {
+      if (!node) return
+      node.expanded = false
+      const children = node.childNodes || []
+      children.forEach(child => this.collapseTreeNodeDeep(child))
+    },
+    applyCheckedToTree() {
+      const tree = this.$refs.menuTree
+      if (!tree || typeof tree.setCheckedKeys !== 'function') return
+      const keys = toMenuIdNumbers(this.menuSelectedIds || [])
+      this.syncingTree = true
+      tree.setCheckedKeys(keys)
+      this.$nextTick(() => {
+        this.syncingTree = false
+      })
+    },
+    syncCheckedFromTree() {
+      const tree = this.$refs.menuTree
+      if (!tree) return
+      this.syncingTree = true
+      // 半选父节点也写入，便于侧栏目录可见；后端保存时还会再展开子孙
+      const checked = tree.getCheckedKeys() || []
+      const half = this.menuParentChildLinked ? (tree.getHalfCheckedKeys() || []) : []
+      this.menuSelectedIds = toMenuIdNumbers([].concat(checked, half))
+      this.$nextTick(() => {
+        this.syncingTree = false
+      })
+    },
+    handleMenuSelectAll(v) {
+      if (v) {
+        this.menuSelectedIds = toMenuIdNumbers(this.collectAllMenuIds(this.menuOptions))
+      } else {
+        this.menuSelectedIds = []
+      }
+      this.$nextTick(() => this.applyCheckedToTree())
     }
   }
 }
@@ -85,8 +165,8 @@ export default {
 <style>
 .hc-org-auth-dialog.el-dialog {
   width: 720px !important;
-  height: 620px !important;
-  max-height: 620px !important;
+  height: 640px !important;
+  max-height: 640px !important;
   margin: 0 !important;
   display: flex !important;
   flex-direction: column;
@@ -94,7 +174,7 @@ export default {
   border: 1px solid #e8ecf1;
   border-radius: 8px;
   overflow: hidden;
-  top: 10vh;
+  top: 8vh;
   left: 50%;
   transform: translateX(-50%);
 }
@@ -167,10 +247,11 @@ export default {
 
 .hc-org-auth-dialog .hc-org-auth-pane {
   height: 100%;
-  min-height: 420px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
+  overflow: hidden;
 }
 
 .hc-org-auth-dialog .user-auth-pane-toolbar {
@@ -182,29 +263,36 @@ export default {
   gap: 8px;
 }
 
+.hc-org-auth-dialog .hc-org-auth-search {
+  width: 200px;
+}
+
+.hc-org-auth-dialog .hc-org-auth-search .el-input__inner {
+  height: 28px;
+  line-height: 28px;
+}
+
 .hc-org-auth-dialog .hc-org-auth-count {
-  min-width: 72px;
+  min-width: 64px;
   font-size: 13px;
   color: #606266;
 }
 
-.hc-org-auth-dialog .hc-org-auth-treeselect {
+.hc-org-auth-dialog .hc-org-auth-tree-wrap {
   flex: 1;
   min-height: 0;
-}
-
-.hc-org-auth-dialog .hc-org-auth-treeselect .vue-treeselect__control {
-  min-height: 36px;
-}
-
-.hc-org-auth-dialog .hc-org-auth-treeselect .vue-treeselect__menu {
+  overflow: auto;
+  border: 1px solid #ebeef5;
   border-radius: 4px;
-  box-shadow: none;
-  border: 1px solid #e4e7ed;
+  padding: 6px 4px;
+  background: #fff;
 }
 
-.hc-org-auth-dialog .hc-org-auth-treeselect.vue-treeselect--open .vue-treeselect__control {
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
+.hc-org-auth-dialog .hc-org-auth-tree {
+  background: transparent;
+}
+
+.hc-org-auth-dialog .hc-org-auth-tree >>> .el-tree-node__content {
+  height: 32px;
 }
 </style>
