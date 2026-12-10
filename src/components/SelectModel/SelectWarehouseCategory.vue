@@ -82,21 +82,9 @@ export default {
       if (/^\d+$/.test(s)) return Number(s);
       return s;
     },
-    optionsWithSelectedOnly() {
-      const all = this.allWarehouseCategoryOptions || [];
-      if (this.multiple) {
-        const ids = Array.isArray(this.value) ? this.value : [];
-        if (!ids.length) return [];
-        const idSet = new Set(ids.map(v => String(v)));
-        return all.filter(item => idSet.has(String(item.warehouseCategoryId)));
-      }
-      if (this.value == null || this.value === '') return [];
-      const hit = all.find(item => String(item.warehouseCategoryId) === String(this.value));
-      return hit ? [hit] : [];
-    },
     syncSelectedOptions() {
       if (!this.allWarehouseCategoryOptions.length) return;
-      this.warehouseCategoryOptions = this.optionsWithSelectedOnly();
+      this.warehouseCategoryOptions = this.allWarehouseCategoryOptions;
       this.ensureSelectedOption();
     },
     ensureSelectedOption() {
@@ -148,7 +136,7 @@ export default {
     },
     filterMethod(query) {
       if (!query || !String(query).trim()) {
-        this.warehouseCategoryOptions = this.optionsWithSelectedOnly();
+        this.warehouseCategoryOptions = this.allWarehouseCategoryOptions || [];
         this.ensureSelectedOption();
         return;
       }

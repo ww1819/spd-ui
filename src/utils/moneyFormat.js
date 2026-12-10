@@ -121,15 +121,31 @@ export function getAmountExcelNumFmt() {
   return excelNumFmt(getAmountScale())
 }
 
+/**
+ * 按实际值选格式：整数用 #,##0，有非零小数才用 #,##0.###。
+ * 避免 WPS 对 #,##0.### 把整数显示成「3.」「1,440.」。
+ */
+export function excelNumFmtForValue(value, scale) {
+  const s = normalizeScale(scale)
+  if (s <= 0) return '#,##0'
+  const num = Number(value)
+  if (!Number.isFinite(num)) return excelNumFmt(s)
+  const frac = Math.abs(num).toFixed(s).split('.')[1] || ''
+  if (!frac || /^0+$/.test(frac)) return '#,##0'
+  return excelNumFmt(s)
+}
+
 /** 按舍入后的值选择 Excel 格式：整数用 #,##0，有小数才带 .###，避免 WPS 等显示 1,332. */
 export function getAmountExcelNumFmtForValue(value) {
   const scale = getAmountScale()
-  if (scale <= 0) return '#,##0'
   const v = roundMoney(value, scale, getMoneyRoundMode())
-  if (v === null) return excelNumFmt(scale)
-  const frac = Math.abs(v).toFixed(scale).split('.')[1] || ''
-  if (!frac || /^0+$/.test(frac)) return '#,##0'
-  return excelNumFmt(scale)
+  return excelNumFmtForValue(v === null ? value : v, scale)
+}
+
+export function getPriceExcelNumFmtForValue(value) {
+  const scale = getPriceScale()
+  const v = roundMoney(value, scale, getMoneyRoundMode())
+  return excelNumFmtForValue(v === null ? value : v, scale)
 }
 
 /** 写入 Excel 金额单元格：按租户舍入，并按是否整数选择 numFmt */
@@ -153,6 +169,10 @@ export function getQtyExcelNumFmt() {
   return excelNumFmt(3)
 }
 
+export function getQtyExcelNumFmtForValue(value) {
+  return excelNumFmtForValue(value, 3)
+}
+
 export default {
   getPriceScale,
   getAmountScale,
@@ -167,9 +187,12 @@ export default {
   STORAGE_MONEY_SCALE,
   stripTrailingDecimalZeros,
   excelNumFmt,
+  excelNumFmtForValue,
   getPriceExcelNumFmt,
   getAmountExcelNumFmt,
   getAmountExcelNumFmtForValue,
+  getPriceExcelNumFmtForValue,
   applyAmountExcelCell,
-  getQtyExcelNumFmt
+  getQtyExcelNumFmt,
+  getQtyExcelNumFmtForValue
 }

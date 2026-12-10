@@ -149,7 +149,7 @@
             v-hasPermi="['outWarehouse:outWarehouseQuery:exportOverall']"
           >整体导出</el-button>
         </el-tooltip>
-        <el-tooltip content="出退库明细简表（按供应商）：每供应商一段，段内拆分耗材/试剂；逐行明细不合并；段末分类合计；文末按供应商×耗材/试剂合计后再总计" placement="top" :open-delay="3000">
+        <el-tooltip content="出退库明细简表（按供应商）：每供应商一段，段内拆分耗材/试剂；同产品（名称+规格+单位+价格）合计数量金额；段末分类合计；文末按供应商×耗材/试剂合计后再总计" placement="top" :open-delay="3000">
           <el-button
             type="primary"
             size="small"

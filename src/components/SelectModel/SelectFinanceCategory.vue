@@ -93,21 +93,9 @@ export default {
       if (/^\d+$/.test(s)) return Number(s);
       return s;
     },
-    optionsWithSelectedOnly() {
-      const all = this.allFinanceCategoryOptions || [];
-      if (this.multiple) {
-        const ids = Array.isArray(this.value) ? this.value : [];
-        if (!ids.length) return [];
-        const idSet = new Set(ids.map(v => String(v)));
-        return all.filter(item => idSet.has(String(item.financeCategoryId)));
-      }
-      if (this.value == null || this.value === '') return [];
-      const hit = all.find(item => String(item.financeCategoryId) === String(this.value));
-      return hit ? [hit] : [];
-    },
     syncSelectedOptions() {
       if (!this.allFinanceCategoryOptions.length) return;
-      this.financeCategoryOptions = this.optionsWithSelectedOnly();
+      this.financeCategoryOptions = this.allFinanceCategoryOptions;
       this.ensureSelectedOption();
     },
     ensureSelectedOption() {
@@ -159,7 +147,7 @@ export default {
     },
     filterMethod(query) {
       if (!query || !String(query).trim()) {
-        this.financeCategoryOptions = this.optionsWithSelectedOnly();
+        this.financeCategoryOptions = this.allFinanceCategoryOptions || [];
         this.ensureSelectedOption();
         return;
       }

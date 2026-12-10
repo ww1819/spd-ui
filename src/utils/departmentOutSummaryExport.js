@@ -3,7 +3,14 @@
  */
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
-import { getAmountExcelNumFmt, getPriceExcelNumFmt, getQtyExcelNumFmt } from '@/utils/moneyFormat';
+import {
+  getAmountExcelNumFmt,
+  getAmountExcelNumFmtForValue,
+  getPriceExcelNumFmt,
+  getPriceExcelNumFmtForValue,
+  getQtyExcelNumFmt,
+  getQtyExcelNumFmtForValue,
+} from '@/utils/moneyFormat';
 import {
   hisChargeItemExportCellsFromMaterial,
   hisChargeItemExportCellsFromRow,
@@ -833,8 +840,48 @@ export function aggregateCtkRowsByNameSpeciUnitPrice(rows) {
 }
 
 /**
+ * 明细简表段内聚合：同一 产品名称+规格+单位+价格+财务分类+库房分类 合并数量/金额；净数量为 0 丢弃。
+ * （如「血细胞分析用染色液」同规格同单价多笔出库合计为一行）
+ */
+export function aggregateCtkDetailSupplierSimpleRows(rows) {
+  if (!rows || !rows.length) return [];
+  const map = new Map();
+  rows.forEach((row) => {
+    const name = (row.materialName || '').trim();
+    const speci = (row.materialSpeci || '').trim();
+    const unit = (row.unitName || '').trim();
+    const priceNum = row.unitPrice == null || row.unitPrice === '' ? NaN : Number(row.unitPrice);
+    const priceKey = Number.isFinite(priceNum) ? priceNum.toFixed(6) : 'null';
+    const cats = resolveCtkSimpleCategoryNames(row);
+    const key = `${name}||${speci}||${unit}||${priceKey}||${cats.financeCategoryName}||${cats.warehouseCategoryName}`;
+    const exist = map.get(key);
+    if (!exist) {
+      map.set(key, {
+        ...row,
+        materialName: name,
+        materialSpeci: speci,
+        unitName: unit,
+        unitPrice: Number.isFinite(priceNum) ? priceNum : row.unitPrice,
+        materialQty: Number(row.materialQty || 0),
+        materialAmt: Number(row.materialAmt || 0),
+      });
+      return;
+    }
+    exist.materialQty = Number(exist.materialQty || 0) + Number(row.materialQty || 0);
+    exist.materialAmt = Number(exist.materialAmt || 0) + Number(row.materialAmt || 0);
+  });
+  return Array.from(map.values())
+    .filter((r) => Number(r.materialQty || 0) !== 0)
+    .sort((a, b) => {
+      const n = (a.materialName || '').localeCompare(b.materialName || '', 'zh-Hans-CN');
+      if (n !== 0) return n;
+      return (a.materialSpeci || '').localeCompare(b.materialSpeci || '', 'zh-Hans-CN');
+    });
+}
+
+/**
  * 出/退库明细简表（按供应商）：序号、产品名称、规格、单位、价格、数量、金额、财务分类、库房分类；
- * 一供应商一段；段内按耗材/试剂（库房分类）拆分；逐行明细不合并；
+ * 一供应商一段；段内按耗材/试剂（库房分类）拆分；同产品（名称+规格+单位+价格+分类）合计显示；
  * 段末分类合计 + 供应商合计；文末「供应商×耗材/试剂」合计后再写总计。
  * @param {Object[]} options.rows listCTKWarehouse 返回行
  * @param {string} [options.beginDate]
@@ -929,16 +976,17 @@ export async function exportCTKWarehouseDetailSupplierSimpleXlsx(options) {
             cell.value = '';
           } else {
             cell.value = 0;
-            cell.numFmt = (col === amtCol ? getAmountExcelNumFmt() : getQtyExcelNumFmt());
+            cell.numFmt = '#,##0';
           }
         } else {
-          cell.value = Number(v);
+          const num = Number(v);
+          cell.value = num;
           cell.numFmt =
             col === priceCol
-              ? getPriceExcelNumFmt()
+              ? getPriceExcelNumFmtForValue(num)
               : col === qtyCol
-                ? getQtyExcelNumFmt()
-                : getAmountExcelNumFmt();
+                ? getQtyExcelNumFmtForValue(num)
+                : getAmountExcelNumFmtForValue(num);
         }
         cell.font = FONT_BODY;
         cell.alignment = { vertical: 'middle', horizontal: 'right' };
@@ -972,13 +1020,15 @@ export async function exportCTKWarehouseDetailSupplierSimpleXlsx(options) {
         cell.font = { ...FONT_BODY, bold: true };
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
       } else if (c === qtyCol) {
-        cell.value = Number(totalQty || 0);
-        cell.numFmt = getQtyExcelNumFmt();
+        const q = Number(totalQty || 0);
+        cell.value = q;
+        cell.numFmt = getQtyExcelNumFmtForValue(q);
         cell.font = RED_NUM;
         cell.alignment = { vertical: 'middle', horizontal: 'right' };
       } else if (c === amtCol) {
-        cell.value = Number(totalAmt || 0);
-        cell.numFmt = getAmountExcelNumFmt();
+        const a = Number(totalAmt || 0);
+        cell.value = a;
+        cell.numFmt = getAmountExcelNumFmtForValue(a);
         cell.font = RED_NUM;
         cell.alignment = { vertical: 'middle', horizontal: 'right' };
       } else {
@@ -1020,7 +1070,7 @@ export async function exportCTKWarehouseDetailSupplierSimpleXlsx(options) {
     let supplierTotalAmt = 0;
 
     kindBlocks.forEach((kb, kIdx) => {
-      const kindRows = byKind.get(kb.kind) || [];
+      const kindRows = aggregateCtkDetailSupplierSimpleRows(byKind.get(kb.kind) || []);
       if (!kindRows.length) return;
       if (kIdx > 0) r += 1;
 
