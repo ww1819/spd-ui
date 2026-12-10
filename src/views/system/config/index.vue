@@ -260,6 +260,24 @@ export default {
                 }
                 return;
               }
+              if (this.form.configKey === "sys.kefu.info") {
+                const lines = String(value == null ? "" : value)
+                  .replace(/\r\n/g, "\n")
+                  .split("\n")
+                  .map(s => s.trim());
+                const tech = lines[0] || "";
+                const qr = lines[2] || "";
+                if (!tech) {
+                  callback(new Error("请填写参数键值1（客服技术电话）"));
+                  return;
+                }
+                if (qr && !/\.png(\?.*)?$/i.test(qr)) {
+                  callback(new Error("参数键值3须为 PNG 图片地址（以 .png 结尾）"));
+                  return;
+                }
+                callback();
+                return;
+              }
               if (value === undefined || value === null || String(value).trim() === "") {
                 callback(new Error("参数键值不能为空"));
               } else {
@@ -440,12 +458,16 @@ export default {
       this.single = selection.length!=1
       this.multiple = !selection.length
     },
-    /** 修改按钮操作 */
+    /** 修改按钮操作（机构用户改本院覆盖；详情接口失败时回落行数据） */
     handleUpdate(row) {
       this.reset();
       const configId = row.configId || this.ids
       getConfig(configId).then(response => {
         this.form = response.data;
+        this.showEditDialog();
+        this.title = "修改参数";
+      }).catch(() => {
+        this.form = Object.assign({}, row);
         this.showEditDialog();
         this.title = "修改参数";
       });
@@ -482,10 +504,11 @@ export default {
         }
       });
     },
-    /** 删除按钮操作 */
+    /** 删除：平台删全局定义；机构清除本院覆盖（恢复平台默认值） */
     handleDelete(row) {
       const configIds = row.configId || this.ids;
-      this.$modal.confirm('是否确认删除参数编号为"' + configIds + '"的数据项？').then(function() {
+      const tip = '是否确认删除参数编号为"' + configIds + '"的数据项？机构用户删除仅清除本院覆盖值。';
+      this.$modal.confirm(tip).then(function() {
           return delConfig(configIds);
         }).then(() => {
           this.getList();
@@ -514,6 +537,20 @@ export default {
       ) {
         this.$root.$emit('sidebar-logo-reload');
       }
+    },
+    parseKefuLines(raw) {
+      const lines = String(raw == null ? "" : raw)
+        .replace(/\r\n/g, "\n")
+        .split("\n")
+        .map(s => s.trim());
+      return [lines[0] || "", lines[1] || "", lines[2] || ""];
+    },
+    writeKefuLines(tech, biz, qr) {
+      if (!this.form) return;
+      const t = String(tech == null ? "" : tech).trim();
+      const b = String(biz == null ? "" : biz).trim();
+      const q = String(qr == null ? "" : qr).trim();
+      this.$set(this.form, "configValue", `${t}\n${b}\n${q}`);
     },
     openSqlInitDialog() {
       this.sqlInitOpen = true;
@@ -550,6 +587,30 @@ export default {
     }
   },
   computed: {
+    kefuTechPhone: {
+      get() {
+        return this.parseKefuLines(this.form && this.form.configValue)[0] || "";
+      },
+      set(v) {
+        this.writeKefuLines(v, this.kefuBizPhone, this.kefuQrUrl);
+      }
+    },
+    kefuBizPhone: {
+      get() {
+        return this.parseKefuLines(this.form && this.form.configValue)[1] || "";
+      },
+      set(v) {
+        this.writeKefuLines(this.kefuTechPhone, v, this.kefuQrUrl);
+      }
+    },
+    kefuQrUrl: {
+      get() {
+        return this.parseKefuLines(this.form && this.form.configValue)[2] || "";
+      },
+      set(v) {
+        this.writeKefuLines(this.kefuTechPhone, this.kefuBizPhone, v);
+      }
+    },
     sqlInitResultText() {
       const r = this.sqlInitLastResult || (this.sqlInitStatus && this.sqlInitStatus.lastManualResult);
       if (!r) return '暂无手工执行记录';

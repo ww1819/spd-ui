@@ -92,6 +92,7 @@
           </template>
         </el-table-column>
         <el-table-column label="科室编码" align="left" header-align="center" prop="department_code" min-width="130" show-overflow-tooltip resizable />
+        <el-table-column label="科室名称" align="left" header-align="center" prop="department_name" min-width="160" show-overflow-tooltip resizable />
         <el-table-column label="领用数量" align="center" prop="consume_qty" min-width="110" show-overflow-tooltip resizable>
           <template slot-scope="scope">
             <span>{{ formatQty(scope.row.consume_qty) }}</span>
@@ -279,6 +280,7 @@ export default {
       return {
         ...row,
         department_code: pick(["department_code", "departmentCode"]),
+        department_name: pick(["department_name", "departmentName"]),
         consume_qty: pick(["consume_qty", "consumeQty"]),
         consume_amt: pick(["consume_amt", "consumeAmt"]),
         return_qty: pick(["return_qty", "returnQty"]),
@@ -389,6 +391,7 @@ export default {
       const previewRows = rows.map((r, idx) => ({
         序号: idx + 1,
         科室编码: r.department_code || "",
+        科室名称: r.department_name || "",
         领用数量: Number(r.consume_qty || 0),
         领用金额: Number(r.consume_amt || 0),
         退库数量: Number(r.return_qty || 0),

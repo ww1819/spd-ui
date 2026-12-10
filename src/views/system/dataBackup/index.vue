@@ -13,15 +13,6 @@
             show-word-limit
           />
         </el-form-item>
-        <el-form-item label="mysqldump 路径" prop="mysqldumpPath">
-          <el-input
-            v-model="form.mysqldumpPath"
-            placeholder="可选：mysqldump 可执行文件绝对路径（Windows 示例：C:/Program Files/MySQL/MySQL Server 8.0/bin/mysqldump.exe）"
-            maxlength="500"
-            show-word-limit
-          />
-          <div class="tip mt6">为空则使用服务器 PATH 中的 mysqldump。</div>
-        </el-form-item>
         <el-form-item label="每日备份时间" prop="backupTime">
           <el-time-select
             v-model="form.backupTime"
@@ -32,7 +23,11 @@
         </el-form-item>
         <el-form-item label="保留天数" prop="retainDays">
           <el-input-number v-model="form.retainDays" :min="0" :max="3650" controls-position="right" />
-          <span class="tip">0 表示不自动清理历史 .sql.gz 文件</span>
+          <span class="tip">0 表示不自动清理；默认清理过期的 .nb3 / .sql.gz</span>
+        </el-form-item>
+        <el-form-item label="导出格式">
+          <span>Navicat 兼容 .nb3（内置 JDBC，无需 mysqldump）</span>
+          <div class="tip mt6">文件名形如 20261210120000.nb3，可用 Navicat「还原备份」打开。</div>
         </el-form-item>
         <el-form-item label="启用定时备份">
           <template v-if="checkPermi(['system:dataBackup:changeStatus'])">
@@ -73,7 +68,6 @@ export default {
       form: {
         id: null,
         backupPath: 'D:/backup',
-        mysqldumpPath: '',
         backupTime: '02:00',
         enabled: '0',
         retainDays: 7,
@@ -83,7 +77,6 @@ export default {
       },
       rules: {
         backupPath: [{ max: 500, message: '长度不能超过500', trigger: 'blur' }],
-        mysqldumpPath: [{ max: 500, message: '长度不能超过500', trigger: 'blur' }],
         retainDays: [{ required: true, message: '请输入保留天数', trigger: 'change' }]
       }
     }
@@ -137,7 +130,6 @@ export default {
         const payload = {
           id: this.form.id,
           backupPath: this.form.backupPath,
-          mysqldumpPath: this.form.mysqldumpPath,
           backupTime: this.form.backupTime,
           enabled: this.form.enabled,
           retainDays: this.form.retainDays
