@@ -129,23 +129,11 @@
         <el-button type="warning" size="small" icon="el-icon-download" class="spd-btn" @click="handleExport">导出</el-button>
       </div>
       <div class="list-toolbar-right">
-        <div class="toolbar-more-search" @mouseenter="onToolbarMoreEnter" @mouseleave="onToolbarMoreLeave">
-          <span class="more-search-label">更多检索</span>
-          <el-select
-            ref="toolbarMoreSelect"
-            v-model="moreSearchTypes"
-            multiple
-            collapse-tags
-            size="small"
-            :popper-append-to-body="false"
-            placeholder="选择检索条件（可多选）"
-            class="more-search-type"
-            @change="onMoreSearchTypesChange"
-            @visible-change="onToolbarMoreVisibleChange"
-          >
-            <el-option v-for="opt in moreSearchOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
-          </el-select>
-        </div>
+        <more-search-type-picker
+          v-model="moreSearchTypes"
+          :options="moreSearchOptions"
+          @change="onMoreSearchTypesChange"
+        />
         <el-button type="success" size="small" icon="el-icon-check" class="spd-btn" @click="saveMoreSearchDefaults">保存查询条件</el-button>
         <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
         <el-tooltip class="item" effect="dark" content="显隐列" placement="top">
@@ -449,8 +437,6 @@ export default {
         { label: "财务分类", value: "financeCategoryKeyword" }
       ],
       selectedRowKeys: [],
-      toolbarMoreHover: false,
-      toolbarMoreCloseTimer: null,
       tableHeight: 400,
       tableData: [],
       total: 0,

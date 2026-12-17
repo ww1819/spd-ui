@@ -107,23 +107,11 @@
           >导出</el-button>
         </div>
         <div class="list-toolbar-right">
-          <div class="toolbar-more-search" @mouseenter="onToolbarMoreEnter" @mouseleave="onToolbarMoreLeave">
-            <span class="more-search-label">更多检索</span>
-            <el-select
-              ref="toolbarMoreSelect"
-              v-model="moreSearchTypes"
-              multiple
-              collapse-tags
-              size="small"
-              :popper-append-to-body="false"
-              placeholder="选择检索条件（可多选）"
-              class="more-search-type"
-              @change="onMoreSearchTypesChange"
-              @visible-change="onToolbarMoreVisibleChange"
-            >
-              <el-option v-for="opt in moreSearchOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
-            </el-select>
-          </div>
+          <more-search-type-picker
+            v-model="moreSearchTypes"
+            :options="moreSearchOptions"
+            @change="onMoreSearchTypesChange"
+          />
           <el-button type="success" size="small" icon="el-icon-check" class="spd-btn" @click="saveMoreSearchDefaults">保存查询条件</el-button>
           <right-toolbar :showSearch.sync="showSearch" @queryTable="handleQuery"></right-toolbar>
         </div>
@@ -212,8 +200,6 @@ export default {
         { value: "factoryKeyword", label: "生产厂家" },
         { value: "materialSpeci", label: "规格" }
       ],
-      toolbarMoreHover: false,
-      toolbarMoreCloseTimer: null,
       queryParams: {
         pageNum: 1,
         pageSize: 10,
@@ -265,7 +251,6 @@ export default {
   },
   beforeDestroy() {
     document.body.classList.remove('inventory-query-fixed');
-    this.clearToolbarMoreCloseTimer();
   },
   methods: {
     moreSearchPlaceholderFor(t) {
@@ -326,40 +311,6 @@ export default {
       const bar = this.$refs.moreSearchBar;
       if (bar && typeof bar.saveDefaults === 'function') {
         bar.saveDefaults();
-      }
-    },
-    clearToolbarMoreCloseTimer() {
-      if (this.toolbarMoreCloseTimer) {
-        clearTimeout(this.toolbarMoreCloseTimer);
-        this.toolbarMoreCloseTimer = null;
-      }
-    },
-    setToolbarMoreVisible(visible) {
-      const sel = this.$refs.toolbarMoreSelect;
-      if (!sel) return;
-      if (sel.visible === visible) return;
-      sel.visible = visible;
-      if (!visible && typeof sel.blur === 'function') {
-        sel.blur();
-      }
-    },
-    onToolbarMoreEnter() {
-      this.toolbarMoreHover = true;
-      this.clearToolbarMoreCloseTimer();
-      this.setToolbarMoreVisible(true);
-    },
-    onToolbarMoreLeave() {
-      this.toolbarMoreHover = false;
-      this.clearToolbarMoreCloseTimer();
-      this.toolbarMoreCloseTimer = setTimeout(() => {
-        if (!this.toolbarMoreHover) {
-          this.setToolbarMoreVisible(false);
-        }
-      }, 280);
-    },
-    onToolbarMoreVisibleChange(visible) {
-      if (!visible) {
-        this.toolbarMoreHover = false;
       }
     },
     initDefaultDateRange() {

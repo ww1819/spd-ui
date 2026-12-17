@@ -117,32 +117,11 @@
         ><i class="el-icon-printer"></i><span>打印</span></el-button>
       </div>
       <div class="list-toolbar-right">
-        <div
-          class="toolbar-more-search"
-          @mouseenter="onToolbarMoreEnter"
-          @mouseleave="onToolbarMoreLeave"
-        >
-          <span class="more-search-label">更多检索</span>
-          <el-select
-            ref="toolbarMoreSelect"
-            v-model="moreSearchTypes"
-            multiple
-            collapse-tags
-            size="small"
-            :popper-append-to-body="false"
-            placeholder="选择检索条件（可多选）"
-            class="more-search-type"
-            @change="onMoreSearchTypesChange"
-            @visible-change="onToolbarMoreVisibleChange"
-          >
-            <el-option
-              v-for="opt in moreSearchOptions"
-              :key="opt.value"
-              :label="opt.label"
-              :value="opt.value"
-            />
-          </el-select>
-        </div>
+        <more-search-type-picker
+          v-model="moreSearchTypes"
+          :options="moreSearchOptions"
+          @change="onMoreSearchTypesChange"
+        />
         <el-button
           type="success"
           size="small"
@@ -551,8 +530,6 @@ export default {
       ],
       selectedRowKeys: [],
       tableHeight: 400,
-      toolbarMoreHover: false,
-      toolbarMoreCloseTimer: null
     };
   },
   computed: {
@@ -596,7 +573,6 @@ export default {
     this.$nextTick(() => this.updateTableHeight());
   },
   beforeDestroy() {
-    this.clearToolbarMoreCloseTimer();
     window.removeEventListener('resize', this.updateTableHeight);
   },
   watch: {
@@ -662,40 +638,6 @@ export default {
       const bar = this.$refs.moreSearchBar;
       if (bar && typeof bar.saveDefaults === 'function') {
         bar.saveDefaults();
-      }
-    },
-    clearToolbarMoreCloseTimer() {
-      if (this.toolbarMoreCloseTimer) {
-        clearTimeout(this.toolbarMoreCloseTimer);
-        this.toolbarMoreCloseTimer = null;
-      }
-    },
-    setToolbarMoreVisible(visible) {
-      const sel = this.$refs.toolbarMoreSelect;
-      if (!sel) return;
-      if (sel.visible === visible) return;
-      sel.visible = visible;
-      if (!visible && typeof sel.blur === 'function') {
-        sel.blur();
-      }
-    },
-    onToolbarMoreEnter() {
-      this.toolbarMoreHover = true;
-      this.clearToolbarMoreCloseTimer();
-      this.setToolbarMoreVisible(true);
-    },
-    onToolbarMoreLeave() {
-      this.toolbarMoreHover = false;
-      this.clearToolbarMoreCloseTimer();
-      this.toolbarMoreCloseTimer = setTimeout(() => {
-        if (!this.toolbarMoreHover) {
-          this.setToolbarMoreVisible(false);
-        }
-      }, 280);
-    },
-    onToolbarMoreVisibleChange(visible) {
-      if (!visible) {
-        this.toolbarMoreHover = false;
       }
     },
     /** 与库存明细/耗材产品档案一致：是否类字段为「是」（值为 1） */
@@ -893,9 +835,8 @@ export default {
       } finally {
         this.loading = false;
       }
-    },
+    }
   }
-
 };
 </script>
 

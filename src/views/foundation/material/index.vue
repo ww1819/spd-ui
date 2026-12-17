@@ -179,37 +179,13 @@
         />
       </div>
 
-      <!-- 右侧：更多检索 + 保存默认 + 更多操作 + 工具图标 -->
+      <!-- 右侧：更多检索（弹窗多选）+ 保存默认 + 更多操作 + 工具图标 -->
       <div class="list-toolbar-right material-toolbar-right">
-        <div
-          class="toolbar-more-search"
-          @mouseenter="onToolbarMoreEnter"
-          @mouseleave="onToolbarMoreLeave"
-        >
-          <span class="more-search-label">更多检索</span>
-          <el-select
-            ref="toolbarMoreSelect"
-            v-model="moreSearchTypes"
-            multiple
-            collapse-tags
-            filterable
-            size="small"
-            :popper-append-to-body="true"
-            no-data-text="无法选择"
-            no-match-text="无法选择"
-            placeholder="选择检索条件（可多选）"
-            class="more-search-type"
-            @change="onMoreSearchTypesChange"
-            @visible-change="onToolbarMoreVisibleChange"
-          >
-            <el-option
-              v-for="opt in moreSearchOptions"
-              :key="opt.value"
-              :label="opt.label"
-              :value="opt.value"
-            />
-          </el-select>
-        </div>
+        <more-search-type-picker
+          v-model="moreSearchTypes"
+          :options="moreSearchOptions"
+          @change="onMoreSearchTypesChange"
+        />
         <el-button
           type="success"
           size="small"
@@ -1007,7 +983,7 @@ export default {
     builtInMoreSearchDefaults() {
       // 启用/日期/高值/供应商已固定在顶部检索行，不进更多检索默认
       // 产品编码已并入「产品名称」模糊检索，不再单独作为检索维度
-      return ['name', 'speci', 'hisChargeItemId', 'factory'];
+      return ['name', 'speci', 'hisChargeItemId', 'factory']
     }
   },
   data() {
@@ -1282,8 +1258,6 @@ export default {
       activeTab: 'form',
       /** 主列表表格高度（按可视区动态计算，保证翻页完整显示） */
       mainTableHeight: 420,
-      toolbarMoreHover: false,
-      toolbarMoreCloseTimer: null
     };
   },
   created() {
@@ -1324,7 +1298,6 @@ export default {
     this.clearMaterialLayoutRefreshTimers();
   },
   beforeDestroy() {
-    this.clearToolbarMoreCloseTimer();
     this.clearMaterialLayoutRefreshTimers();
     this.stopMaterialImportValidateProgress();
     window.removeEventListener('resize', this.onMaterialWindowResize);
@@ -2111,40 +2084,6 @@ export default {
       const bar = this.$refs.moreSearchBar;
       if (bar && typeof bar.saveDefaults === 'function') {
         bar.saveDefaults();
-      }
-    },
-    clearToolbarMoreCloseTimer() {
-      if (this.toolbarMoreCloseTimer) {
-        clearTimeout(this.toolbarMoreCloseTimer);
-        this.toolbarMoreCloseTimer = null;
-      }
-    },
-    setToolbarMoreVisible(visible) {
-      const sel = this.$refs.toolbarMoreSelect;
-      if (!sel) return;
-      if (sel.visible === visible) return;
-      sel.visible = visible;
-      if (!visible && typeof sel.blur === 'function') {
-        sel.blur();
-      }
-    },
-    onToolbarMoreEnter() {
-      this.toolbarMoreHover = true;
-      this.clearToolbarMoreCloseTimer();
-      this.setToolbarMoreVisible(true);
-    },
-    onToolbarMoreLeave() {
-      this.toolbarMoreHover = false;
-      this.clearToolbarMoreCloseTimer();
-      this.toolbarMoreCloseTimer = setTimeout(() => {
-        if (!this.toolbarMoreHover) {
-          this.setToolbarMoreVisible(false);
-        }
-      }, 120);
-    },
-    onToolbarMoreVisibleChange(visible) {
-      if (!visible) {
-        this.toolbarMoreHover = false;
       }
     },
     /** 工具栏「更多操作」 */
@@ -6775,26 +6714,5 @@ html body .app-container.material-page-container .material-pagination-wrap .pagi
   box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.12);
 }
 
-/* 更多检索：collapse-tags 的「+ N」必须留在下拉框内，勿溢出到「保存查询条件」 */
-.app-container.material-page-container .toolbar-more-search .el-select--multiple .el-select__tags > span {
-  display: inline-flex !important;
-  flex-wrap: nowrap !important;
-  align-items: center !important;
-  flex: 1 1 auto !important;
-  min-width: 0 !important;
-  max-width: 100% !important;
-  overflow: hidden !important;
-}
-.app-container.material-page-container .toolbar-more-search .el-select--multiple .el-tag {
-  max-width: 70px !important;
-  margin: 0 0 0 4px !important;
-  flex-shrink: 1 !important;
-  min-width: 0 !important;
-}
-.app-container.material-page-container .toolbar-more-search .el-select--multiple .el-select__tags > span > .el-tag:last-child {
-  max-width: none !important;
-  flex-shrink: 0 !important;
-  overflow: visible !important;
-}
 </style>
 

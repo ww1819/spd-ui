@@ -4,34 +4,16 @@
       <el-col :span="24">
         <el-form-item class="query-item-inline more-search-item">
           <div class="more-search-row more-search-picker-row">
-            <span v-if="showPicker" class="more-search-label">{{ label }}</span>
-            <div
+            <more-search-type-picker
               v-if="showPicker"
-              class="more-search-type-wrap"
-              @mouseenter="onTypeMouseEnter"
-              @mouseleave="onTypeMouseLeave"
-            >
-              <el-select
-                ref="moreSearchSelect"
-                :value="value"
-                multiple
-                collapse-tags
-                filterable
-                :popper-append-to-body="false"
-                :placeholder="placeholder"
-                class="more-search-type"
-                @input="onTypesInput"
-                @change="onTypesChange"
-                @visible-change="onVisibleChange"
-              >
-                <el-option
-                  v-for="opt in options"
-                  :key="opt.value"
-                  :label="opt.label"
-                  :value="opt.value"
-                />
-              </el-select>
-            </div>
+              :value="value"
+              :options="options"
+              :label="label"
+              :placeholder="placeholder"
+              :dialog-title="dialogTitle"
+              @input="onTypesInput"
+              @change="onTypesChange"
+            />
             <div v-if="$slots.default" class="more-search-fields-inline">
               <slot :types="value" />
             </div>
@@ -64,8 +46,7 @@
 
 <script>
 /**
- * 更多检索壳：维度多选 + 可选保存默认 + 搜索/重置 + 条件字段插槽
- * 字段渲染由各页通过默认插槽自行配置（与「更多检索」同一行）
+ * 更多检索壳：维度多选（弹窗）+ 可选保存默认 + 搜索/重置 + 条件字段插槽
  */
 export default {
   name: 'MoreSearchBar',
@@ -78,12 +59,10 @@ export default {
       type: Array,
       default: () => []
     },
-    /** localStorage key；空则不读写默认 */
     storageKey: {
       type: String,
       default: ''
     },
-    /** 无缓存时的内置默认维度 */
     defaultTypes: {
       type: Array,
       default: () => []
@@ -94,7 +73,11 @@ export default {
     },
     placeholder: {
       type: String,
-      default: '选择检索条件（可多选）'
+      default: '选择检索条件'
+    },
+    dialogTitle: {
+      type: String,
+      default: '选择检索条件'
     },
     saveText: {
       type: String,
@@ -104,7 +87,6 @@ export default {
       type: Boolean,
       default: true
     },
-    /** 是否显示「更多检索」标签与维度下拉（可挪到工具栏） */
     showPicker: {
       type: Boolean,
       default: true
@@ -113,17 +95,10 @@ export default {
       type: Boolean,
       default: true
     },
-    /** 挂载时若 value 为空则自动加载默认 */
     autoLoad: {
       type: Boolean,
       default: true
     }
-  },
-  data() {
-    return {
-      hoverOpen: false,
-      closeTimer: null
-    };
   },
   mounted() {
     if (!this.autoLoad) return;
@@ -133,9 +108,6 @@ export default {
       this.$emit('input', loaded);
       this.$emit('change', loaded);
     }
-  },
-  beforeDestroy() {
-    this.clearCloseTimer();
   },
   methods: {
     onTypesInput(val) {
@@ -175,61 +147,7 @@ export default {
       } catch (e) {
         this.$modal && this.$modal.msgError('保存失败，请检查浏览器是否禁用本地存储');
       }
-    },
-    clearCloseTimer() {
-      if (this.closeTimer) {
-        clearTimeout(this.closeTimer);
-        this.closeTimer = null;
-      }
-    },
-    setSelectVisible(visible) {
-      const sel = this.$refs.moreSearchSelect;
-      if (!sel) return;
-      if (sel.visible === visible) return;
-      sel.visible = visible;
-      if (!visible && typeof sel.blur === 'function') {
-        sel.blur();
-      }
-    },
-    onTypeMouseEnter() {
-      this.hoverOpen = true;
-      this.clearCloseTimer();
-      this.setSelectVisible(true);
-    },
-    onTypeMouseLeave() {
-      this.hoverOpen = false;
-      this.clearCloseTimer();
-      // 稍延时，避免移入下拉选项时闪关（下拉挂在 wrap 内）
-      this.closeTimer = setTimeout(() => {
-        if (!this.hoverOpen) {
-          this.setSelectVisible(false);
-        }
-      }, 120);
-    },
-    onVisibleChange(visible) {
-      // 点击外部关闭时同步 hover 状态
-      if (!visible) {
-        this.hoverOpen = false;
-      }
     }
   }
 };
 </script>
-
-<style scoped>
-.more-search-type-wrap {
-  position: relative;
-  flex-shrink: 0;
-  width: 190px;
-  overflow: visible;
-}
-
-.more-search-type-wrap >>> .el-select {
-  width: 100%;
-}
-
-.more-search-type-wrap >>> .el-select-dropdown {
-  z-index: 30;
-  min-width: 190px !important;
-}
-</style>

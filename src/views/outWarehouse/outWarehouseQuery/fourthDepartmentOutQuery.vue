@@ -86,33 +86,11 @@
         >导出</el-button>
       </div>
       <div class="list-toolbar-right">
-        <div
-          class="toolbar-more-search"
-          @mouseenter="onToolbarMoreEnter"
-          @mouseleave="onToolbarMoreLeave"
-        >
-          <span class="more-search-label">更多检索</span>
-          <el-select
-            ref="toolbarMoreSelect"
-            v-model="moreSearchTypes"
-            multiple
-            collapse-tags
-            filterable
-            size="small"
-            :popper-append-to-body="false"
-            placeholder="选择检索条件（可多选）"
-            class="more-search-type"
-            @change="onMoreSearchTypesChange"
-            @visible-change="onToolbarMoreVisibleChange"
-          >
-            <el-option
-              v-for="opt in moreSearchOptions"
-              :key="opt.value"
-              :label="opt.label"
-              :value="opt.value"
-            />
-          </el-select>
-        </div>
+        <more-search-type-picker
+          v-model="moreSearchTypes"
+          :options="moreSearchOptions"
+          @change="onMoreSearchTypesChange"
+        />
         <el-button
           type="success"
           size="small"
@@ -241,8 +219,6 @@ export default {
       gzLowColumnLabels: ['高值耗材', '低值耗材'],
       moreSearchTypes: [],
       selectedRowKeys: [],
-      toolbarMoreHover: false,
-      toolbarMoreCloseTimer: null,
       moreSearchOptions: [
         { value: "warehouse", label: "仓库" },
         { value: "department", label: "出库科室" }
@@ -490,40 +466,6 @@ export default {
       const bar = this.$refs.moreSearchBar;
       if (bar && typeof bar.saveDefaults === 'function') {
         bar.saveDefaults();
-      }
-    },
-    clearToolbarMoreCloseTimer() {
-      if (this.toolbarMoreCloseTimer) {
-        clearTimeout(this.toolbarMoreCloseTimer);
-        this.toolbarMoreCloseTimer = null;
-      }
-    },
-    setToolbarMoreVisible(visible) {
-      const sel = this.$refs.toolbarMoreSelect;
-      if (!sel) return;
-      if (sel.visible === visible) return;
-      sel.visible = visible;
-      if (!visible && typeof sel.blur === 'function') {
-        sel.blur();
-      }
-    },
-    onToolbarMoreEnter() {
-      this.toolbarMoreHover = true;
-      this.clearToolbarMoreCloseTimer();
-      this.setToolbarMoreVisible(true);
-    },
-    onToolbarMoreLeave() {
-      this.toolbarMoreHover = false;
-      this.clearToolbarMoreCloseTimer();
-      this.toolbarMoreCloseTimer = setTimeout(() => {
-        if (!this.toolbarMoreHover) {
-          this.setToolbarMoreVisible(false);
-        }
-      }, 120);
-    },
-    onToolbarMoreVisibleChange(visible) {
-      if (!visible) {
-        this.toolbarMoreHover = false;
       }
     },
     normalizeQueryParams() {
