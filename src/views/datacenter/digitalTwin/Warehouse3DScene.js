@@ -1,10 +1,10 @@
 /**
- * 库房数字孪生：拟真立体货架场景（Three.js CDN）
+ * 库房数字孪生：拟真立体货架场景（本地 three，不依赖外网 CDN）
  * 工业货架：橙/蓝立柱 + 横梁 + 层板 + 纸箱/周转箱，五区地坪分色
  */
 
-const THREE_CDN = 'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js'
-const CONTROLS_CDN = 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js'
+import * as THREE from 'three'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 
 const ZONE_FLOOR = {
   PENDING_CHECK: 0x2a4a7a,
@@ -29,29 +29,9 @@ const STATUS_COLOR = {
   empty: 0x6a7a8a
 }
 
-function loadScript(src) {
-  return new Promise((resolve, reject) => {
-    if (document.querySelector(`script[src="${src}"]`)) {
-      resolve()
-      return
-    }
-    const s = document.createElement('script')
-    s.src = src
-    s.async = true
-    s.onload = () => resolve()
-    s.onerror = () => reject(new Error('load fail: ' + src))
-    document.head.appendChild(s)
-  })
-}
-
+/** 兼容原异步调用；已改为打包进前端，无需再拉 CDN */
 export async function ensureThree() {
-  if (!window.THREE) {
-    await loadScript(THREE_CDN)
-  }
-  if (!window.THREE.OrbitControls) {
-    await loadScript(CONTROLS_CDN)
-  }
-  return window.THREE
+  return THREE
 }
 
 function num(v, d = 0) {
@@ -64,9 +44,8 @@ function num(v, d = 0) {
  * @param {Function} onSelectSlot (slot) => void
  */
 export function createWarehouse3D(container, onSelectSlot) {
-  const THREE = window.THREE
-  if (!THREE || !container) {
-    throw new Error('THREE 未就绪')
+  if (!container) {
+    throw new Error('容器未就绪')
   }
 
   const scene = new THREE.Scene()
@@ -83,7 +62,7 @@ export function createWarehouse3D(container, onSelectSlot) {
   container.innerHTML = ''
   container.appendChild(renderer.domElement)
 
-  const controls = new THREE.OrbitControls(camera, renderer.domElement)
+  const controls = new OrbitControls(camera, renderer.domElement)
   controls.enableDamping = true
   controls.dampingFactor = 0.08
   controls.maxPolarAngle = Math.PI * 0.48
