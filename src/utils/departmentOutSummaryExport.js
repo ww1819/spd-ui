@@ -2518,12 +2518,13 @@ export async function exportWarehousePsiDetailStyledXlsx(options) {
     '单位',
     '单价',
     '数量',
+    '库存数量',
     '金额',
     '厂家',
     '供应商',
     '科室',
   ];
-  const numericCols = [11, 12, 13];
+  const numericCols = [11, 12, 13, 14];
   return exportInventoryQueryStyledXlsx({
     sheetName: '进销存明细',
     titleBoldText: '进销存明细表',
@@ -2535,7 +2536,7 @@ export async function exportWarehousePsiDetailStyledXlsx(options) {
     filterLines,
     sumExtractors: {
       12: (row) => Number(row.materialQty || 0),
-      13: (row) => Number(row.materialAmt || 0),
+      14: (row) => Number(row.materialAmt || 0),
     },
     buildCells: (row) => {
       const p = psiRowUnitPrice(row);
@@ -2552,6 +2553,7 @@ export async function exportWarehousePsiDetailStyledXlsx(options) {
         row.unitName || '',
         p,
         Number(row.materialQty || 0),
+        row.inventoryQty != null && row.inventoryQty !== '' ? Number(row.inventoryQty) : '',
         Number(row.materialAmt || 0),
         row.factoryName || '',
         row.supplierName || '',

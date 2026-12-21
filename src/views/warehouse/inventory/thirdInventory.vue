@@ -316,6 +316,18 @@
           :width="item.col.width"
         />
         <el-table-column
+          v-else-if="Number(item.col.key) === 15"
+          :key="'tc-' + tableColumnEpoch + '-15'"
+          label="库存数量"
+          prop="inventoryQty"
+          show-overflow-tooltip
+          resizable
+          :sortable="!!item.col.sortable"
+          :align="item.col.align || 'center'"
+          header-align="center"
+          :width="item.col.width"
+        />
+        <el-table-column
           v-else-if="Number(item.col.key) === 11"
           :key="'tc-' + tableColumnEpoch + '-11'"
           label="金额"
@@ -415,6 +427,7 @@ function createDefaultThirdJxcDetailColumns() {
     { key: 8, label: "单位", visible: true, width: 80, align: "center", sortable: false },
     { key: 9, label: "单价", visible: true, width: 120, align: "center", sortable: false },
     { key: 10, label: "数量", visible: true, width: 80, align: "center", sortable: false },
+    { key: 15, label: "库存数量", visible: true, width: 100, align: "center", sortable: false },
     { key: 11, label: "金额", visible: true, width: 120, align: "center", sortable: false },
     { key: 12, label: "厂家", visible: true, width: 120, align: "center", sortable: false },
     { key: 13, label: "供应商", visible: true, width: 160, align: "center", sortable: false },
