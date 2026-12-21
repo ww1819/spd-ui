@@ -2523,8 +2523,18 @@ export async function exportWarehousePsiDetailStyledXlsx(options) {
     '厂家',
     '供应商',
     '科室',
+    '注册证号',
+    '注册证号有效期',
+    '阳光采购平台编码',
+    '医保编码',
+    '库房分类',
+    '财务分类',
+    '集采',
+    '制单人',
+    '审核人',
   ];
   const numericCols = [11, 12, 13, 14];
+  const ynProcure = (v) => (v === '1' || v === 1 || v === '是' ? '是' : '否');
   return exportInventoryQueryStyledXlsx({
     sheetName: '进销存明细',
     titleBoldText: '进销存明细表',
@@ -2558,6 +2568,15 @@ export async function exportWarehousePsiDetailStyledXlsx(options) {
         row.factoryName || '',
         row.supplierName || '',
         row.departmentName || '',
+        row.registerNo || '',
+        row.periodDate ? fmtYmd(row.periodDate) : '',
+        row.sunshineCode || '',
+        row.medicalNo || '',
+        row.warehouseCategoryName || '',
+        row.financeCategoryName || '',
+        ynProcure(row.isProcure),
+        row.createrName || '',
+        row.auditPersonName || '',
       ];
     },
     fileName,

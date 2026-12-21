@@ -153,31 +153,47 @@
       :data="inventoryList"
       :row-key="getDetailRowKey"
       :row-class-name="invDetailRowClassName"
+      :empty-text="inventoryEmptyText"
       @selection-change="handleSelectionChange"
       @row-dblclick="handleDetailRowDblclick"
       :height="tableHeight"
       border
       stripe
     >
-      <el-table-column type="selection" width="48" align="center" fixed="left"/>
-      <el-table-column type="index" label="序号" width="80" align="center" show-overflow-tooltip resizable>
-        <template slot-scope="scope">
-          {{ (Number(queryParams.pageNum) - 1) * Number(queryParams.pageSize) + scope.$index + 1 }}
-        </template>
-      </el-table-column>
+      <el-table-column type="selection" width="48" align="center" header-align="center" class-name="inv-select-col col-serial-center"/>
       <template v-for="item in tableColumnItems">
         <el-table-column
-          v-if="Number(item.col.key) === 0"
-          :key="'tc-' + tableColumnEpoch + '-0'"
-          label="产品编码"
-          prop="materialCode"
+          v-if="Number(item.col.key) === 16"
+          :key="'tc-' + tableColumnEpoch + '-16'"
+          label="序号"
+          class-name="inv-index-col col-serial-center"
           show-overflow-tooltip
           resizable
           :sortable="!!item.col.sortable"
           :align="item.col.align || 'center'"
           header-align="center"
           :width="item.col.width"
-        />
+        >
+          <template slot-scope="scope">
+            <span class="col-serial-center-text">{{ (Number(queryParams.pageNum) - 1) * Number(queryParams.pageSize) + scope.$index + 1 }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          v-else-if="Number(item.col.key) === 0"
+          :key="'tc-' + tableColumnEpoch + '-0'"
+          label="产品编码"
+          prop="materialCode"
+          show-overflow-tooltip
+          resizable
+          :sortable="!!item.col.sortable"
+          :align="item.col.align || 'left'"
+          header-align="center"
+          :width="item.col.width"
+        >
+          <template slot-scope="scope">
+            <span>{{ dashText(scope.row.materialCode) }}</span>
+          </template>
+        </el-table-column>
         <el-table-column
           v-else-if="Number(item.col.key) === 1"
           :key="'tc-' + tableColumnEpoch + '-1'"
@@ -186,10 +202,14 @@
           show-overflow-tooltip
           resizable
           :sortable="!!item.col.sortable"
-          :align="item.col.align || 'center'"
+          :align="item.col.align || 'left'"
           header-align="center"
           :width="item.col.width"
-        />
+        >
+          <template slot-scope="scope">
+            <span>{{ dashText(scope.row.materialName) }}</span>
+          </template>
+        </el-table-column>
         <el-table-column
           v-else-if="Number(item.col.key) === 2"
           :key="'tc-' + tableColumnEpoch + '-2'"
@@ -201,7 +221,11 @@
           :align="item.col.align || 'center'"
           header-align="center"
           :width="item.col.width"
-        />
+        >
+          <template slot-scope="scope">
+            <span>{{ dashText(scope.row.warehouseName) }}</span>
+          </template>
+        </el-table-column>
         <el-table-column
           v-else-if="Number(item.col.key) === 3"
           :key="'tc-' + tableColumnEpoch + '-3'"
@@ -215,7 +239,12 @@
           :width="item.col.width"
         >
           <template slot-scope="scope">
-            <dict-tag :options="dict.type.bill_type" :value="scope.row.billType"/>
+            <span
+              v-if="scope.row.billType != null && scope.row.billType !== ''"
+              class="psi-bill-type-tag"
+              :class="billTypeToneClass(scope.row.billType)"
+            >{{ billTypeLabel(scope.row.billType) }}</span>
+            <span v-else>--</span>
           </template>
         </el-table-column>
         <el-table-column
@@ -229,7 +258,11 @@
           :align="item.col.align || 'center'"
           header-align="center"
           :width="item.col.width"
-        />
+        >
+          <template slot-scope="scope">
+            <span>{{ dashText(scope.row.billNo) }}</span>
+          </template>
+        </el-table-column>
         <el-table-column
           v-else-if="Number(item.col.key) === 5"
           :key="'tc-' + tableColumnEpoch + '-5'"
@@ -243,7 +276,8 @@
           :width="item.col.width"
         >
           <template slot-scope="scope">
-            <span>{{ parseTime(scope.row.billDate, '{y}-{m}-{d}') }}</span>
+            <span v-if="scope.row.billDate">{{ parseTime(scope.row.billDate, '{y}-{m}-{d}') }}</span>
+            <span v-else>--</span>
           </template>
         </el-table-column>
         <el-table-column
@@ -254,10 +288,14 @@
           show-overflow-tooltip
           resizable
           :sortable="!!item.col.sortable"
-          :align="item.col.align || 'center'"
+          :align="item.col.align || 'left'"
           header-align="center"
           :width="item.col.width"
-        />
+        >
+          <template slot-scope="scope">
+            <span>{{ dashText(scope.row.materialSpeci) }}</span>
+          </template>
+        </el-table-column>
         <el-table-column
           v-else-if="Number(item.col.key) === 7"
           :key="'tc-' + tableColumnEpoch + '-7'"
@@ -269,24 +307,17 @@
           :align="item.col.align || 'center'"
           header-align="center"
           :width="item.col.width"
-        />
+        >
+          <template slot-scope="scope">
+            <span>{{ dashText(scope.row.materialModel) }}</span>
+          </template>
+        </el-table-column>
         <el-table-column
           v-else-if="Number(item.col.key) === 8"
           :key="'tc-' + tableColumnEpoch + '-8'"
           label="单位"
           prop="unitName"
-          show-overflow-tooltip
-          resizable
-          :sortable="!!item.col.sortable"
-          :align="item.col.align || 'center'"
-          header-align="center"
-          :width="item.col.width"
-        />
-        <el-table-column
-          v-else-if="Number(item.col.key) === 9"
-          :key="'tc-' + tableColumnEpoch + '-9'"
-          label="单价"
-          prop="price"
+          label-class-name="col-header-accent"
           show-overflow-tooltip
           resizable
           :sortable="!!item.col.sortable"
@@ -295,10 +326,27 @@
           :width="item.col.width"
         >
           <template slot-scope="scope">
-            <span v-if="scope.row.price != null && scope.row.price !== undefined && scope.row.price !== '' && Number(scope.row.price) !== 0">{{ Number(scope.row.price) | formatCurrency}}</span>
+            <span>{{ dashText(scope.row.unitName) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          v-else-if="Number(item.col.key) === 9"
+          :key="'tc-' + tableColumnEpoch + '-9'"
+          label="单价"
+          prop="price"
+          label-class-name="col-header-accent"
+          show-overflow-tooltip
+          resizable
+          :sortable="!!item.col.sortable"
+          :align="item.col.align || 'left'"
+          header-align="center"
+          :width="item.col.width"
+        >
+          <template slot-scope="scope">
+            <span v-if="scope.row.price != null && scope.row.price !== undefined && scope.row.price !== '' && Number(scope.row.price) !== 0">{{ Number(scope.row.price) | formatPrice }}</span>
             <span v-else-if="scope.row.unitPrice != null && scope.row.unitPrice !== undefined && scope.row.unitPrice !== '' && Number(scope.row.unitPrice) !== 0">{{ Number(scope.row.unitPrice) | formatPrice }}</span>
             <span v-else-if="scope.row.materialAmt != null && scope.row.materialQty != null && Number(scope.row.materialQty) !== 0">
-              {{ (Number(scope.row.materialAmt) / Number(scope.row.materialQty)) | formatCurrency}}
+              {{ (Number(scope.row.materialAmt) / Number(scope.row.materialQty)) | formatPrice }}
             </span>
             <span v-else>--</span>
           </template>
@@ -308,34 +356,45 @@
           :key="'tc-' + tableColumnEpoch + '-10'"
           label="数量"
           prop="materialQty"
+          label-class-name="col-header-accent"
           show-overflow-tooltip
           resizable
           :sortable="!!item.col.sortable"
           :align="item.col.align || 'center'"
           header-align="center"
           :width="item.col.width"
-        />
+        >
+          <template slot-scope="scope">
+            <span>{{ formatQtyCell(scope.row.materialQty) }}</span>
+          </template>
+        </el-table-column>
         <el-table-column
           v-else-if="Number(item.col.key) === 15"
           :key="'tc-' + tableColumnEpoch + '-15'"
           label="库存数量"
           prop="inventoryQty"
+          label-class-name="col-header-accent"
           show-overflow-tooltip
           resizable
           :sortable="!!item.col.sortable"
           :align="item.col.align || 'center'"
           header-align="center"
           :width="item.col.width"
-        />
+        >
+          <template slot-scope="scope">
+            <span>{{ formatQtyCell(scope.row.inventoryQty) }}</span>
+          </template>
+        </el-table-column>
         <el-table-column
           v-else-if="Number(item.col.key) === 11"
           :key="'tc-' + tableColumnEpoch + '-11'"
           label="金额"
           prop="materialAmt"
+          label-class-name="col-header-accent"
           show-overflow-tooltip
           resizable
           :sortable="!!item.col.sortable"
-          :align="item.col.align || 'center'"
+          :align="item.col.align || 'left'"
           header-align="center"
           :width="item.col.width"
         >
@@ -355,7 +414,11 @@
           :align="item.col.align || 'center'"
           header-align="center"
           :width="item.col.width"
-        />
+        >
+          <template slot-scope="scope">
+            <span>{{ dashText(scope.row.factoryName) }}</span>
+          </template>
+        </el-table-column>
         <el-table-column
           v-else-if="Number(item.col.key) === 13"
           :key="'tc-' + tableColumnEpoch + '-13'"
@@ -367,7 +430,11 @@
           :align="item.col.align || 'center'"
           header-align="center"
           :width="item.col.width"
-        />
+        >
+          <template slot-scope="scope">
+            <span>{{ dashText(scope.row.supplierName) }}</span>
+          </template>
+        </el-table-column>
         <el-table-column
           v-else-if="Number(item.col.key) === 14"
           :key="'tc-' + tableColumnEpoch + '-14'"
@@ -379,7 +446,159 @@
           :align="item.col.align || 'center'"
           header-align="center"
           :width="item.col.width"
-        />
+        >
+          <template slot-scope="scope">
+            <span>{{ dashText(scope.row.departmentName) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          v-else-if="Number(item.col.key) === 17"
+          :key="'tc-' + tableColumnEpoch + '-17'"
+          label="注册证号"
+          prop="registerNo"
+          show-overflow-tooltip
+          resizable
+          :sortable="!!item.col.sortable"
+          :align="item.col.align || 'center'"
+          header-align="center"
+          :width="item.col.width"
+        >
+          <template slot-scope="scope">
+            <span>{{ dashText(scope.row.registerNo) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          v-else-if="Number(item.col.key) === 18"
+          :key="'tc-' + tableColumnEpoch + '-18'"
+          label="注册证号有效期"
+          prop="periodDate"
+          show-overflow-tooltip
+          resizable
+          :sortable="!!item.col.sortable"
+          :align="item.col.align || 'center'"
+          header-align="center"
+          :width="item.col.width"
+        >
+          <template slot-scope="scope">
+            <span v-if="scope.row.periodDate">{{ parseTime(scope.row.periodDate, '{y}-{m}-{d}') }}</span>
+            <span v-else>--</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          v-else-if="Number(item.col.key) === 19"
+          :key="'tc-' + tableColumnEpoch + '-19'"
+          label="阳光采购平台编码"
+          prop="sunshineCode"
+          show-overflow-tooltip
+          resizable
+          :sortable="!!item.col.sortable"
+          :align="item.col.align || 'center'"
+          header-align="center"
+          :width="item.col.width"
+        >
+          <template slot-scope="scope">
+            <span>{{ dashText(scope.row.sunshineCode) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          v-else-if="Number(item.col.key) === 20"
+          :key="'tc-' + tableColumnEpoch + '-20'"
+          label="医保编码"
+          prop="medicalNo"
+          show-overflow-tooltip
+          resizable
+          :sortable="!!item.col.sortable"
+          :align="item.col.align || 'center'"
+          header-align="center"
+          :width="item.col.width"
+        >
+          <template slot-scope="scope">
+            <span>{{ dashText(scope.row.medicalNo) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          v-else-if="Number(item.col.key) === 21"
+          :key="'tc-' + tableColumnEpoch + '-21'"
+          label="库房分类"
+          prop="warehouseCategoryName"
+          show-overflow-tooltip
+          resizable
+          :sortable="!!item.col.sortable"
+          :align="item.col.align || 'center'"
+          header-align="center"
+          :width="item.col.width"
+        >
+          <template slot-scope="scope">
+            <span>{{ dashText(scope.row.warehouseCategoryName) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          v-else-if="Number(item.col.key) === 22"
+          :key="'tc-' + tableColumnEpoch + '-22'"
+          label="财务分类"
+          prop="financeCategoryName"
+          show-overflow-tooltip
+          resizable
+          :sortable="!!item.col.sortable"
+          :align="item.col.align || 'center'"
+          header-align="center"
+          :width="item.col.width"
+        >
+          <template slot-scope="scope">
+            <span>{{ dashText(scope.row.financeCategoryName) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          v-else-if="Number(item.col.key) === 23"
+          :key="'tc-' + tableColumnEpoch + '-23'"
+          label="集采"
+          prop="isProcure"
+          show-overflow-tooltip
+          resizable
+          :sortable="!!item.col.sortable"
+          :align="item.col.align || 'center'"
+          header-align="center"
+          :width="item.col.width"
+        >
+          <template slot-scope="scope">
+            <span
+              class="material-yn-btn"
+              :class="isMaterialYesValue(scope.row.isProcure) ? 'material-yn-btn--yes' : 'material-yn-btn--no'"
+            >{{ isMaterialYesValue(scope.row.isProcure) ? '是' : '否' }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          v-else-if="Number(item.col.key) === 24"
+          :key="'tc-' + tableColumnEpoch + '-24'"
+          label="制单人"
+          prop="createrName"
+          show-overflow-tooltip
+          resizable
+          :sortable="!!item.col.sortable"
+          :align="item.col.align || 'center'"
+          header-align="center"
+          :width="item.col.width"
+        >
+          <template slot-scope="scope">
+            <span>{{ dashText(scope.row.createrName) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          v-else-if="Number(item.col.key) === 25"
+          :key="'tc-' + tableColumnEpoch + '-25'"
+          label="审核人"
+          prop="auditPersonName"
+          show-overflow-tooltip
+          resizable
+          :sortable="!!item.col.sortable"
+          :align="item.col.align || 'center'"
+          header-align="center"
+          :width="item.col.width"
+        >
+          <template slot-scope="scope">
+            <span>{{ dashText(scope.row.auditPersonName) }}</span>
+          </template>
+        </el-table-column>
       </template>
 
     </el-table>
@@ -416,22 +635,32 @@ import { listWarehouse } from "@/api/foundation/warehouse";
 
 function createDefaultThirdJxcDetailColumns() {
   return [
-    { key: 0, label: "产品编码", visible: true, width: 100, align: "center", sortable: false },
-    { key: 1, label: "产品名称", visible: true, width: 160, align: "center", sortable: false },
-    { key: 2, label: "仓库", visible: true, width: 120, align: "center", sortable: false },
-    { key: 3, label: "类型", visible: true, width: 100, align: "center", sortable: false },
-    { key: 4, label: "业务单号", visible: true, width: 180, align: "center", sortable: false },
-    { key: 5, label: "业务日期", visible: true, width: 180, align: "center", sortable: false },
-    { key: 6, label: "规格", visible: true, width: 100, align: "center", sortable: false },
-    { key: 7, label: "型号", visible: true, width: 100, align: "center", sortable: false },
-    { key: 8, label: "单位", visible: true, width: 80, align: "center", sortable: false },
-    { key: 9, label: "单价", visible: true, width: 120, align: "center", sortable: false },
+    { key: 16, label: "序号", visible: true, width: 48, align: "center", sortable: false },
+    { key: 0, label: "产品编码", visible: true, width: 105, align: "left", sortable: true },
+    { key: 1, label: "产品名称", visible: true, width: 150, align: "left", sortable: true },
+    { key: 2, label: "仓库", visible: true, width: 90, align: "center", sortable: true },
+    { key: 3, label: "类型", visible: true, width: 90, align: "center", sortable: false },
+    { key: 4, label: "业务单号", visible: true, width: 160, align: "center", sortable: false },
+    { key: 5, label: "业务日期", visible: true, width: 110, align: "center", sortable: false },
+    { key: 6, label: "规格", visible: true, width: 140, align: "left", sortable: true },
+    { key: 7, label: "型号", visible: true, width: 90, align: "center", sortable: true },
+    { key: 8, label: "单位", visible: true, width: 56, align: "center", sortable: false },
+    { key: 9, label: "单价", visible: true, width: 90, align: "left", sortable: true },
     { key: 10, label: "数量", visible: true, width: 80, align: "center", sortable: false },
-    { key: 15, label: "库存数量", visible: true, width: 100, align: "center", sortable: false },
-    { key: 11, label: "金额", visible: true, width: 120, align: "center", sortable: false },
-    { key: 12, label: "厂家", visible: true, width: 120, align: "center", sortable: false },
-    { key: 13, label: "供应商", visible: true, width: 160, align: "center", sortable: false },
-    { key: 14, label: "科室", visible: true, width: 160, align: "center", sortable: false }
+    { key: 15, label: "库存数量", visible: true, width: 81, align: "center", sortable: false },
+    { key: 11, label: "金额", visible: true, width: 90, align: "left", sortable: true },
+    { key: 12, label: "厂家", visible: true, width: 130, align: "center", sortable: false },
+    { key: 13, label: "供应商", visible: true, width: 140, align: "center", sortable: false },
+    { key: 14, label: "科室", visible: true, width: 140, align: "center", sortable: false },
+    { key: 17, label: "注册证号", visible: true, width: 150, align: "center", sortable: false },
+    { key: 18, label: "注册证号有效期", visible: true, width: 130, align: "center", sortable: false },
+    { key: 19, label: "阳光采购平台编码", visible: true, width: 150, align: "center", sortable: false },
+    { key: 20, label: "医保编码", visible: true, width: 160, align: "center", sortable: false },
+    { key: 21, label: "库房分类", visible: true, width: 100, align: "center", sortable: false },
+    { key: 22, label: "财务分类", visible: true, width: 100, align: "center", sortable: false },
+    { key: 23, label: "集采", visible: true, width: 55, align: "center", sortable: false },
+    { key: 24, label: "制单人", visible: true, width: 90, align: "center", sortable: false },
+    { key: 25, label: "审核人", visible: true, width: 90, align: "center", sortable: false }
   ];
 }
 
@@ -442,7 +671,7 @@ export default {
   mixins: [
     createTableColumnSettingsMixin({
       createDefaultColumns: createDefaultThirdJxcDetailColumns,
-      configKey: "inventory_third_jxc_detail_columns",
+      configKey: "inventory_third_jxc_detail_columns_v2",
       tableRef: "invDetailTable"
     })
   ],
@@ -507,6 +736,9 @@ export default {
         ? this.$options.filters.formatCurrency(amt)
         : String(this.formatAmount(amt));
     },
+    inventoryEmptyText() {
+      return this.loading ? "加载中…" : "暂无数据";
+    },
   },
   created() {
     // A2：与到货验收一致，先画查询壳，再延后拉列配置与列表
@@ -540,6 +772,54 @@ export default {
     }
   },
   methods: {
+    /** 初始化：恢复本账号已保存的列配置；未保存过则回到系统默认列 */
+    initColumnConfig() {
+      this.columns = createDefaultThirdJxcDetailColumns();
+      this.columnOrder = this.columns.map(c => c.key);
+      this.columnActiveKey = null;
+      const done = () => {
+        this.refreshTableColumns();
+        if (this.$modal && this.$modal.msgSuccess) {
+          this.$modal.msgSuccess("已恢复为当前保存的列配置");
+        }
+      };
+      const pending = this.loadUserColumnConfig();
+      if (pending && typeof pending.finally === "function") {
+        pending.finally(done);
+      } else {
+        done();
+      }
+    },
+    billTypeLabel(v) {
+      const opts = (this.dict && this.dict.type && this.dict.type.bill_type) || [];
+      const hit = opts.find(d => String(d.value) === String(v));
+      if (hit && hit.label) return hit.label;
+      const fallback = {
+        "101": "入库",
+        "201": "出库",
+        "301": "退货",
+        "401": "退库",
+        "501": "调拨",
+        "502": "盘点",
+        "701": "期初导入",
+        "801": "报损"
+      };
+      return fallback[String(v)] || String(v);
+    },
+    billTypeToneClass(v) {
+      const key = String(v);
+      const map = {
+        "101": "psi-bill-type-tag--in",
+        "201": "psi-bill-type-tag--out",
+        "301": "psi-bill-type-tag--refund-goods",
+        "401": "psi-bill-type-tag--refund-depot",
+        "501": "psi-bill-type-tag--transfer",
+        "502": "psi-bill-type-tag--stocktake",
+        "701": "psi-bill-type-tag--initial",
+        "801": "psi-bill-type-tag--scrap"
+      };
+      return map[key] || "psi-bill-type-tag--other";
+    },
     updateTableHeight() {
       this.$nextTick(() => {
         const panel = this.$refs.tablePanel;
@@ -554,6 +834,21 @@ export default {
           });
         }
       });
+    },
+    dashText(v) {
+      if (v == null) return "--";
+      const s = String(v).trim();
+      return s ? s : "--";
+    },
+    /** 与库存明细/耗材档案一致：集采为「是」（值为 1 或「是」） */
+    isMaterialYesValue(val) {
+      return val === "1" || val === 1 || val === "是";
+    },
+    formatQtyCell(v) {
+      if (v == null || v === "") return "--";
+      const n = Number(v);
+      if (!Number.isFinite(n)) return String(v);
+      return String(n);
     },
     querySearchAsync(queryString, cb) {
       const res = this.restaurants;
@@ -873,13 +1168,87 @@ export default {
   white-space: nowrap;
 }
 
-/* 表头/行高与库存明细查询完全一致（42px） */
+/* 单价/单位/数量/库存数量/金额 表头色（与库存明细查询一致） */
+.first-inventory-page .inv-detail-main-table th.col-header-accent > .cell,
+.first-inventory-page .inv-detail-main-table .el-table__header-wrapper th.col-header-accent .cell,
+.first-inventory-page .inv-detail-main-table .el-table__fixed-header-wrapper th.col-header-accent .cell {
+  color: #513AEF !important;
+  font-weight: 700 !important;
+}
+
+/* 主列表：收紧单元格左右间距 */
+.first-inventory-page .inv-detail-main-table .el-table__header-wrapper th .cell,
+.first-inventory-page .inv-detail-main-table .el-table__fixed-header-wrapper th .cell,
+.first-inventory-page .inv-detail-main-table .el-table__body td.el-table__cell > .cell,
+.first-inventory-page .inv-detail-main-table .el-table__fixed-body-wrapper td.el-table__cell > .cell {
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+}
+
+/* 勾选/序号列 sticky（对齐库存明细查询） */
+.first-inventory-page .inv-detail-main-table.el-table {
+  position: relative;
+}
+.first-inventory-page .inv-detail-main-table th.inv-select-col,
+.first-inventory-page .inv-detail-main-table td.inv-select-col,
+.first-inventory-page .inv-detail-main-table th.el-table-column--selection,
+.first-inventory-page .inv-detail-main-table td.el-table-column--selection {
+  position: sticky !important;
+  left: 0 !important;
+  z-index: 3;
+  box-sizing: border-box !important;
+  border-right: 1px solid #e2e8f0;
+}
+.first-inventory-page .inv-detail-main-table th.inv-index-col,
+.first-inventory-page .inv-detail-main-table td.inv-index-col {
+  position: sticky !important;
+  left: 48px !important;
+  z-index: 3;
+  box-sizing: border-box !important;
+  border-right: 1px solid #e2e8f0;
+}
+.first-inventory-page .inv-detail-main-table th.inv-select-col,
+.first-inventory-page .inv-detail-main-table th.el-table-column--selection,
+.first-inventory-page .inv-detail-main-table th.inv-index-col {
+  z-index: 4;
+  background-color: #f1f5f9 !important;
+}
+.first-inventory-page .inv-detail-main-table .el-table__body tr:not(.inv-row-selected):not(:hover) > td.inv-select-col,
+.first-inventory-page .inv-detail-main-table .el-table__body tr:not(.inv-row-selected):not(:hover) > td.el-table-column--selection,
+.first-inventory-page .inv-detail-main-table .el-table__body tr:not(.inv-row-selected):not(:hover) > td.inv-index-col {
+  background-color: #fff !important;
+}
+.first-inventory-page .inv-detail-main-table .el-table__body tr.el-table__row--striped:not(.inv-row-selected):not(:hover) > td.inv-select-col,
+.first-inventory-page .inv-detail-main-table .el-table__body tr.el-table__row--striped:not(.inv-row-selected):not(:hover) > td.el-table-column--selection,
+.first-inventory-page .inv-detail-main-table .el-table__body tr.el-table__row--striped:not(.inv-row-selected):not(:hover) > td.inv-index-col {
+  background-color: #fafafa !important;
+}
+.first-inventory-page .inv-detail-main-table td.inv-select-col .cell,
+.first-inventory-page .inv-detail-main-table td.el-table-column--selection .cell,
+.first-inventory-page .inv-detail-main-table td.inv-index-col .cell,
+.first-inventory-page .inv-detail-main-table th.inv-select-col .cell,
+.first-inventory-page .inv-detail-main-table th.el-table-column--selection .cell,
+.first-inventory-page .inv-detail-main-table th.inv-index-col .cell {
+  background-color: transparent !important;
+}
+.first-inventory-page .inv-detail-main-table .el-table__body tr.el-table__row,
+.first-inventory-page .inv-detail-main-table .el-table__body tr.el-table__row:hover {
+  transition: none !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+.first-inventory-page .inv-detail-main-table .el-table__body tr > td,
+.first-inventory-page .inv-detail-main-table .el-table__body tr > td .cell {
+  transition: none !important;
+}
+
+/* 表头字号/字重对齐库存明细查询（14px / 700）；行高仍 42px */
 .first-inventory-page .inv-detail-main-table .el-table__header-wrapper th,
 .first-inventory-page .inv-detail-main-table .el-table__header-wrapper th.el-table__cell {
   background-color: #f1f5f9 !important;
   color: #334155 !important;
-  font-size: 13px !important;
-  font-weight: 600 !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
   letter-spacing: 0.02em;
   border-right-color: #e2e8f0 !important;
   border-bottom-color: #e2e8f0 !important;
@@ -896,8 +1265,8 @@ export default {
   align-items: center !important;
   justify-content: center !important;
   color: #334155 !important;
-  font-size: 13px !important;
-  font-weight: 600 !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
   text-align: center !important;
   height: 42px !important;
   line-height: 20px !important;
@@ -942,6 +1311,15 @@ export default {
   align-items: center !important;
   box-sizing: border-box !important;
 }
+.first-inventory-page .inv-detail-main-table .el-table__body td.is-center > .cell {
+  justify-content: center !important;
+}
+.first-inventory-page .inv-detail-main-table .el-table__body td.is-left > .cell {
+  justify-content: flex-start !important;
+}
+.first-inventory-page .inv-detail-main-table .el-table__body td.is-right > .cell {
+  justify-content: flex-end !important;
+}
 .first-inventory-page .inv-detail-main-table .el-table__header-wrapper th .cell,
 .first-inventory-page .inv-detail-main-table .el-table__fixed-header-wrapper th .cell,
 .first-inventory-page .inv-detail-main-table .el-table__body td.el-table__cell > .cell,
@@ -966,14 +1344,41 @@ export default {
   min-width: 148px !important;
 }
 
-.first-inventory-page .inv-detail-main-table .el-table__body tr:hover > td {
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr:hover > td,
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr:hover > td .cell,
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr:hover > td.inv-select-col,
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr:hover > td.el-table-column--selection,
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr:hover > td.inv-index-col,
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr:hover > td.inv-select-col .cell,
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr:hover > td.el-table-column--selection .cell,
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr:hover > td.inv-index-col .cell,
+.app-container.first-inventory-page .inv-detail-main-table.el-table--enable-row-hover .el-table__body tr:hover > td.el-table__cell {
   background-color: #D6EBFF !important;
+  background: #D6EBFF !important;
 }
-.first-inventory-page .inv-detail-main-table .el-table__body tr.inv-row-selected > td {
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr.inv-row-selected > td,
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr.inv-row-selected > td .cell,
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr.inv-row-selected > td.inv-select-col,
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr.inv-row-selected > td.el-table-column--selection,
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr.inv-row-selected > td.inv-index-col,
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr.inv-row-selected > td.inv-select-col .cell,
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr.inv-row-selected > td.el-table-column--selection .cell,
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr.inv-row-selected > td.inv-index-col .cell,
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr.el-table__row--striped.inv-row-selected > td,
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr.el-table__row--striped.inv-row-selected > td .cell {
   background-color: #B8DAFF !important;
+  background: #B8DAFF !important;
 }
-.first-inventory-page .inv-detail-main-table .el-table__body tr.inv-row-selected:hover > td {
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr.inv-row-selected:hover > td,
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr.inv-row-selected:hover > td .cell,
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr.inv-row-selected:hover > td.inv-select-col,
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr.inv-row-selected:hover > td.el-table-column--selection,
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr.inv-row-selected:hover > td.inv-index-col,
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr.inv-row-selected:hover > td.inv-select-col .cell,
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr.inv-row-selected:hover > td.el-table-column--selection .cell,
+.app-container.first-inventory-page .inv-detail-main-table.el-table .el-table__body tr.inv-row-selected:hover > td.inv-index-col .cell {
   background-color: #A0CBFF !important;
+  background: #A0CBFF !important;
 }
 </style>
 
@@ -1173,5 +1578,99 @@ export default {
 .table-container ::v-deep .inv-detail-main-table .cell {
   padding-left: 6px;
   padding-right: 6px;
+}
+
+.table-container ::v-deep .el-table th.col-serial-center .cell {
+  text-align: center !important;
+  justify-content: center;
+}
+
+.table-container ::v-deep .col-serial-center-text {
+  display: block;
+  width: 100%;
+}
+
+.psi-bill-type-tag {
+  display: inline-block;
+  min-width: 36px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+  border: 1px solid transparent;
+  box-sizing: border-box;
+  font-weight: 500;
+}
+.psi-bill-type-tag--in {
+  color: #15803d;
+  background: #dcfce7;
+  border-color: #86efac;
+}
+.psi-bill-type-tag--out {
+  color: #b91c1c;
+  background: #fee2e2;
+  border-color: #fca5a5;
+}
+.psi-bill-type-tag--refund-goods {
+  color: #c2410c;
+  background: #ffedd5;
+  border-color: #fdba74;
+}
+.psi-bill-type-tag--refund-depot {
+  color: #6d28d9;
+  background: #ede9fe;
+  border-color: #c4b5fd;
+}
+.psi-bill-type-tag--transfer {
+  color: #1d4ed8;
+  background: #dbeafe;
+  border-color: #93c5fd;
+}
+.psi-bill-type-tag--stocktake {
+  color: #a16207;
+  background: #fef9c3;
+  border-color: #fde047;
+}
+.psi-bill-type-tag--initial {
+  color: #0f766e;
+  background: #ccfbf1;
+  border-color: #5eead4;
+}
+.psi-bill-type-tag--scrap {
+  color: #9d174d;
+  background: #fce7f3;
+  border-color: #f9a8d4;
+}
+.psi-bill-type-tag--other {
+  color: #475569;
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+/* 集采：与库存明细查询同款是/否胶囊 */
+.first-inventory-page .material-yn-btn {
+  display: inline-block;
+  min-width: 36px;
+  padding: 1px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+  cursor: default;
+  user-select: none;
+  box-sizing: border-box;
+  font-weight: 500;
+  border: 1px solid transparent;
+}
+.first-inventory-page .material-yn-btn--yes {
+  color: #1d4ed8;
+  background-color: #eff6ff;
+  border-color: #bfdbfe;
+}
+.first-inventory-page .material-yn-btn--no {
+  color: #64748b;
+  background-color: #f8fafc;
+  border-color: #e2e8f0;
 }
 </style>
